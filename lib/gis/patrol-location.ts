@@ -2,7 +2,7 @@ import {containsPoint,type VillageContext} from './area-context.ts'
 import type {FieldData} from '../staff/patrol.ts'
 
 export type Point={lat:number;lng:number}
-export type Target=Point & {source:string;label:string;extra?:FieldData}
+export type Target=Point & {source:string;label:string;timestamp?:number;extra?:FieldData}
 export function locate(p:Point, villages:VillageContext[]){
  const found=villages.filter(v=>containsPoint([p.lng,p.lat],v.feature.geometry))
  return found.length===1?found[0]:null
@@ -27,8 +27,18 @@ export function targetOf(r:Record<string,unknown>,sat:boolean):Target|null{
  const ts=Date.parse(val(sat?'acquiredAt':'created_at'))
  const observed=Number.isFinite(ts)?new Date(ts+25200000).toISOString().slice(0,16):''
  const label=[sat?val('satellite'):val('risk_type'),observed.replace('T',' ')].filter(Boolean).join(' · ')
- if(!sat)return {lat,lng,label,source:'ประชาชนแจ้งเหตุ',extra:{reference:val('id')}}
- return {lat,lng,label,source:'ดาวเทียม',extra:{observed,satellite:val('satellite'),hotspot:val('ID_Hotspot','id_hotspot','hotspot_id','id'),
+ if(!sat)return {lat,lng,label,timestamp:Number.isFinite(ts)?ts:undefined,source:'ประชาชนแจ้งเหตุ',extra:{reference:val('id')}}
+ return {lat,lng,label,timestamp:Number.isFinite(ts)?ts:undefined,source:'ดาวเทียม',extra:{observed,satellite:val('satellite'),hotspot:val('ID_Hotspot','id_hotspot','hotspot_id','id'),
  confidence:val('confidence','CONFEDENCE'),kind:val('hotspot_type','ประเภท Hotspot'),forest:val('forest_type','ประเภทป่าอนุรักษ์'),
  station:val('station_name','สถานีฯที่รับผิดชอบ'),stationOffice:val('station_office','สบอ. (ตามขอบเขตสถานีฯ)'),areaOffice:val('area_office','สบอ. (ตามพื้นที่อนุรักษ์)')}}
+}
+
+export function parsePatrolCoordinates(value:string):Point|null{
+ const pair=value.trim().match(/^(\d{1,2}(?:\.\d+)?)(?:\s*,\s*|\s+)(\d{2,3}(?:\.\d+)?)$/)
+ if(!pair)return null
+ const lat=Number(pair[1]),lng=Number(pair[2])
+ return lat>5&&lat<21&&lng>97&&lng<106?{lat,lng}:null
+}
+export function isTestReport(name:unknown,description:unknown){
+ return [name,description].some(value=>/^\s*(?:\[?ทดสอบ|ข้อมูลจำลอง|\[?(?:mock|demo|test(?:ing)?)\b)/i.test(String(value??'')))
 }

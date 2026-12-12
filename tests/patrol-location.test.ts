@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {villageContexts} from '../lib/gis/area-context.ts'
-import {locate,utm,targetOf,villageName} from '../lib/gis/patrol-location.ts'
+import {parsePatrolCoordinates,isTestReport,locate,utm,targetOf,villageName} from '../lib/gis/patrol-location.ts'
 const villages=villageContexts(JSON.parse(readFileSync('public/geojson/block.json','utf8')))
 test('all 13 zone samples resolve to their own village',()=>{
  assert.equal(villages.length,13)
@@ -22,4 +22,13 @@ test('observations keep actual source fields and Thai time only',()=>{
  assert.equal(targetOf(row,true)?.extra?.confidence,'0')
  assert.equal(targetOf(row,false)?.extra?.satellite,undefined)
  assert.equal(targetOf({},true),null)
+})
+test('external coordinates accept LINE pairs and Excel tabs, reject swapped axes and UTM',()=>{
+ for(const input of ['18.14, 98.34','18.14\t98.34'])assert.deepEqual(parsePatrolCoordinates(input),{lat:18.14,lng:98.34})
+ for(const input of ['98.34,18.14','416212 2007250','18.14'])assert.equal(parsePatrolCoordinates(input),null)
+})
+test('identify explicit test labels without matching arbitrary narrative mentions',()=>{
+ assert.ok(isTestReport('ทดสอบระบบ',''))
+ assert.ok(isTestReport(null,'TEST fire'))
+ assert.equal(isTestReport('สมชาย','พบควันระหว่างทดสอบวิทยุ'),false)
 })

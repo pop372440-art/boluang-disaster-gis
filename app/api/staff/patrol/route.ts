@@ -1,3 +1,4 @@
+import {isTestReport} from '@/lib/gis/patrol-location'
 import {imageMessage} from '@/lib/staff/patrol-image'
 import {authenticateStaff,staffErrorResponse} from '@/lib/staff/security'
 import {matchesGroup,patrolCard,readFields,type Patrol} from '@/lib/staff/patrol'
@@ -11,10 +12,10 @@ export async function GET(req:Request){
   const params=new URL(req.url).searchParams
   if(params.get('mode')==='targets'){
    const {data,error}=await client.from('boluang_disaster_reports')
-    .select('id,latitude,longitude,risk_type,created_at')
+    .select('id,latitude,longitude,risk_type,created_at,reporter_name,description')
     .in('workflow_state',['received','in_progress']).order('created_at',{ascending:false}).limit(500)
    if(error)throw error
-   return json({targets:(data??[]).filter(r=>/ไฟ|หมอกควัน|ฝุ่น|PM2/i.test(r.risk_type))})
+   return json({targets:(data??[]).filter(r=>/ไฟ|หมอกควัน|ฝุ่น|PM2/i.test(r.risk_type)).map(({id,latitude,longitude,risk_type,created_at,reporter_name,description})=>({id,latitude,longitude,risk_type,created_at,test:isTestReport(reporter_name,description)}))})
   }
   const id=params.get('photo')
   if(id){

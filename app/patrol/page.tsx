@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useState,useRef} from 'react'
+import './patrol.css'
 import Readiness,{jumpTo} from './Readiness'
 import LocationPanel,{villages} from './LocationPanel'
 import {locate,utm,villageName,type Target} from '@/lib/gis/patrol-location'
@@ -123,7 +124,7 @@ export default function PatrolPage(){
    const savedId=submission.current
    submission.current=''
    setPrevious([]);setResult('');setObstacles('');setAttempted(false)
-   form.reset();setSelected(null);setVersion(n=>n+1);setPhotos([]);setLat('');setLng('');setTime(now());await load(0)
+   form.reset();setMode("ลาดตระเวน");setSelected(null);setVersion(n=>n+1);setPhotos([]);setLat('');setLng('');setTime(now());await load(0)
    await feedback(d,savedId)
    window.scrollTo({top:0})
   }catch(e){await notice(e)}finally{sending.current=false;setBusy(false);setSubmitting(false)}
@@ -134,6 +135,7 @@ export default function PatrolPage(){
   try{const d=await api('PATCH',JSON.stringify({id:p.id}));await load(offset);await feedback(d,p.id)}
   catch(e){await notice(e)}finally{setBusy(false)}
  }
+ const [mode,setMode]=useState('ลาดตระเวน')
  const [selected,setSelected]=useState<Target|null>(null)
  const [version,setVersion]=useState(0)
  function pick(t:Target){
@@ -142,18 +144,18 @@ export default function PatrolPage(){
  }
  function manual(a:string,b:string){
   setLat(a);setLng(b);setVersion(n=>n+1)
-  setSelected(a&&b&&Math.abs(Number(a))<=90&&Math.abs(Number(b))<=180?{lat:Number(a),lng:Number(b),source:'กรอกพิกัด',label:'กรอกพิกัด'}:null)
+  setSelected(a&&b&&Math.abs(Number(a))<=90&&Math.abs(Number(b))<=180?{lat:Number(a),lng:Number(b),source:mode,label:'กรอกพิกัด'}:null)
  }
  const village=selected&&locate(selected,villages)
  const defaults:Record<string,string|undefined>={...(village?{tambon:'บ่อหลวง',district:'ฮอด',province:'เชียงใหม่',region:'ภาคเหนือ'}:{}),...selected?.extra,...(selected?utm(selected):{})}
- return <main className="min-h-screen bg-slate-50 text-slate-900">
+ return <main className={'min-h-screen bg-slate-50 text-slate-900 '+(role&&role!=='viewer'?'patrol-work':'')}>
  <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 p-5">
  <Link href="/" className="font-bold text-teal-800">← แผนที่บ่อหลวง</Link>
  <Link className={btn} href="/admin">{role?'ระบบเจ้าหน้าที่':'เข้าสู่ระบบเจ้าหน้าที่'}</Link></div></header>
  <div className="mx-auto max-w-6xl space-y-4 px-3 pt-4 pb-32 md:px-5">
  {role&&role!=='viewer'?<div className="flex flex-wrap items-center justify-between gap-2">
  <div><p className="text-sm font-semibold text-teal-800">เทศบาลตำบลบ่อหลวง · 13 หมู่บ้าน</p><h1 className="text-xl font-bold">ลาดตระเวนไฟป่า หมอกควัน และฝุ่นละออง</h1></div>
- <a href="#history" className={btn}>ประวัติภารกิจ ({count})</a></div>:<section className="rounded-2xl bg-teal-900 p-6 text-white">
+ <a href="#history" className="text-sm font-semibold text-teal-800 underline">ประวัติภารกิจ ({count})</a></div>:<section className="rounded-2xl bg-teal-900 p-6 text-white">
  <p className="text-sm font-semibold text-teal-100">เทศบาลตำบลบ่อหลวง · ศูนย์บัญชาการเหตุการณ์อำเภอฮอด (ส่วนหน้า)</p>
  <h1 className="my-2 text-2xl font-bold md:text-3xl">ลาดตระเวนไฟป่า หมอกควัน และฝุ่นละออง</h1>
  <p>พื้นที่รับผิดชอบ 13 หมู่บ้าน · ภารกิจขนาดใหญ่ · งบจัดสรรปี 2570 จำนวน 1,865,500 บาท</p>
@@ -162,9 +164,9 @@ export default function PatrolPage(){
  <p>ดำเนินงานตามแผนปฏิบัติงาน แผนการใช้จ่าย และระยะเวลาที่กำหนด ตามหนังสือจัดสรรเงินอุดหนุนป้องกันและควบคุมไฟป่า บัญชีแนบท้ายลำดับ 56 ยอดนี้เป็นงบจัดสรร ไม่ใช่ยอดเบิกจ่าย</p></details></section>}
  {msg&&<p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-950">{msg} · <Link href="/admin" className="underline">เข้าสู่ระบบแล้วเลือกเมนูลาดตระเวน</Link></p>}
  {role&&role!=='viewer'&&<Readiness busy={busy} photo={!!preview} revision={[version,!!result.trim(),!!obstacles.trim(),time].join(':')}/>}
- {role&&<div className="grid items-start gap-5 lg:grid-cols-2">
- {role!=='viewer'&&<div className="min-w-0 lg:sticky lg:top-3 lg:col-start-2 lg:row-start-1"><LocationPanel selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
- {role!=='viewer'&&<form id="patrol-form" inert={submitting} onSubmit={save} onInvalid={e=>{setAttempted(true);(e.target as HTMLElement).closest('details')?.setAttribute('open','')}} className="lg:col-start-1 lg:row-start-1 h-fit min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 [&_label]:block [&_label]:font-semibold [&_input]:mt-1 [&_input]:block [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-lg [&_input]:border [&_input]:border-slate-300 [&_input]:p-3 [&_textarea]:mt-1 [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-slate-300 [&_textarea]:p-3">
+ {role&&<div className="space-y-4">
+ {role!=='viewer'&&<div className="min-w-0"><LocationPanel mode={mode} switchMode={value=>{setMode(value);manual('','')}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
+ {role!=='viewer'&&<form id="patrol-form" inert={submitting} onSubmit={save} onInvalid={e=>{setAttempted(true);(e.target as HTMLElement).closest('details')?.setAttribute('open','')}} className="h-fit min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 [&_label]:block [&_label]:font-semibold [&_input]:mt-1 [&_input]:block [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-lg [&_input]:border [&_input]:border-slate-300 [&_input]:p-3 [&_textarea]:mt-1 [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-slate-300 [&_textarea]:p-3">
  <h2 className="text-lg font-bold text-teal-900">ชุดปฏิบัติการ</h2>
  {attempted&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-amber-950">โปรดตรวจช่องที่ยังไม่ครบก่อนส่ง</p>}
  <label>วันและเวลาปฏิบัติงาน (เวลาไทย)<input type="datetime-local" name="time" value={time} onChange={e=>setTime(e.target.value)} required/></label>
@@ -175,8 +177,8 @@ export default function PatrolPage(){
  <h2 className="border-t border-slate-200 pt-4 text-lg font-bold text-teal-900">พื้นที่ปฏิบัติงาน</h2>
  <label>ชื่อพื้นที่ / หมู่บ้าน<input key={version} defaultValue={village?villageName(village):''} placeholder="เลือกตำแหน่งบนแผนที่" name="area"  maxLength={200} required/></label>
  {selected&&<p className="text-sm font-semibold text-teal-800">{selected.source} · {selected.label}</p>}
- <div className="grid grid-cols-2 gap-3"><label>ละติจูด<input name="lat" type="number" step="any" min="-90" max="90" required value={lat} onChange={e=>manual(e.target.value,lng)}/></label>
- <label>ลองจิจูด<input name="lng" type="number" step="any" min="-180" max="180" required value={lng} onChange={e=>manual(lat,e.target.value)}/></label></div>
+ <div className="grid grid-cols-2 gap-3"><label>ละติจูด<input name="lat" readOnly={mode==="ประชาชนแจ้งเหตุ"} type="number" step="any" min="-90" max="90" required value={lat} onChange={e=>manual(e.target.value,lng)}/></label>
+ <label>ลองจิจูด<input name="lng" readOnly={mode==="ประชาชนแจ้งเหตุ"} type="number" step="any" min="-180" max="180" required value={lng} onChange={e=>manual(lat,e.target.value)}/></label></div>
  <fieldset key={version} className="grid gap-3 sm:grid-cols-2">
  {(['tambon','district','province','region'] as const).map(k=><label key={k}>{fields[k]}<input name={k} maxLength={150} required defaultValue={defaults[k]??''}/></label>)}
  </fieldset>
@@ -184,7 +186,7 @@ export default function PatrolPage(){
  <details key={"more"+version} open={selected?.source==="ดาวเทียม"} className="rounded-xl border border-teal-200 bg-teal-50 p-4">
  <summary className="cursor-pointer font-bold text-teal-900">ข้อมูลจุดความร้อนและพื้นที่ป่า (ถ้ามี)</summary>
  <p className="my-2 text-sm">ระบบคำนวณ UTM 47N จากหมุด และเติมข้อมูลดาวเทียมเมื่อเลือกจุดสีส้ม ช่องที่ไม่มีข้อมูลเว้นว่างได้</p>
- <div className="grid gap-3 sm:grid-cols-2">
+ <div className="grid gap-3">
  {Object.entries(fields).slice(6).map(([k,v])=><label key={k} className="min-w-0 text-sm">{v}<input defaultValue={defaults[k]??''} className="bg-white" type={k==='observed'?'datetime-local':'text'} name={k} maxLength={150}/></label>)}
  </div></details>
  <fieldset disabled={busy} className="space-y-3 rounded-xl border border-slate-200 p-3">
