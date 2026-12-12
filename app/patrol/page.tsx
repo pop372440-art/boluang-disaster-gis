@@ -16,12 +16,32 @@ const api=async(method='GET',body?:BodyInit,query='')=>{
 const notice=(e:unknown)=>Swal.fire({icon:'error',title:'ตรวจสอบรายการ',text:e instanceof Error?e.message:'กรุณาลองอีกครั้ง'})
 const btn='inline-flex min-h-11 items-center justify-center rounded-xl border border-teal-700 px-4 py-2 font-semibold text-teal-900 hover:bg-teal-50 disabled:opacity-60'
 const now=()=>new Date(Date.now()+7*3600000).toISOString().slice(0,16)
-async function compress(f:File){
- const img=await createImageBitmap(f)
- const c=document.createElement('canvas'),scale=Math.min(1,1440/Math.max(img.width,img.height))
- c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale)
- c.getContext('2d')!.drawImage(img,0,0,c.width,c.height);img.close()
- return new Promise<Blob>((ok,fail)=>c.toBlob(b=>b?ok(b):fail(Error('ย่อภาพไม่ได้')),'image/jpeg',0.84))
+async function compose(files:File[]){
+ const canvas=document.createElement('canvas')
+ const ctx=canvas.getContext('2d')
+ if(!ctx)throw Error('อุปกรณ์นี้ไม่รองรับการรวมภาพ')
+ for(const [i,file] of files.entries()){
+  const img=await createImageBitmap(file)
+  try{
+   if(!i){
+    const ratio=Math.min(1,1440/Math.max(img.width,img.height))
+    canvas.width=files.length===1?Math.round(img.width*ratio):1440
+    canvas.height=files.length===1?Math.round(img.height*ratio):1440
+    ctx.fillStyle='#f1f5f9'
+    ctx.fillRect(0,0,canvas.width,canvas.height)
+   }
+   const n=files.length
+   const top=n===2?716:n===3?880:984
+   const width=i?(1440-8*(n-2))/(n-1):canvas.width
+   const height=n===1?canvas.height:i?1440-top-8:top
+   const left=i?(i-1)*(width+8):0
+   const y=i?top+8:0
+   const scale=Math.min(width/img.width,height/img.height)
+   const w=img.width*scale,h=img.height*scale
+   ctx.drawImage(img,left+(width-w)/2,y+(height-h)/2,w,h)
+  }finally{img.close()}
+ }
+ return new Promise<Blob>((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(Error('ย่อภาพไม่ได้')),'image/jpeg',0.88))
 }
 export default function PatrolPage(){
  const [list,setList]=useState<Patrol[]>([]),[role,setRole]=useState(''),[msg,setMsg]=useState('กำลังตรวจสอบสิทธิ์…')
@@ -45,22 +65,39 @@ export default function PatrolPage(){
   return ()=>{clearTimeout(timer);events.forEach(k=>window.removeEventListener(k,reset))}
  },[role])
  const submission=useRef('')
+ const [photos,setPhotos]=useState<File[]>([])
+ const [preview,setPreview]=useState<{blob:Blob,url:string}|null>(null)
+ useEffect(()=>{
+  let cancelled=false,url=''
+  setPreview(null)
+  if(photos.length)void compose(photos).then(blob=>{
+   if(cancelled)return
+   url=URL.createObjectURL(blob)
+   setPreview({blob,url})
+  }).catch(()=>{if(!cancelled){setPhotos([]);void notice(Error('อ่านภาพไม่ได้ กรุณาใช้ JPG, PNG หรือ WebP'))}})
+  return ()=>{cancelled=true;if(url)URL.revokeObjectURL(url)}
+ },[photos])
+ function choose(next:File[]){
+  if(next.length>5){void notice(Error('แนบได้สูงสุด 5 ภาพ กรุณาเลือกใหม่'));return}
+  setPreview(null);setPhotos(next)
+ }
  async function feedback(d:{fire:string;village:string}){
   const ok=d.fire==='รับแล้ว'&&d.village==='รับแล้ว'
   await Swal.fire({title:ok?'บันทึกแล้ว · LINE รับครบ 2 กลุ่ม':'บันทึกแล้ว · ตรวจสถานะ LINE',icon:ok?'success':'warning',text:groups.fire+' — '+d.fire+'\n'+groups.village+' — '+d.village,customClass:{htmlContainer:'whitespace-pre-line'},confirmButtonText:'ปิด'})
  }
  async function save(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault()
-  if(busy)return
+  if(busy||!preview)return
   const form=e.currentTarget, data=new FormData(form)
   setBusy(true)
   try{
    submission.current ||= crypto.randomUUID()
    data.set('submission',submission.current)
-   data.set('photo',await compress(data.get('photo') as File),'patrol.jpg')
+   data.set('photo',preview.blob,'patrol.jpg')
+   data.set('share_photo','yes')
    const d=await api('POST',data)
    submission.current=''
-   form.reset();setLat('');setLng('');setTime(now());await load(0)
+   form.reset();setPhotos([]);setLat('');setLng('');setTime(now());await load(0)
    await feedback(d)
   }catch(e){await notice(e)}finally{setBusy(false)}
  }
@@ -107,11 +144,17 @@ export default function PatrolPage(){
  <div className="grid gap-3 sm:grid-cols-2">
  {Object.entries(fields).slice(4).map(([k,v])=><label key={k} className="min-w-0 text-sm">{v}<input className="bg-white" type={k==='observed'?'datetime-local':'text'} name={k} maxLength={150}/></label>)}
  </div></details>
- <label>ภาพประกอบภารกิจ<input type="file" accept="image/*" name="photo" required/></label>
- <p className="text-sm text-slate-600">เมื่อบันทึก ระบบจะส่งพื้นที่ ข้อมูลจุดความร้อน ผลตรวจ และอุปสรรคเข้า LINE ทั้งสองกลุ่มทันที เฉพาะสิงห์ไฟบ่อหลวงจะได้รับลิงก์พิกัด โปรดเว้นข้อมูลส่วนบุคคลในข้อความ</p>
+ <fieldset disabled={busy} className="space-y-3 rounded-xl border border-slate-200 p-3">
+ <legend className="font-bold">ภาพถ่ายภารกิจ · {photos.length}/5 ภาพ</legend>
+ <p className="text-sm">เลือกทีละภาพหรือหลายภาพ ภาพแรกเป็นภาพหลัก ภาพถัดไปจะรวมไว้ด้านล่าง</p>
+ <input type="file" aria-label="เพิ่มภาพถ่ายภารกิจ" accept="image/*" multiple disabled={photos.length>=5} onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';if(files.length)choose([...photos,...files])}}/>
+ {photos.length>0&&<div className="flex flex-wrap gap-2">{photos.map((f,i)=><button key={i} type="button" className="rounded-lg border border-rose-200 px-3 py-2 text-sm text-rose-800" onClick={()=>choose(photos.filter((_,j)=>j!==i))}>ลบภาพ {i+1}</button>)}</div>}
+ {preview?<figure><img src={preview.url} className="w-full rounded-lg" alt="ตัวอย่างภาพที่จะส่ง LINE"/><figcaption className="mt-2 text-sm">ภาพที่บันทึกและส่งเข้า LINE ทั้งสองกลุ่ม โปรดตรวจใบหน้า ข้อมูลส่วนบุคคล และพิกัดที่ติดมากับภาพ</figcaption></figure>:photos.length>0?<p>กำลังจัดภาพ…</p>:<p className="text-sm text-slate-600">กรุณาแนบภาพอย่างน้อย 1 ภาพ</p>}
+ </fieldset>
+ <p className="text-sm text-slate-600">เมื่อบันทึก ระบบจะส่งภาพถ่าย พื้นที่ ข้อมูลจุดความร้อน ผลตรวจ และอุปสรรคเข้า LINE ทั้งสองกลุ่มทันที เฉพาะสิงห์ไฟบ่อหลวงจะได้รับลิงก์พิกัด โปรดเว้นข้อมูลส่วนบุคคลในข้อความ</p>
  <label>ผลการตรวจและการดำเนินงาน<textarea name="result" maxLength={1200} required placeholder="สิ่งที่พบ พื้นที่เสียหาย และการประสานงาน"/></label>
  <label>ปัญหาและอุปสรรค<textarea name="obstacles" maxLength={600} required placeholder="หากไม่พบ ให้ระบุ ไม่มี"/></label>
- <button disabled={busy} className="w-full rounded-xl bg-teal-700 p-3 font-bold text-white disabled:opacity-60">{busy?'กำลังดำเนินการ…':'บันทึกและส่ง LINE ทั้ง 2 กลุ่ม'}</button></form>}
+ <button disabled={busy||!preview} className="w-full rounded-xl bg-teal-700 p-3 font-bold text-white disabled:opacity-60">{busy?'กำลังดำเนินการ…':'บันทึกและส่งรายงานพร้อมภาพทั้ง 2 กลุ่ม'}</button></form>}
  <section className="min-w-0 space-y-3"><h2 className="text-xl font-bold">ประวัติภารกิจ · {count} รายการ</h2>
  {!count&&<p>ยังไม่มีการบันทึกภารกิจ</p>}
  {list.map(p=><article key={p.id} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5 wrap-anywhere">

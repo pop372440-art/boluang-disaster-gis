@@ -36,3 +36,19 @@ test('LINE cards include observations, with navigation for fire only',()=>{
   assert.equal(s.includes('18.1234'),key==='fire')
  }
 })
+
+import {imageMessage,verifyImage} from '../lib/staff/patrol-image.ts'
+test('LINE gets signed preview and full image URLs for the same patrol',()=>{
+ const id='12345678-1234-4123-8123-123456789012'
+ const now=Date.now()
+ const m=imageMessage(id,'test',now)
+ assert.equal(m.type,'image')
+ for(const [size,url] of [['full',m.originalContentUrl],['preview',m.previewImageUrl]]){
+  const params=new URL(url).searchParams
+  assert.deepEqual(verifyImage(params,'test',now),{id,size})
+  assert.equal(verifyImage(params,'wrong',now),null)
+  assert.equal(verifyImage(params,'test',now+86400000),null)
+  params.set('id',id.replace('1','2'))
+  assert.equal(verifyImage(params,'test',now),null)
+ }
+})

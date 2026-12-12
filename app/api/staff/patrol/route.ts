@@ -1,3 +1,4 @@
+import {imageMessage} from '@/lib/staff/patrol-image'
 import {authenticateStaff,staffErrorResponse} from '@/lib/staff/security'
 import {matchesGroup,patrolCard,readFields,type Patrol} from '@/lib/staff/patrol'
 import sharp from 'sharp'
@@ -42,7 +43,7 @@ export async function POST(req:Request){
   try {field_data=readFields(get)}catch(e){return bad('โปรดตรวจ '+(e as Error).message)}
   const id=get('submission')
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return bad('กรุณาโหลดหน้าใหม่')
-  const {error}=await client.from('fire_patrols').insert({id,field_data,auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
+  const {error}=await client.from('fire_patrols').insert({id,share_photo:get('share_photo')==='yes',field_data,auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
   if(error&&error.code!=='23505')throw error
   const {data:p}=await client.from('fire_patrols').select(columns).eq('id',id).eq('created_by',user.id).eq('auto_send',true).single()
   if(!p)return json({ok:true,fire:'ตรวจสอบประวัติ',village:'ตรวจสอบประวัติ'})
@@ -51,8 +52,8 @@ export async function POST(req:Request){
 }
 
 type Client=Awaited<ReturnType<typeof authenticateStaff>>['client']
-type RecordRow=Patrol & {fire_key:string;village_key:string}
-const columns='id,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent,fire_key,village_key'
+type RecordRow=Patrol & {share_photo:boolean;fire_key:string;village_key:string}
+const columns='id,share_photo,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent,fire_key,village_key'
 async function dispatch(client:Client,actor:string,p:RecordRow){
  const result={fire:p.fire_sent?'รับแล้ว':'ยังไม่ยืนยัน',village:p.village_sent?'รับแล้ว':'ยังไม่ยืนยัน'}
  if(p.fire_sent&&p.village_sent)return result
@@ -72,7 +73,7 @@ async function dispatch(client:Client,actor:string,p:RecordRow){
    if(ids.length!==1){result[channel]='ตรวจสอบชื่อกลุ่มและบอต';return}
    const key=channel==='fire'?p.fire_key:p.village_key
    for(let i=0;i<2;i++){
-    const r=await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Line-Retry-Key':key},body:JSON.stringify({to:ids[0],messages:[patrolCard(p,channel)]}),signal:AbortSignal.timeout(5000)}).catch(()=>null)
+    const r=await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Line-Retry-Key':key},body:JSON.stringify({to:ids[0],messages:[patrolCard(p,channel),...(p.share_photo?[imageMessage(p.id,token)]:[])]}),signal:AbortSignal.timeout(5000)}).catch(()=>null)
     if(r?.ok||(r?.status===409&&r.headers.has('x-line-accepted-request-id'))){
      const sent=channel+'_sent'
      result[channel]='รับแล้ว แต่ยังไม่ยืนยันสถานะในประวัติ'
