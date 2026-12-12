@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
-    const staff = await authenticateStaff(request, { requireAal2: false });
+    const staff = await authenticateStaff(request);
     return Response.json({
       ok: true,
       staff: {
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
         email: staff.user.email ?? null,
         role: staff.role,
         currentAal: staff.aal,
-        mfaRequired: true,
+        mfaRequired: false,
         idleTimeoutMinutes: 30,
       },
     }, { headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });

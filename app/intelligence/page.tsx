@@ -396,7 +396,7 @@ export default function IntelligencePage() {
 
           <div className="rounded-xl border border-violet-200 bg-violet-300/5 p-4">
             <p className="text-base font-semibold text-slate-900">งานปฏิบัติการและประวัติอนุมัติ</p>
-            <p className="mt-2 text-sm leading-5 text-slate-700">รายการเสนอเตือน การอนุมัติ และการปฏิเสธเปิดดูได้หลังเข้าสู่ระบบ Staff Portal พร้อม MFA และตรวจ Role ฝั่ง server</p>
+            <p className="mt-2 text-sm leading-5 text-slate-700">เจ้าหน้าที่เข้าสู่ระบบด้วยอีเมลและรหัสผ่านเพื่อดูรายการเสนอเตือนและดำเนินการตามสิทธิ์</p>
             <Link href="/admin" className="mt-3 inline-flex rounded-lg border border-violet-200 bg-violet-300/10 px-3 py-2 text-sm font-semibold text-violet-700">เปิด Staff Portal →</Link>
           </div>
 

@@ -1,6 +1,6 @@
 # Environmental monitor and LINE activation gate
 
-This feature is decision support. A candidate is not a public warning until an `approver` or `admin` with MFA approves it in Staff Portal.
+This feature is decision support. A candidate is not a public warning until an `approver` or `admin` approves it in Staff Portal.
 
 ## Required secrets
 

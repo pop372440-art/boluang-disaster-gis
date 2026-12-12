@@ -9,7 +9,7 @@ import { getBrowserSupabaseClient } from '@/lib/supabase/browser';
 
 const supabase = getBrowserSupabaseClient();
 
-type StaffSession = { id: string; email: string | null; role: StaffRole; currentAal: string; mfaRequired: true; idleTimeoutMinutes: number };
+type StaffSession = { id: string; email: string | null; role: StaffRole; idleTimeoutMinutes: number };
 type StaffAction = { id: string; action_kind: string; details: string; actor_role: StaffRole; created_at: string; imageUrls: Array<string | null> };
 type StaffReport = {
   id: string; created_at: string; reporter_name: string | null; reporter_role: string | null;
@@ -48,12 +48,6 @@ export default function StaffPortal() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [mfaFactorId, setMfaFactorId] = useState('');
-  const [mfaQr, setMfaQr] = useState('');
-  const [mfaSecret, setMfaSecret] = useState('');
-  const [mfaCode, setMfaCode] = useState('');
-  const [mfaMode, setMfaMode] = useState<'loading' | 'enroll' | 'challenge'>('loading');
-  const [mfaBusy, setMfaBusy] = useState(false);
   const [activeTab, setActiveTab] = useState<PortalTab>('active');
   const [reports, setReports] = useState<StaffReport[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
@@ -81,16 +75,6 @@ export default function StaffPortal() {
     return payload;
   }, [session?.access_token]);
 
-  const prepareMfa = useCallback(async () => {
-    if (!supabase) return;
-    setMfaMode('loading');
-    const { data, error } = await supabase.auth.mfa.listFactors();
-    if (error) { setAuthError('ไม่สามารถตรวจสอบ MFA ได้'); return; }
-    const verified = data.totp.find(factor => factor.status === 'verified');
-    if (verified) { setMfaFactorId(verified.id); setMfaMode('challenge'); }
-    else setMfaMode('enroll');
-  }, []);
-
   useEffect(() => {
     if (!session) { setStaff(null); return; }
     let cancelled = false;
@@ -99,13 +83,12 @@ export default function StaffPortal() {
       if (cancelled) return;
       setStaff(payload.staff);
       setAuthError('');
-      if (payload.staff.currentAal !== 'aal2') void prepareMfa();
     }).catch(error => { if (!cancelled) { setStaff(null); setAuthError(error.message); } }).finally(() => { if (!cancelled) setLoadingAuth(false); });
     return () => { cancelled = true; };
-  }, [session, apiFetch, prepareMfa]);
+  }, [session, apiFetch]);
 
   useEffect(() => {
-    if (!staff || staff.currentAal !== 'aal2' || !supabase) return;
+    if (!staff || !supabase) return;
     let timer: ReturnType<typeof setTimeout>;
     const reset = () => {
       clearTimeout(timer);
@@ -118,7 +101,7 @@ export default function StaffPortal() {
   }, [staff]);
 
   const loadData = useCallback(async () => {
-    if (!staff || staff.currentAal !== 'aal2') return;
+    if (!staff) return;
     setLoadingData(true);
     try {
       if (activeTab === 'audit') setAuditEvents((await apiFetch('/api/staff/audit')).events);
@@ -140,30 +123,10 @@ export default function StaffPortal() {
     event.preventDefault();
     if (!supabase) return;
     setIsLoggingIn(true); setAuthError('');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (!error) setPassword('');
     if (error) setAuthError('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
     setIsLoggingIn(false);
-  };
-
-  const startMfaEnrollment = async () => {
-    if (!supabase) return;
-    setMfaBusy(true); setAuthError('');
-    const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Bo Luang Staff Portal' });
-    if (error) setAuthError('เริ่มตั้งค่า MFA ไม่สำเร็จ');
-    else { setMfaFactorId(data.id); setMfaQr(data.totp.qr_code); setMfaSecret(data.totp.secret); }
-    setMfaBusy(false);
-  };
-
-  const verifyMfa = async () => {
-    if (!supabase || !mfaFactorId || !/^\d{6}$/.test(mfaCode)) { setAuthError('กรุณากรอกรหัส 6 หลักจากแอป Authenticator'); return; }
-    setMfaBusy(true); setAuthError('');
-    const challenge = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
-    if (challenge.error) { setAuthError('สร้างคำขอ MFA ไม่สำเร็จ'); setMfaBusy(false); return; }
-    const verify = await supabase.auth.mfa.verify({ factorId: mfaFactorId, challengeId: challenge.data.id, code: mfaCode });
-    if (verify.error) { setAuthError('รหัสไม่ถูกต้องหรือหมดอายุ'); setMfaBusy(false); return; }
-    const refreshed = await supabase.auth.refreshSession();
-    if (refreshed.data.session) setSession(refreshed.data.session);
-    setMfaBusy(false);
   };
 
   const submitAction = async (report: StaffReport) => {
@@ -261,7 +224,7 @@ export default function StaffPortal() {
   if (!session) return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-white">
       <form onSubmit={handleLogin} className="w-full max-w-md space-y-5 rounded-2xl border border-slate-700 bg-slate-900 p-7 shadow-2xl">
-        <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-400">Staff Portal</p><h1 className="mt-2 text-2xl font-black">ระบบปฏิบัติการเจ้าหน้าที่</h1><p className="mt-1 text-sm text-slate-400">เข้าสู่ระบบด้วยบัญชีที่เทศบาลอนุมัติเท่านั้น</p></div>
+        <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-400">Staff Portal</p><h1 className="mt-2 text-2xl font-black">ระบบปฏิบัติการเจ้าหน้าที่</h1><p className="mt-1 text-sm text-slate-400">ใช้อีเมลและรหัสผ่านของบัญชีที่เทศบาลอนุมัติ</p></div>
         {authError ? <p role="alert" className="rounded-lg border border-rose-800 bg-rose-950/50 p-3 text-sm text-rose-200">{authError}</p> : null}
         <label className="block text-sm font-bold text-slate-300">อีเมล<input type="email" required autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 px-4 py-3 text-white" /></label>
         <label className="block text-sm font-bold text-slate-300">รหัสผ่าน<input type="password" required autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 px-4 py-3 text-white" /></label>
@@ -273,28 +236,13 @@ export default function StaffPortal() {
 
   if (!staff) return <AccessMessage message={authError || 'บัญชีนี้ไม่ได้รับสิทธิ์ใช้งาน'} onLogout={() => supabase?.auth.signOut()} />;
 
-  if (staff.currentAal !== 'aal2') return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-white">
-      <section className="w-full max-w-lg rounded-2xl border border-amber-700/60 bg-slate-900 p-7 shadow-2xl" aria-labelledby="mfa-title">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-400">บังคับใช้ MFA</p><h1 id="mfa-title" className="mt-2 text-2xl font-black">ยืนยันตัวตนสองขั้นตอน</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-300">Staff Portal ต้องใช้ระดับความมั่นใจ AAL2 ก่อนเปิดข้อมูลคำร้องหรือแก้ไขสถานะ</p>
-        {authError ? <p role="alert" className="mt-4 rounded-lg border border-rose-800 bg-rose-950/50 p-3 text-sm text-rose-200">{authError}</p> : null}
-        {mfaMode === 'loading' ? <p className="mt-6 text-slate-400">กำลังตรวจสอบอุปกรณ์ MFA...</p> : null}
-        {mfaMode === 'enroll' && !mfaQr ? <button onClick={startMfaEnrollment} disabled={mfaBusy} className="mt-6 w-full rounded-xl bg-amber-600 px-4 py-3 font-bold hover:bg-amber-500">ตั้งค่าด้วยแอป Authenticator</button> : null}
-        {mfaQr ? <div className="mt-5 rounded-xl bg-white p-4 text-center"><img src={mfaQr} alt="QR Code สำหรับตั้งค่า MFA" className="mx-auto h-52 w-52" /><p className="mt-2 break-all font-mono text-xs text-slate-700">Secret: {mfaSecret}</p></div> : null}
-        {(mfaMode === 'challenge' || mfaQr) ? <div className="mt-5 space-y-3"><label className="block text-sm font-bold text-slate-300">รหัสจาก Authenticator<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={event => setMfaCode(event.target.value.replace(/\D/g, ''))} className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 px-4 py-3 text-center font-mono text-2xl tracking-[0.4em]" /></label><button onClick={verifyMfa} disabled={mfaBusy} className="w-full rounded-xl bg-emerald-600 px-4 py-3 font-bold hover:bg-emerald-500">ยืนยันรหัส 6 หลัก</button></div> : null}
-        <button onClick={() => supabase?.auth.signOut()} className="mt-4 w-full text-sm text-slate-400 hover:text-white">ออกจากระบบ</button>
-      </section>
-    </div>
-  );
-
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <header className="sticky top-0 z-40 border-b border-slate-800 bg-slate-900/95 px-4 py-4 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-black">Staff Portal</h1><p className="text-xs text-slate-400">{staff.email} · {ROLE_LABELS[staff.role]} · MFA AAL2</p></div><div className="flex gap-2"><Link href="/" className="rounded-lg border border-slate-600 px-3 py-2 text-sm">หน้าหลัก</Link><button onClick={() => supabase?.auth.signOut()} className="rounded-lg border border-rose-700 px-3 py-2 text-sm text-rose-300">ออกจากระบบ</button></div></div>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-black">Staff Portal</h1><p className="text-xs text-slate-400">{staff.email} · {ROLE_LABELS[staff.role]}</p></div><div className="flex gap-2"><Link href="/" className="rounded-lg border border-slate-600 px-3 py-2 text-sm">หน้าหลัก</Link><button onClick={() => supabase?.auth.signOut()} className="rounded-lg border border-rose-700 px-3 py-2 text-sm text-rose-300">ออกจากระบบ</button></div></div>
       </header>
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
-        <div className="rounded-xl border border-sky-800/60 bg-sky-950/30 p-4 text-xs leading-5 text-sky-100">Session policy: ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งาน {staff.idleTimeoutMinutes} นาที · ทุก API ตรวจ MFA AAL2 และ Role ซ้ำฝั่ง server · รูปภาพใช้ signed URL อายุ 5 นาที</div>
+        <div className="rounded-xl border border-sky-800/60 bg-sky-950/30 p-4 text-xs leading-5 text-sky-100">ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งาน {staff.idleTimeoutMinutes} นาที · ตรวจสิทธิ์ตามบทบาททุกครั้ง · ลิงก์รูปภาพมีอายุ 5 นาที</div>
         <nav className="flex flex-wrap gap-2" aria-label="เมนู Staff Portal">{visibleTabs.map(tab => <button key={tab.id} onClick={() => setActiveTab(tab.id)} aria-pressed={activeTab === tab.id} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${activeTab === tab.id ? 'bg-sky-600 text-white' : 'border border-slate-700 bg-slate-900 text-slate-300'}`}>{tab.label}</button>)}<button onClick={() => void loadData()} className="rounded-xl border border-slate-700 px-4 py-2.5 text-sm">รีเฟรช</button></nav>
         {loadingData ? <p role="status" className="py-12 text-center text-slate-400">กำลังโหลดข้อมูล...</p> : null}
         {!loadingData && activeTab === 'audit' ? <AuditTable events={auditEvents} /> : null}

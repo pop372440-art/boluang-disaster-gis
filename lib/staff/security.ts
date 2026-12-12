@@ -13,6 +13,7 @@ const ROLE_RANK: Record<StaffRole, number> = {
 
 type JwtClaims = {
   aal?: string;
+  amr?: Array<string | { method?: string }>;
   session_id?: string;
   exp?: number;
 };
@@ -75,9 +76,16 @@ function fingerprint(value: string | null) {
   return createHash('sha256').update(`${pepper}:${value}`).digest('hex').slice(0, 24);
 }
 
+// Only use claims from a token already verified by auth.getUser.
+export function isStaffSignIn({ aal, amr }: JwtClaims) {
+  if (aal === 'aal2') return true;
+  return aal === 'aal1' && Array.isArray(amr) &&
+    amr.some(entry => typeof entry === 'string' ? entry === 'password' : entry?.method === 'password');
+}
+
 export async function authenticateStaff(
   request: Request,
-  options: { minimumRole?: StaffRole; requireAal2?: boolean } = {},
+  options: { minimumRole?: StaffRole } = {},
 ): Promise<StaffContext> {
   const token = bearerToken(request);
   if (!token) throw new StaffAuthError(401, 'AUTH_REQUIRED', 'กรุณาเข้าสู่ระบบเจ้าหน้าที่');
@@ -96,8 +104,8 @@ export async function authenticateStaff(
 
   const claims = decodeVerifiedJwtClaims(token);
   const aal = claims.aal || 'aal1';
-  if (options.requireAal2 !== false && aal !== 'aal2') {
-    throw new StaffAuthError(403, 'MFA_REQUIRED', 'กรุณายืนยันตัวตนสองขั้นตอนก่อนดำเนินการ');
+  if (!isStaffSignIn(claims)) {
+    throw new StaffAuthError(403, 'PASSWORD_REQUIRED', 'กรุณาออกจากระบบแล้วเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน');
   }
   if (options.minimumRole && !roleAtLeast(profile.role, options.minimumRole)) {
     throw new StaffAuthError(403, 'ROLE_FORBIDDEN', 'สิทธิ์ของคุณไม่เพียงพอสำหรับรายการนี้');

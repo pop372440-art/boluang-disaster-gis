@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   decodeVerifiedJwtClaims,
   isStaffRole,
+  isStaffSignIn,
   roleAtLeast,
   STAFF_ROLES,
 } from '../lib/staff/security.ts';
@@ -34,4 +35,17 @@ test('verified access-token payload exposes AAL and session fingerprint source',
     exp: 123,
   });
   assert.deepEqual(decodeVerifiedJwtClaims('not-a-jwt'), {});
+});
+
+test('staff can use a verified password session or an existing stronger session', () => {
+  assert.equal(isStaffSignIn({ aal: 'aal1', amr: [{ method: 'password' }] }), true);
+  assert.equal(isStaffSignIn({ aal: 'aal1', amr: ['password'] }), true);
+  assert.equal(isStaffSignIn({ aal: 'aal2' }), true);
+});
+
+test('missing, anonymous and recovery-only claims do not grant staff access', () => {
+  assert.equal(isStaffSignIn({}), false);
+  for (const method of ['anonymous', 'recovery', 'otp', 'oauth']) {
+    assert.equal(isStaffSignIn({ aal: 'aal1', amr: [{ method }] }), false);
+  }
 });
