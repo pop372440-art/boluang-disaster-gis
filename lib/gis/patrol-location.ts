@@ -28,7 +28,7 @@ export function targetOf(r:Record<string,unknown>,sat:boolean):Target|null{
  const observed=Number.isFinite(ts)?new Date(ts+25200000).toISOString().slice(0,16):''
  const label=[sat?val('satellite'):val('risk_type'),observed.replace('T',' ')].filter(Boolean).join(' · ')
  if(!sat)return {lat,lng,label,timestamp:Number.isFinite(ts)?ts:undefined,source:'ประชาชนแจ้งเหตุ',extra:{reference:val('id')}}
- return {lat,lng,label,timestamp:Number.isFinite(ts)?ts:undefined,source:'ดาวเทียม',extra:{observed,satellite:val('satellite'),hotspot:val('ID_Hotspot','id_hotspot','hotspot_id','id'),
+ return {lat,lng,label,timestamp:Number.isFinite(ts)?ts:undefined,source:'ดาวเทียม',extra:{observed,forestArea:val('area_name','ชื่อพื้นที่'),satellite:val('satellite'),hotspot:val('ID_Hotspot','id_hotspot','hotspot_id','id'),
  confidence:val('confidence','CONFEDENCE'),kind:val('hotspot_type','ประเภท Hotspot'),forest:val('forest_type','ประเภทป่าอนุรักษ์'),
  station:val('station_name','สถานีฯที่รับผิดชอบ'),stationOffice:val('station_office','สบอ. (ตามขอบเขตสถานีฯ)'),areaOffice:val('area_office','สบอ. (ตามพื้นที่อนุรักษ์)')}}
 }

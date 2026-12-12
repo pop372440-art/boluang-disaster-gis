@@ -1,4 +1,5 @@
 'use client'
+import Satellite from './Satellite'
 import {geolocationFailureCopy,shouldRetryGeolocation} from '@/lib/weather/geolocation'
 import dynamic from 'next/dynamic'
 import {useEffect,useState,useRef} from 'react'
@@ -86,6 +87,7 @@ export default function LocationPanel({mode,switchMode,selected,pick,reports,bus
  else setError('ใส่ละติจูดและลองจิจูด เช่น 18.147371, 98.348538')
  }}>ใช้พิกัด</button></div>}
  </div>:<button disabled={busy||loading} type="button" onClick={gps} className="min-h-12 w-full rounded-xl bg-indigo-600 font-bold text-white shadow disabled:opacity-70">{loading?'กำลังหาตำแหน่ง…':'ใช้พิกัด GPS ปัจจุบัน'}</button>}
+ {sat&&<Satellite zones={villages} choose={choose} selected={selected} refresh={refresh} busy={busy}/>}
  {error&&<p role="alert" className="text-rose-800">{error}</p>}
  <p className="text-sm text-slate-700">{hint} · ระบบเติมชื่อหมู่บ้านตามขอบเขตให้เอง</p>
  <div className={'patrol-map'+(expanded?' expanded':'')}>

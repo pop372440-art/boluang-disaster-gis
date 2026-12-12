@@ -136,6 +136,7 @@ export default function PatrolPage(){
   catch(e){await notice(e)}finally{setBusy(false)}
  }
  const [mode,setMode]=useState('ลาดตระเวน')
+ useEffect(()=>{if(new URLSearchParams(location.search).has("hotspot"))setMode("ดาวเทียม")},[])
  const [selected,setSelected]=useState<Target|null>(null)
  const [version,setVersion]=useState(0)
  function pick(t:Target){

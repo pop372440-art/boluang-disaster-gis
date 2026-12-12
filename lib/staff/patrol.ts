@@ -23,7 +23,7 @@ export const fields = {
   hotspot:'รหัสจุดความร้อน (ID_Hotspot)', observed:'วันและเวลาที่ดาวเทียมตรวจพบ (ไทย)',
   satellite:'ดาวเทียม', confidence:'ความเชื่อมั่น', kind:'ประเภทจุดความร้อน',
   x:'POINT_X (UTM)', y:'POINT_Y (UTM)', forest:'ประเภทป่าอนุรักษ์',
-  station:'สถานีที่รับผิดชอบ', stationOffice:'สบอ. ตามขอบเขตสถานี', areaOffice:'สบอ. ตามพื้นที่อนุรักษ์'
+  station:'สถานีที่รับผิดชอบ', stationOffice:'สบอ. ตามขอบเขตสถานี', areaOffice:'สบอ. ตามพื้นที่อนุรักษ์',forestArea:'ชื่อพื้นที่ตามดาวเทียม'
 }
 export type FieldData = Partial<Record<keyof typeof fields,string>>
 export function readFields(get:(k:string)=>string){
