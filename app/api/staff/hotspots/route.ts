@@ -1,9 +1,10 @@
+import {patrolAccess} from '@/lib/staff/device'
 import {authenticateStaff,staffErrorResponse} from '@/lib/staff/security'
 import {columns,deliver,storeRows,zones} from '@/lib/hotspot/server'
 import {record,type Observation} from '@/lib/hotspot/record'
 export async function GET(req:Request){
  try{
-  const {client}=await authenticateStaff(req,{minimumRole:'operator'})
+  const {client}=await patrolAccess(req,{minimumRole:'operator'})
   const {data,error}=await client.from('satellite_reports').select(columns).order('observed_at',{ascending:false}).limit(100)
   if(error)throw error
   const {data:monitor}=await client.from('satellite_monitor').select('checked_at,state').single()

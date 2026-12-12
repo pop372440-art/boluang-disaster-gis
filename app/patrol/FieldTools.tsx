@@ -1,21 +1,17 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import Swal from 'sweetalert2'
-import {getBrowserSupabaseClient} from '@/lib/supabase/browser'
+import {fieldHeaders,fieldData} from './device'
 import {active,statusText,type Mission,eventKey,permission} from '@/lib/staff/missions'
 import type {Target} from '@/lib/gis/patrol-location'
 import {assessment} from '@/lib/hotspot/boundary'
 
 
-export type Board={uid:string;role:string;leader:string;size:number;names:string[];missions:Mission[];approved:string[]}
+export type Board={device?:boolean;uid:string;role:string;leader:string;size:number;names:string[];missions:Mission[];approved:string[]}
 export const empty:Board={uid:'',role:'',leader:'',size:1,names:[],missions:[],approved:[]}
 export async function missions(body?:object,query=''){
- const token=(await getBrowserSupabaseClient()?.auth.getSession())?.data.session?.access_token
- if(!token)throw Error('กรุณาเข้าสู่ระบบ')
- const res=await fetch('/api/staff/missions'+query,{method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store'})
- const result=await res.json()
- if(!res.ok)throw Error(result.error||'โหลดภารกิจไม่ได้')
- return result
+ const res=await fetch('/api/staff/missions'+query,{method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,headers:{...await fieldHeaders(),'Content-Type':'application/json'},cache:'no-store'})
+ return fieldData(res)
 }
 export function MissionBoard({board,resume,reload}:{board:Board;resume:(m:Mission)=>void;reload:()=>void}){
  const current=board.missions.filter(active)
@@ -28,9 +24,9 @@ export function MissionBoard({board,resume,reload}:{board:Board;resume:(m:Missio
   }catch{await Swal.fire('โหลดประวัติไม่ได้')}
  }
  return <details id="mission-board" className="rounded-xl border border-slate-200 bg-white p-3">
- <summary className="cursor-pointer font-semibold text-teal-900">ติดตามภารกิจ · ค้างของฉัน {current.filter(m=>m.mine).length} · ทุกทีม {current.length}</summary>
+ <summary className="cursor-pointer font-semibold text-teal-900">ติดตามภารกิจ · ค้างของฉัน {current.filter(m=>m.mine).length}{!board.device&&' · ทุกทีม '+current.length}</summary>
  <div className="mt-3 text-sm">ล่าสุด {board.missions.length} ภารกิจ · จุดดาวเทียม {new Set(board.missions.filter(m=>m.event_key.startsWith('sat:')).map(m=>m.event_key)).size} · เหตุประชาชน {new Set(board.missions.filter(m=>m.event_key.startsWith('citizen:')).map(m=>m.event_key)).size} · กำลังควบคุมเพลิง {current.filter(m=>m.status==='fighting').length} ชุด</div>
- <div className="my-2 flex gap-2"><select className="min-h-11 flex-1 rounded-lg border p-2" value={filter} onChange={e=>setFilter(e.target.value)}><option value="mine">งานของฉันที่ค้าง</option><option value="open">กำลังปฏิบัติงานทุกทีม</option><option value="all">ทั้งหมด (ล่าสุด 500)</option></select><button type="button" onClick={reload}>โหลดใหม่</button></div>
+ <div className="my-2 flex gap-2"><select className="min-h-11 flex-1 rounded-lg border p-2" value={filter} onChange={e=>setFilter(e.target.value)}><option value="mine">งานของฉันที่ค้าง</option>{!board.device&&<option value="open">กำลังปฏิบัติงานทุกทีม</option>}<option value="all">ประวัติภารกิจ</option></select><button type="button" onClick={reload}>โหลดใหม่</button></div>
  <div className="max-h-80 overflow-auto">{!items.length&&<p>ไม่มีรายการ</p>}{items.map(m=><article key={m.id} className="border-t py-2 text-sm">
  <strong>{m.area} · {statusText[m.status]}</strong><p>{m.team} · {m.source} · {new Date(m.updated_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})}</p>
  <button type="button" className="mr-4 min-h-11 underline" onClick={()=>logs(m.id)}>ดูประวัติ</button>

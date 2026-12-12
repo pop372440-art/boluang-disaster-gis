@@ -1,3 +1,4 @@
+import {patrolAccess} from '@/lib/staff/device'
 import {nearby,outcome} from '@/lib/staff/missions'
 import {assessment} from '@/lib/hotspot/boundary'
 import {isTestReport} from '@/lib/gis/patrol-location'
@@ -10,7 +11,7 @@ const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cac
 const bad=(error:string)=>json({error},400)
 export async function GET(req:Request){
  try{
-  const {client,role}=await authenticateStaff(req)
+  const {client,role,user,device}=await patrolAccess(req)
   const params=new URL(req.url).searchParams
   if(params.get('mode')==='targets'){
    const {data,error}=await client.from('boluang_disaster_reports')
@@ -21,18 +22,22 @@ export async function GET(req:Request){
   }
   const id=params.get('photo')
   if(id){
-   const {data}=await client.from('fire_patrols').select('photo').eq('id',id).single()
+   const q=client.from('fire_patrols').select('photo').eq('id',id)
+   if(device)q.eq('created_by',user.id)
+   const {data}=await q.single()
    return data?json(data):bad('ไม่พบภาพ')
   }
   const offset=Math.max(0,Number(params.get('offset'))||0)
-  const {data,error,count}=await client.from('fire_patrols').select('id,mission_id,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent',{count:'exact'}).order('occurred_at',{ascending:false}).order('id').range(offset,offset+9)
+  const query=client.from('fire_patrols').select('id,mission_id,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent',{count:'exact'}).order('occurred_at',{ascending:false}).order('id').range(offset,offset+9)
+  if(device)query.eq('created_by',user.id)
+  const {data,error,count}=await query
   if(error)throw error
   return json({data,count,role})
  }catch(e){return staffErrorResponse(e)}
 }
 export async function POST(req:Request){
  try{
-  const {client,user}=await authenticateStaff(req,{minimumRole:'operator'})
+  const {client,user,device}=await patrolAccess(req,{minimumRole:'operator'})
   const f=await req.formData()
   const get=(key:string)=>String(f.get(key)??'').trim()
   const leader=get('leader'), area=get('area'), result=get('result'), obstacles=get('obstacles')
@@ -68,7 +73,7 @@ export async function POST(req:Request){
    const {data:recent,error:err}=await client.from('fire_patrols').select('id,mission_id,area,lat,lng,occurred_at,result').gte('occurred_at',new Date(+date-1800000).toISOString()).lte('occurred_at',new Date(+date+1800000).toISOString()).gte('lat',lat-0.001).lte('lat',lat+0.001).order('occurred_at',{ascending:false})
    if(err)throw err
    const match=recent.find(p=>(!mission_id||p.mission_id!==mission_id)&&nearby(lat,lng,p.lat,p.lng)<=100)
-   if(match)return json({duplicate:{area:match.area,when:match.occurred_at,distance:nearby(lat,lng,match.lat,match.lng),result:match.result.slice(0,100)}})
+   if(match)return json({duplicate:{area:match.area,when:match.occurred_at,distance:nearby(lat,lng,match.lat,match.lng),result:device?'ตรวจสอบกับทีมก่อนส่ง':match.result.slice(0,100)}})
   }
   const {error}=await client.from('fire_patrols').insert({id,mission_id,outcome:outcome(result),share_photo:get('share_photo')==='yes',field_data,auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
   if(error&&error.code!=='23505')throw error

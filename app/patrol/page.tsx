@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState,useRef} from 'react'
 import './patrol.css'
+import {Activation,Prepared,device,fieldHeaders,fieldData,saved,remember} from './device'
 import {assessment} from '@/lib/hotspot/boundary'
 import {MissionBoard,Voice,empty,missions,type Board} from './FieldTools'
 import {jobs,toForm,type LocalJob} from './storage'
@@ -14,13 +15,10 @@ import {getBrowserSupabaseClient} from '@/lib/supabase/browser'
 import {groups,fields,type Patrol} from '@/lib/staff/patrol'
 
 const api=async(method='GET',body?:BodyInit,query='')=>{
- const session=(await getBrowserSupabaseClient()?.auth.getSession())?.data.session
- if(!session)throw Error('กรุณาเข้าสู่ระบบเจ้าหน้าที่')
- if(body instanceof FormData&&body.get('account')!==session.user.id)throw Error('บัญชีไม่ตรงกับผู้บันทึก')
- const r=await fetch('/api/staff/patrol'+query,{method,body,headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'})
- const data=await r.json()
- if(!r.ok)throw Error(data.error||'ทำรายการไม่ได้')
- return data
+ const d=device()
+ const uid=d?.id||(await getBrowserSupabaseClient()?.auth.getSession())?.data.session?.user.id
+ if(body instanceof FormData&&body.get('account')!==uid)throw Error('บัญชีไม่ตรงกับผู้บันทึก')
+ return fieldData(await fetch('/api/staff/patrol'+query,{method,body,headers:await fieldHeaders(),cache:'no-store'}))
 }
 const loadReports=async()=> (await api('GET',undefined,'?mode=targets')).targets
 const notice=(e:unknown)=>Swal.fire({icon:'error',title:'ตรวจสอบรายการ',text:e instanceof Error?e.message:'กรุณาลองอีกครั้ง'})
@@ -54,6 +52,7 @@ async function compose(files:File[]){
  return new Promise<Blob>((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(Error('ย่อภาพไม่ได้')),'image/jpeg',0.88))
 }
 export default function PatrolPage(){
+ const [field,setField]=useState(false)
  const [board,setBoard]=useState<Board>(empty),[local,setLocal]=useState<LocalJob[]>([])
  const [leader,setLeader]=useState(''),[size,setSize]=useState('1')
  const [offline,setOffline]=useState(false),[syncNote,setSyncNote]=useState('')
@@ -64,15 +63,25 @@ export default function PatrolPage(){
  const [lat,setLat]=useState(''),[lng,setLng]=useState(''),[time,setTime]=useState('')
  async function load(n:number){
   try{const d=await api('GET',undefined,'?offset='+n);setList(d.data);setRole(d.role);setCount(d.count);setOffset(n);setMsg('')}
-  catch(e){setRole('');setList([]);setMsg(e instanceof Error?e.message:'โหลดข้อมูลไม่ได้')}
+  catch(e){if(device()){setSyncNote('โหลดประวัติไม่ได้ · ใช้ข้อมูลบนเครื่อง');return}setRole('');setList([]);setMsg(e instanceof Error?e.message:'โหลดข้อมูลไม่ได้')}
  }
  useEffect(()=>{
-  setTime(now());void load(0)
+  setTime(now())
+  const d=device()
+  if(d){
+   setField(true);setRole('operator');setMsg('')
+   const prev=saved<Board>('board')
+   const init=prev?.uid===d.id?prev:{...empty,uid:d.id,device:true,role:'operator',leader:d.leader}
+   setBoard(init);setLeader(init.leader);setSize(String(init.size))
+   if(navigator.onLine)void load(0)
+   return
+  }
+  void load(0)
   const sub=getBrowserSupabaseClient()?.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){setList([]);setRole('');setBoard(empty);setLeader('');setSize('1');setLocal([]);setSelected(null);setResult('');setObstacles('');setPhotos([]);setPrevious([]);submission.current='';setMsg('กรุณาเข้าสู่ระบบเจ้าหน้าที่');Swal.close()}})
   return ()=>sub?.data.subscription.unsubscribe()
  },[])
  useEffect(()=>{
-  if(!role)return
+  if(!role||device())return
   let timer:number
   const reset=()=>{clearTimeout(timer);timer=window.setTimeout(()=>{void getBrowserSupabaseClient()?.auth.signOut().finally(()=>window.location.replace('/patrol'))},1800000)}
   const events=['pointerdown','keydown','scroll']
@@ -118,7 +127,7 @@ export default function PatrolPage(){
  }
  async function update(id?:string){
   const fresh:Board=await missions()
-  setBoard(fresh)
+  setBoard(fresh);if(fresh.device)remember('board',fresh)
   if(id)setResumeId(id)
  }
  useEffect(()=>{
@@ -128,16 +137,29 @@ export default function PatrolPage(){
    try{
     const fresh:Board=await missions()
     if(!live)return
-    setBoard(fresh)
+    setBoard(fresh);if(fresh.device)remember('board',fresh)
     if(initial){setLeader(v=>v||fresh.leader);setSize(String(fresh.size))}
    }catch{if(live)setSyncNote('โหลดทะเบียนไม่ได้ กรุณาลองโหลดใหม่')}
   }
-  void refresh(true)
+  if(navigator.onLine)void refresh(true)
+  const reconnect=()=>{void refresh();void load(0)}
+  window.addEventListener('online',reconnect)
   const timer=setInterval(()=>{if(navigator.onLine)void refresh()},60000)
-  return ()=>{live=false;clearInterval(timer)}
+  return ()=>{live=false;clearInterval(timer);window.removeEventListener('online',reconnect)}
  },[role])
  async function submitJob(job:LocalJob){
   const form=toForm(job)
+  if(device()&&job.values.event&&!job.mission){
+   const body={action:'claim',key:job.values.event}
+   let claim=await missions(body)
+   if(claim.confirm){
+    if(!(await Swal.fire({title:'มีทีมรับเหตุนี้แล้ว',text:job.values.area,showCancelButton:true,confirmButtonText:'ส่งเป็นทีมเสริม',cancelButtonText:'เก็บเป็นร่าง'})).isConfirmed)return null
+    claim=await missions({...body,join:true})
+   }
+   form.set('mission',claim.id)
+   job.mission=claim.id;job.values.mission=claim.id
+   if(job.queued)await jobs(job.uid,job)
+  }
   let d=await api('POST',form)
   if(d.duplicate){
    const m=d.duplicate
@@ -154,7 +176,12 @@ export default function PatrolPage(){
    const items=await jobs(uid);setLocal(items)
    if(!navigator.onLine)return
    for(const item of items.filter(i=>i.queued)){
-    const d=await submitJob(item)
+    let d
+    try{d=await submitJob(item)}catch(e){
+     if(e instanceof TypeError)throw e
+     setLocal(await jobs(uid,{...item,queued:false}))
+     await notice(e);continue
+    }
     if(!d){setLocal(await jobs(uid,{...item,queued:false}));setSyncNote('เก็บรายการที่อาจซ้ำเป็นร่างแล้ว');continue}
     setLocal(await jobs(uid,item.id))
     setSyncNote('บันทึกรายการค้างแล้ว · สิงห์ไฟ '+d.fire+' · กำนันผู้ใหญ่บ้าน '+d.village)
@@ -166,10 +193,11 @@ export default function PatrolPage(){
  useEffect(()=>{
   const check=()=>{setOffline(!navigator.onLine);void sync(board.uid)}
   check();window.addEventListener('online',check);window.addEventListener('offline',check)
-  return ()=>{window.removeEventListener('online',check);window.removeEventListener('offline',check)}
+  const retry=window.setInterval(()=>{if(navigator.onLine&&document.visibilityState==='visible')void sync(board.uid)},60000)
+  return ()=>{clearInterval(retry);window.removeEventListener('online',check);window.removeEventListener('offline',check)}
  },[board.uid])
  function snapshot(form:HTMLFormElement,queued:boolean):LocalJob{
-  if(!board.uid)throw Error('กรุณาโหลดบัญชีเจ้าหน้าที่ก่อน')
+  if(!board.uid)throw Error('รอตรวจสิทธิ์ก่อน')
   if(photos.length&&!preview)throw Error('รอจัดภาพให้เสร็จก่อน')
   const values:Record<string,string>={}
   new FormData(form).forEach((v,k)=>{if(typeof v==='string')values[k]=v})
@@ -181,7 +209,7 @@ export default function PatrolPage(){
    const item=snapshot(document.getElementById('patrol-form') as HTMLFormElement,false)
    setLocal(await jobs(item.uid,item));setDraftId(item.id)
    setSyncNote('เก็บร่างบนเครื่องนี้แล้ว ยังไม่ส่ง LINE')
-   await Swal.fire('เก็บร่างแล้ว','เปิดจากรายการในเครื่องด้วยบัญชีเดิม','success')
+   await Swal.fire('เก็บร่างแล้ว','เปิดจากรายการในเครื่องเดิม','success')
   }catch(e){await notice(e)}
  }
  function restore(item:LocalJob){
@@ -222,7 +250,7 @@ export default function PatrolPage(){
    }catch(e){
     if(navigator.onLine&&!(e instanceof TypeError))throw e
     setLocal(await jobs(item.uid,item));resetForm(form)
-    await Swal.fire('เก็บไว้รอส่งแล้ว','ยังไม่ได้ส่ง LINE ระบบจะลองส่งเมื่อออนไลน์และเปิดหน้า Patrol ด้วยบัญชีเดิม','info')
+    await Swal.fire('เก็บไว้รอส่งแล้ว','ยังไม่ได้ส่ง LINE ระบบจะลองส่งเมื่อออนไลน์และเปิดหน้า Patrol บนเครื่องเดิม','info')
     return
    }
    if(!d)return
@@ -269,7 +297,7 @@ export default function PatrolPage(){
  },[role])
  const key=selected?eventKey(selected):''
  const current=board.missions.find(m=>m.mine&&active(m)&&(resumeId?m.id===resumeId:!!key&&m.event_key===key))
- const blocked=!!selected&&(permission(selected,board.approved.includes(key))!=='allow'||(!!key&&!current))
+ const blocked=!!selected&&(permission(selected,board.approved.includes(key))!=='allow'||(!!key&&!current&&!(field&&offline)))
  function resume(m:Mission){setMode(m.source);pick(m.target);setResumeId(m.id);jumpTo('position-panel')}
  const inside=selected&&assessment(selected.lat,selected.lng).inside
  const village=inside&&locate(selected,villages)
@@ -279,25 +307,25 @@ export default function PatrolPage(){
  return <main className={'min-h-screen bg-slate-50 text-slate-900 '+(role&&role!=='viewer'?'patrol-work':'')}>
  <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 p-5">
  <Link href="/" className="font-bold text-teal-800">← แผนที่บ่อหลวง</Link>
- <Link className={btn} href={adminLink}>{role?'ระบบเจ้าหน้าที่':'เข้าสู่ระบบเจ้าหน้าที่'}</Link></div></header>
+ {field?<Prepared/>:role?<Link className={btn} href={adminLink}>ระบบเจ้าหน้าที่</Link>:null}</div></header>
  <div className="mx-auto max-w-6xl space-y-4 px-3 pt-4 pb-32 md:px-5">
  {role&&role!=='viewer'?<div className="flex flex-wrap items-center justify-between gap-2">
  <div><p className="text-sm font-semibold text-teal-800">เทศบาลตำบลบ่อหลวง · 13 หมู่บ้าน</p><h1 className="text-xl font-bold">ลาดตระเวนไฟป่า หมอกควัน และฝุ่นละออง</h1></div>
  <a href="#history" className="text-sm font-semibold text-teal-800 underline">ประวัติภารกิจ ({count})</a></div>:<section className="rounded-2xl bg-teal-900 p-6 text-white">
  <p className="text-sm font-semibold text-teal-100">เทศบาลตำบลบ่อหลวง · ศูนย์บัญชาการเหตุการณ์อำเภอฮอด (ส่วนหน้า)</p>
  <h1 className="my-2 text-2xl font-bold md:text-3xl">ลาดตระเวนไฟป่า หมอกควัน และฝุ่นละออง</h1>
- <p>พื้นที่รับผิดชอบ 13 หมู่บ้าน · ภารกิจขนาดใหญ่ · งบจัดสรรปี 2570 จำนวน 1,865,500 บาท</p>
- <details className="mt-3"><summary className="cursor-pointer font-semibold">บทบาทของศูนย์ฯ และที่มาของงบประมาณ</summary>
- <p className="mt-2">ติดตาม ประสาน และสนับสนุนการปฏิบัติงานของอำเภอฮอด เข้าควบคุมสถานการณ์และบรรเทาภัยเพื่อลดผลกระทบต่อชีวิต ทรัพย์สิน และสุขภาพประชาชน ตามคำสั่งอำเภอฮอด ข้อ 5.1 (6)</p>
- <p>ดำเนินงานตามแผนปฏิบัติงาน แผนการใช้จ่าย และระยะเวลาที่กำหนด ตามหนังสือจัดสรรเงินอุดหนุนป้องกันและควบคุมไฟป่า บัญชีแนบท้ายลำดับ 56 ยอดนี้เป็นงบจัดสรร ไม่ใช่ยอดเบิกจ่าย</p></details></section>}
- {msg&&<p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-950">{msg} · <Link href={adminLink} className="underline">เข้าสู่ระบบแล้วเลือกเมนูลาดตระเวน</Link></p>}
- {role&&role!=='viewer'&&<Readiness blocked={blocked} offline={offline} busy={busy} photo={!!preview} revision={[version,leader,size,area,!!result.trim(),time].join(':')}/>}
+ <p>สำหรับทีมอาสาดับไฟป่า 13 หมู่บ้าน</p></section>}
+ {!role&&msg==='กำลังตรวจสอบสิทธิ์…'&&<p>{msg}</p>}
+ {!role&&msg!=='กำลังตรวจสอบสิทธิ์…'&&<><Activation/><div className="text-center"><Link href={adminLink} className="text-sm underline">ทางเข้าสำหรับเจ้าหน้าที่เทศบาล</Link></div></>}
+ {field&&<p className="rounded-lg bg-teal-50 p-3 text-sm font-semibold text-teal-950">{offline?'ออฟไลน์ · เก็บในเครื่อง ยังไม่ส่ง LINE':'ออนไลน์'} · {leader} · หมู่ {device()?.moo} · เครื่อง {board.uid.slice(0,8)}</p>}
+ {field&&offline&&!!key&&!current&&<p className="rounded bg-amber-50 p-3">ยังไม่ได้รับงานที่ศูนย์ · เมื่อออนไลน์ระบบจะตรวจสิทธิ์รับงานก่อนส่งรายงาน</p>}
+  {role&&role!=='viewer'&&<Readiness blocked={blocked} offline={offline} busy={busy} photo={!!preview} revision={[version,leader,size,area,!!result.trim(),time].join(':')}/>}
  {role&&<div className="space-y-4">
- {role!=='viewer'&&<div className="min-w-0"><LocationPanel board={board} current={current} update={update} mode={mode} switchMode={value=>{setMode(value);clearPoint()}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
+ {role!=='viewer'&&<div className="min-w-0"><LocationPanel offline={offline} board={board} current={current} update={update} mode={mode} switchMode={value=>{setMode(value);clearPoint()}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
  {role&&<MissionBoard board={board} resume={resume} reload={()=>void update().catch(notice)}/>}
  {role&&role!=='viewer'&&<><section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-sm">
  <div className="flex items-center justify-between"><strong>{offline?'ออฟไลน์ · เก็บบนเครื่อง':'รายการในเครื่อง'} ({local.length})</strong><button type="button" className="min-h-10 font-bold text-teal-800 underline" disabled={busy||!board.uid} onClick={draft}>เก็บร่างพร้อมภาพ</button></div>
- <p className="text-xs text-slate-600">ร่างเก็บพร้อมภาพบนอุปกรณ์นี้ · รายการรอส่งจะส่งเมื่อออนไลน์และเปิดหน้านี้ด้วยบัญชีเดิม</p>
+ <p className="text-xs text-slate-600">ร่างเก็บพร้อมภาพบนอุปกรณ์นี้ · เปิดหน้านี้อีกครั้งเมื่อออนไลน์เพื่อส่งรายการค้าง</p>
  {syncNote&&<p role="status">{syncNote}</p>}
  {local.map(item=><div key={item.id} className="border-t py-2"><p>{item.values.area||'ยังไม่ระบุพื้นที่'} · {item.values.time} · {item.queued?'รอส่งอัตโนมัติ':'ร่าง'}</p>
  <button disabled={busy||offline&&item.queued} className="mr-4 min-h-10 underline" onClick={()=>item.queued?void sync(board.uid):restore(item)}>{item.queued?'ลองส่งอีกครั้ง':'เปิดร่าง'}</button>
@@ -352,7 +380,7 @@ export default function PatrolPage(){
  <h3 className="font-bold">ตรวจภาพและข้อความก่อนส่ง</h3>
  <p>ผู้รายงาน {leader||"—"} · กำลังพล {size} นาย · {area||"ยังไม่ได้เลือกจุด"} · {time.replace("T"," ")}</p>
  <p>ผลการตรวจ {result||"—"}{obstacles.trim()&&" · อุปสรรค "+obstacles}</p>
- <p>รายงานพร้อมภาพส่งทันทีถึง {groups.fire} และ {groups.village} เฉพาะกลุ่มสิงห์ไฟจะได้รับลิงก์พิกัด</p>
+ <p>{offline?'เมื่อออนไลน์และเปิดหน้านี้ ระบบจะส่งภาพและรายงานถึง':'รายงานพร้อมภาพส่งทันทีถึง'} {groups.fire} และ {groups.village} เฉพาะกลุ่มสิงห์ไฟจะได้รับลิงก์พิกัด</p>
  <p>หลีกเลี่ยงใบหน้า เบอร์โทร และข้อมูลส่วนบุคคลในภาพและข้อความ <Link href="/privacy" target="_blank" className="underline">นโยบายความเป็นส่วนตัว</Link></p></div>
  </form>}
  <section id="history" className="min-w-0 space-y-3 lg:col-span-2"><h2 className="text-xl font-bold">ประวัติภารกิจ · {count} รายการ</h2>

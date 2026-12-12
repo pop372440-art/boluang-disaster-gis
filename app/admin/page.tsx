@@ -1,4 +1,5 @@
 'use client';
+import Devices from './Devices'
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -247,6 +248,7 @@ export default function StaffPortal() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-black">Staff Portal</h1><p className="text-xs text-slate-400">{staff.email} · {ROLE_LABELS[staff.role]}</p></div><div className="flex gap-2"><Link className="rounded-lg bg-teal-700 px-3 py-2 text-sm" href="/patrol">ลาดตระเวนไฟป่า</Link><Link href="/" className="rounded-lg border border-slate-600 px-3 py-2 text-sm">หน้าหลัก</Link><button onClick={() => supabase?.auth.signOut()} className="rounded-lg border border-rose-700 px-3 py-2 text-sm text-rose-300">ออกจากระบบ</button></div></div>
       </header>
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
+        {staff.role==="admin"&&<Devices/>}
         <div className="rounded-xl border border-sky-800/60 bg-sky-950/30 p-4 text-xs leading-5 text-sky-100">ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งาน {staff.idleTimeoutMinutes} นาที · ตรวจสิทธิ์ตามบทบาททุกครั้ง · ลิงก์รูปภาพมีอายุ 5 นาที</div>
         <nav className="flex flex-wrap gap-2" aria-label="เมนู Staff Portal">{visibleTabs.map(tab => <button key={tab.id} onClick={() => setActiveTab(tab.id)} aria-pressed={activeTab === tab.id} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${activeTab === tab.id ? 'bg-sky-600 text-white' : 'border border-slate-700 bg-slate-900 text-slate-300'}`}>{tab.label}</button>)}<button onClick={() => void loadData()} className="rounded-xl border border-slate-700 px-4 py-2.5 text-sm">รีเฟรช</button></nav>
         {loadingData ? <p role="status" className="py-12 text-center text-slate-400">กำลังโหลดข้อมูล...</p> : null}

@@ -17,6 +17,7 @@ const notoSansThai = Noto_Sans_Thai({
 
 // 🌟 ตั้งค่า SEO และ Social Sharing (OG Image) + เก็บค่า PWA เดิมไว้
 export const metadata: Metadata = {
+  manifest: '/manifest.webmanifest',
   metadataBase: new URL('https://boluang-disaster-gis.vercel.app'),
   title: 'Bo Luang Environmental Intelligence & Early Warning',
   description: 'ระบบติดตาม พยากรณ์ และสนับสนุนการตัดสินใจด้านสภาพอากาศ ฝุ่น PM2.5 ไฟป่า และภัยพิบัติ สำหรับตำบลบ่อหลวง',

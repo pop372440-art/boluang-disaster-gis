@@ -10,6 +10,12 @@ import boundary from '../../public/geojson/boluang.json'
 
 type Props={villages:VillageContext[];selected:string;point:Point|null;targets:Target[];choose:(t:Target)=>void}
 function Layers({villages,selected,point,targets,choose}:Props){
+ const [offline,setOffline]=useState(!navigator.onLine)
+ useEffect(()=>{
+  const change=()=>setOffline(!navigator.onLine)
+  window.addEventListener('online',change);window.addEventListener('offline',change)
+  return ()=>{window.removeEventListener('online',change);window.removeEventListener('offline',change)}
+ },[])
  const [zoom,setZoom]=useState(11)
  const [visible,setVisible]=useState(true),[border,setBorder]=useState(true),[sat,setSat]=useState(true)
  const map=useMapEvents({click(e){choose({lat:e.latlng.lat,lng:e.latlng.lng,source:'ลาดตระเวน',label:'แตะแผนที่'})},zoomend(e){setZoom(e.target.getZoom())}})
@@ -22,9 +28,9 @@ function Layers({villages,selected,point,targets,choose}:Props){
  useEffect(()=>{if(point)map.setView([point.lat,point.lng],Math.max(14,map.getZoom()),{animate:false})
  else map.fitBounds(L.geoJSON(boundary as GeoJSON.GeoJsonObject).getBounds(),{padding:[12,12],animate:false})},[map,point])
  return <>
- {sat?<TileLayer key="sat" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" attribution="Esri World Imagery" maxNativeZoom={18} maxZoom={20}/>:<TileLayer key="street" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap contributors" maxNativeZoom={19} maxZoom={20}/>}
- {visible&&villages.map(v=><GeoJSON key={v.id} interactive={false} data={v.feature as unknown as GeoJSON.Feature} style={{weight:selected===v.id?3:1.5,color:selected===v.id?'#ffb020':sat?'#ffe45d':'#374151',dashArray:selected===v.id?'':'6 5',fillColor:selected===v.id?'#ff8c00':String(v.feature.properties.fill),fillOpacity:selected===v.id?0.16:0.025}}/>)}
- {border&&<GeoJSON data={boundary as GeoJSON.GeoJsonObject} interactive={false} style={{color:sat?'#ffdf49':'#165d86',weight:2,dashArray:'7 5',fill:false}}/>}
+ {offline?null:sat?<TileLayer key="sat" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" attribution="Esri World Imagery" maxNativeZoom={18} maxZoom={20}/>:<TileLayer key="street" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap contributors" maxNativeZoom={19} maxZoom={20}/>}
+ {visible&&villages.map(v=><GeoJSON key={v.id} interactive={false} data={v.feature as unknown as GeoJSON.Feature} style={{weight:selected===v.id?3:1.5,color:selected===v.id?'#ffb020':sat&&!offline?'#ffe45d':'#374151',dashArray:selected===v.id?'':'6 5',fillColor:selected===v.id?'#ff8c00':String(v.feature.properties.fill),fillOpacity:selected===v.id?0.16:offline?0.15:0.025}}/>)}
+ {border&&<GeoJSON data={boundary as GeoJSON.GeoJsonObject} interactive={false} style={{color:sat&&!offline?'#ffdf49':'#165d86',weight:2,dashArray:'7 5',fill:false}}/>}
  {visible&&villages.map(v=><Marker key={'v'+v.id} position={[v.lat,v.lng]} interactive={false} keyboard={false}
  icon={L.divIcon({className:'patrol-zone',iconSize:[0,0],html:'<span style="display:inline-block;transform:translate(-50%,-50%);background:white;color:#164e63;padding:1px 4px;border-radius:5px;font-weight:bold;white-space:nowrap;box-shadow:0 1px 4px #0004">'+(zoom>=13?villageName(v):'ม.'+v.feature.properties.moo)+'</span>'})}/> )}
  {targets.map((t,i)=><CircleMarker key={i} center={[t.lat,t.lng]} radius={11} bubblingMouseEvents={false} pathOptions={{color:'white',weight:2,fillOpacity:1,fillColor:t.source==='ดาวเทียม'?assessment(t.lat,t.lng).color:'#2563eb'}} eventHandlers={{click:()=>choose(t)}}><Tooltip>{t.label}</Tooltip></CircleMarker>)}

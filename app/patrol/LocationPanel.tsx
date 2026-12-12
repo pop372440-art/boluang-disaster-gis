@@ -3,7 +3,7 @@ import {assessment} from '@/lib/hotspot/boundary'
 import {eventKey,active,type Mission} from '@/lib/staff/missions'
 import {Claim,type Board} from './FieldTools'
 import {satelliteName,feedTarget,maxAge,type Saved} from '@/lib/hotspot/record'
-import {getBrowserSupabaseClient} from '@/lib/supabase/browser'
+import {device,remember,saved,fieldHeaders,fieldData} from './device'
 import Satellite from './Satellite'
 import {geolocationFailureCopy,shouldRetryGeolocation} from '@/lib/weather/geolocation'
 import dynamic from 'next/dynamic'
@@ -15,8 +15,8 @@ import blocks from '../../public/geojson/block.json'
 const MapView=dynamic(()=>import('./PatrolMap'),{ssr:false,loading:()=><p>กำลังเปิดแผนที่…</p>})
 export const villages=villageContexts(blocks)
 type Row=Record<string,unknown>
-type Props={board:Board;current?:Mission;update:(id?:string)=>Promise<void>;mode:string;switchMode:(m:string)=>void;selected:Target|null;pick:(t:Target)=>void;reports:()=>Promise<Row[]>;busy:boolean}
-export default function LocationPanel({board,current,update,mode,switchMode,selected,pick,reports,busy}:Props){
+type Props={offline:boolean;board:Board;current?:Mission;update:(id?:string)=>Promise<void>;mode:string;switchMode:(m:string)=>void;selected:Target|null;pick:(t:Target)=>void;reports:()=>Promise<Row[]>;busy:boolean}
+export default function LocationPanel({offline,board,current,update,mode,switchMode,selected,pick,reports,busy}:Props){
  const [calls,setCalls]=useState<Target[]>([]),[hot,setHot]=useState<Target[]>([])
  const [reportStatus,setReportStatus]=useState('กำลังโหลด'),[satStatus,setSatStatus]=useState('กำลังโหลด')
  const [loading,setLoading]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0)
@@ -24,25 +24,44 @@ export default function LocationPanel({board,current,update,mode,switchMode,sele
  const [testCount,setTestCount]=useState(0)
  const [yellow,setYellow]=useState(false)
  const [origin,setOrigin]=useState<{lat:number;lng:number}|null>(null)
+ const [cached,setCached]=useState('')
  const seq=useRef(0)
  useEffect(()=>{seq.current++;setLoading(false)},[selected])
  const village=selected&&assessment(selected.lat,selected.lng).inside?locate(selected,villages):null
  useEffect(()=>{
   let done=false
+  function restore(){
+   const prev=saved<{hot:Target[];at:number}>('points')
+   setHot(prev?.hot||[]);setCached(prev?new Date(prev.at).toLocaleString('th-TH'):'ไม่มีข้อมูลเดิม')
+   setSatStatus('ข้อมูลที่เก็บไว้')
+  }
+  setCached('')
+  if(device()&&!navigator.onLine){
+   restore();setCalls([]);setReportStatus('ออฟไลน์ · ดูงานที่รับแล้วในเมนูติดตามภารกิจ')
+   return ()=>{done=true}
+  }
   setReportStatus('กำลังโหลด');setSatStatus('กำลังโหลด');setTestCount(0);setHot([]);setCalls([])
   const points=(rows:Row[],sat:boolean)=>rows.map(r=>targetOf(r,sat)).filter((p):p is Target=>!!p&&(sat||assessment(p.lat,p.lng).inside)).sort((a,b)=>(b.timestamp??0)-(a.timestamp??0))
   void reports().then(rows=>{if(!done){setTestCount(rows.filter(r=>r.test).length);const items=points(rows.filter(r=>!r.test),false);setCalls(items);setReportStatus(items.length+' จุด')}}).catch(()=>{if(!done)setReportStatus('โหลดไม่ได้')})
   async function loadHot(){
-   const token=(await getBrowserSupabaseClient()?.auth.getSession())?.data.session?.access_token
+   const headers=await fieldHeaders()
    const [feed,registered]=await Promise.allSettled([
     fetch('/api/environment/summary?latitude=18.1633&longitude=98.3744',{cache:'no-store'}).then(r=>r.json()),
-    fetch('/api/staff/hotspots',{headers:{Authorization:'Bearer '+token},cache:'no-store'}).then(r=>r.json())])
+    fetch('/api/staff/hotspots'+location.search,{headers,cache:'no-store'}).then(fieldData)])
    if(done)return
    const fire=feed.status==='fulfilled'?feed.value?.fire:null
    const rows:Saved[]=registered.status==='fulfilled'?registered.value?.data||[]:[]
    const ready=fire?.state==='ready'&&Array.isArray(fire.hotspots)
    const merged=points([...(ready?fire.hotspots:[]),...rows.filter(r=>(r.eligible||r.staff_watch)&&Date.now()-Date.parse(r.observed_at)<maxAge).map(feedTarget)],true)
    const items=[...new Map(merged.map(t=>[eventKey(t)||t.label+t.lat+t.lng,t])).values()]
+   if(!ready&&!items.length&&device()){restore();return}
+   if(ready||items.length)remember('points',{hot:items,at:Date.now()})
+   const id=new URLSearchParams(location.search).get('hotspot')
+   const row=id&&rows.find(r=>r.id===id)
+   if(device()&&row&&!selected){
+    const t=targetOf(feedTarget(row),true)
+    if(t){pick(t);window.history.replaceState(null,'','/patrol')}
+   }
    setHot(items)
    setSatStatus(ready?items.length+' จุด':'ดาวเทียมไม่พร้อม · แสดงเฉพาะทะเบียน')
   }
@@ -50,6 +69,11 @@ export default function LocationPanel({board,current,update,mode,switchMode,sele
   const timer=setInterval(()=>setRefresh(n=>n+1),600000)
   return ()=>{done=true;clearInterval(timer);seq.current++}
  },[refresh,reports])
+ useEffect(()=>{
+  const reload=()=>setRefresh(n=>n+1)
+  window.addEventListener('online',reload);window.addEventListener('offline',reload)
+  return ()=>{window.removeEventListener('online',reload);window.removeEventListener('offline',reload)}
+ },[])
  function choose(p:Target){
   if(busy)return
   seq.current++;setLoading(false);setError('')
@@ -96,6 +120,7 @@ export default function LocationPanel({board,current,update,mode,switchMode,sele
   seq.current++;setLoading(false);setError('');setCoords('');switchMode(id)
  }} className={'rounded-xl border py-2 text-sm font-bold shadow-sm '+(mode===id?'bg-indigo-700 text-white border-indigo-700':'bg-white text-slate-800 border-slate-200')}>{line}<br/>{sub}<span className="mt-1 block text-xs">{id==='ลาดตระเวน'?'GPS':id==='ดาวเทียม'?(satStatus.includes('พร้อม')||satStatus.includes('กำลัง')?'ตรวจข้อมูล':local.length+' ในเขต'):(reportStatus.includes('จุด')?calls.length+' เหตุ':reportStatus)}</span></button>)}
  </div>
+ {sat&&cached&&<p className="text-sm font-bold text-amber-900">ข้อมูลที่เก็บไว้ · {cached} · อาจไม่เป็นปัจจุบัน</p>}
  {citizen||sat?<div className="space-y-2 text-sm">
  {citizen?<div>
  <p role="status">{status==='0 จุด'?'ไม่มีเหตุในเขตที่รอรับ':status} {testCount>0&&' · ซ่อนข้อมูลทดสอบ '+testCount+' รายการ'}</p>
@@ -127,11 +152,11 @@ export default function LocationPanel({board,current,update,mode,switchMode,sele
  else setError('ใส่ละติจูดและลองจิจูด เช่น 18.147371, 98.348538')
  }}>ใช้พิกัด</button></div>}
  </details></div>:<button disabled={busy||loading} type="button" onClick={gps} className="min-h-12 w-full rounded-xl bg-indigo-600 font-bold text-white shadow disabled:opacity-70">{loading?'กำลังหาตำแหน่ง…':'ใช้พิกัด GPS ปัจจุบัน'}</button>}
- {sat&&<details><summary className="cursor-pointer py-2 text-sm font-semibold">ทะเบียนดาวเทียม / นำเข้า Excel</summary><Satellite zones={villages} choose={choose} selected={selected} refresh={refresh} busy={busy}/></details>}
+ {sat&&!board.device&&<details><summary className="cursor-pointer py-2 text-sm font-semibold">ทะเบียนดาวเทียม / นำเข้า Excel</summary><Satellite zones={villages} choose={choose} selected={selected} refresh={refresh} busy={busy}/></details>}
  {selected&&<div id="chosen-target" role="status" className={'rounded-xl p-3 '+(village?'bg-teal-50 text-teal-950':'bg-amber-50 text-amber-950')}>
  <strong>{village?villageName(village):selectedBand?.inside?'ในเขต · โปรดระบุชื่อพื้นที่':selectedBand?.label}</strong>
  <p className="text-sm">{selected.label} · {selected.lat.toFixed(6)}, {selected.lng.toFixed(6)}</p>
- <Claim board={board} target={selected} current={current} onUpdate={update}/>
+ {offline?<p className="text-sm font-bold">ออฟไลน์ · รับงานและอัปเดตสถานะที่ศูนย์เมื่อออนไลน์</p>:<Claim board={board} target={selected} current={current} onUpdate={update}/>}
  <a className="mr-4 inline-block py-2 font-bold underline" target="_blank" rel="noreferrer" href={'https://www.google.com/maps/dir/?api=1&destination='+selected.lat+','+selected.lng}>นำทางไปจุดนี้</a>
  <a href="#patrol-form" className="font-semibold underline">ไปกรอกผล</a></div>}
  {error&&<p role="alert" className="text-rose-800">{error}</p>}
