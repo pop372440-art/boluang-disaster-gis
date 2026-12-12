@@ -74,7 +74,7 @@ const fmtDate = (value: Date | number | null | undefined) => {
 };
 const fmtDateInput = (value: Date | number | null | undefined) => {
   const date = toDate(value);
-  if (!date) return '';
+  if (!date || !Number.isFinite(date.getTime())) return '';
   const parts = new Intl.DateTimeFormat('en-CA', {
     year: 'numeric', month: '2-digit', day: '2-digit', timeZone: TZ,
   }).formatToParts(date);
@@ -142,7 +142,103 @@ const initialSourceStatus = (source: string): DataSourceStatus => ({
 });
 
 /* ═══════════════════════════ PAGE ═══════════════════════════ */
+class RadarBoundary extends React.Component<React.PropsWithChildren, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error) { console.error('Radar switched to basic map', error); }
+  render() { return this.state.failed ? <BasicRadar /> : this.props.children; }
+}
+
+function BasicRadar() {
+  const host = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState('กำลังโหลดเรดาร์');
+  const [gis, setGis] = useState('กำลังโหลดขอบเขต');
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let map: import('leaflet').Map | undefined;
+    let expiry: number | undefined;
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setStatus((value) => value === 'กำลังโหลดเรดาร์' ? 'เรดาร์ไม่พร้อม' : value);
+      setGis((value) => value === 'กำลังโหลดขอบเขต' ? 'ขอบเขตไม่พร้อม' : value);
+    }, 20000);
+    const read = async (path: string) => {
+      const response = await fetch(path, { signal, cache: 'no-store' });
+      if (!response.ok) throw new Error(String(response.status));
+      return response.json();
+    };
+    void import('leaflet').then((L) => {
+      if (!host.current || signal.aborted) return;
+      const view = L.map(host.current).setView([18.1633, 98.3744], 11);
+      map = view;
+      L.tileLayer(BASEMAPS.terrain.url, { attribution: BASEMAPS.terrain.attr, maxZoom: 18 }).addTo(view);
+      void read('/geojson/block.json').then((data) => {
+        if (signal.aborted) return;
+        const villages = validateAndNormalizeVillageGeoJson(data);
+        const borders = L.geoJSON(villages as unknown as GeoJSON.FeatureCollection, {
+          style: { color: '#173d78', weight: 2, fill: false },
+          onEachFeature(feature, layer) {
+            const label = document.createElement('span');
+            label.textContent = feature.properties.name_th;
+            layer.bindTooltip(label, { permanent: true, direction: 'center' });
+          },
+        });
+        borders.addTo(view);
+        view.fitBounds(borders.getBounds(), { padding: [15, 15] });
+        setGis('13 หมู่บ้าน');
+      }).catch(() => setGis('ขอบเขตไม่พร้อม'));
+      void read('/api/radar/frames').then((data) => {
+        if (signal.aborted) return;
+        const frames = parseRainViewerMetadata(data).observedFrames;
+        const frame = frames[frames.length - 1];
+        const time = frame.time * 1000;
+        const remaining = time + RISK_CONFIG.freshness.radarStaleAfterMinutes * 60000 - Date.now();
+        if (!Number.isFinite(remaining) || remaining <= 0 || time > Date.now()) {
+          setStatus('เวลาเรดาร์ไม่เป็นปัจจุบัน จึงซ่อนภาพ');
+          return;
+        }
+        const tiles = L.tileLayer('/api/radar' + frame.path + '/512/{z}/{x}/{y}/4/1_1.png',
+          { maxNativeZoom: 7, maxZoom: 18, opacity: 0.7, attribution: 'RainViewer' });
+        let failed = false;
+        tiles.on('tileerror', () => { failed = true; setStatus('ภาพเรดาร์โหลดไม่ครบ'); });
+        tiles.on('load', () => {
+          if (!failed && view.hasLayer(tiles)) setStatus('RainViewer · ' + fmtDate(time) + ' ' + fmtTime(time) + ' น.');
+        });
+        tiles.addTo(view);
+        expiry = window.setTimeout(() => {
+          tiles.remove();
+          setStatus('ภาพเก่าแล้ว กดโหลดใหม่');
+        }, remaining);
+      }).catch(() => setStatus('เรดาร์ไม่พร้อม'));
+    }).catch(() => { setStatus('เปิดแผนที่ไม่ได้'); setGis(''); });
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+      window.clearTimeout(expiry);
+      map?.remove();
+    };
+  }, []);
+  return <main className="flex h-dvh flex-col bg-slate-950 text-white">
+    <header className="flex flex-wrap items-center gap-3 p-4">
+      <h1 className="font-bold">บ่อหลวง · เรดาร์สำรอง</h1>
+      <span role="status">{status} · {gis}</span>
+      <button className="rounded bg-blue-600 px-4 py-2" onClick={() => window.location.reload()}>โหลดใหม่</button>
+      <button className="underline" onClick={() => window.location.assign('/radar')}>เปิดหน้าหลักอีกครั้ง</button>
+      <p className="w-full text-sm text-amber-200">แสดงภาพตรวจวัดเท่านั้น ไม่มีการคำนวณคำเตือน หากภาพโหลดไม่ครบจะสรุปว่าไม่มีฝนไม่ได้</p>
+    </header>
+    <div className="min-h-0 flex-1" ref={host} />
+  </main>;
+}
+
 export default function RadarPage() {
+  const [basic, setBasic] = useState<boolean | null>(null);
+  useEffect(() => setBasic(new URLSearchParams(window.location.search).get('mode') === 'basic'), []);
+  if (basic === null) return <main className="min-h-screen bg-slate-950 p-6 text-white">กำลังเปิดแผนที่บ่อหลวง…</main>;
+  return basic ? <BasicRadar /> : <RadarBoundary><FullRadar /></RadarBoundary>;
+}
+
+function FullRadar() {
   const [geoBoluang, setGeoBoluang] = useState<any>(null);
   const [geoBlock, setGeoBlock] = useState<any>(null);
   const [geoLandslide, setGeoLandslide] = useState<any>(null);
@@ -1368,7 +1464,7 @@ export default function RadarPage() {
                   ⚠️ สัญญาณประกอบการเฝ้าระวังระดับ{alertVillages[0].level.name} — {alertVillages.length} หมู่บ้าน
                 </div>
                 <div className="text-[11px] text-[#D1D5DB] truncate mt-0.5">
-                  {alertVillages.slice(0, 3).map((v) => `${v.name} ${v.rain3h.toFixed(0)} มม.`).join(' · ')}
+                  {alertVillages.slice(0, 3).map((v) => `${v.name} ${fmtNumber(v.rain3h, 0)} มม.`).join(' · ')}
                   {alertVillages.length > 3 ? ` และอีก ${alertVillages.length - 3} แห่ง` : ''} — ต้องให้เจ้าหน้าที่ตรวจสอบก่อนแจ้งเตือนจริง
                 </div>
               </div>
@@ -1933,7 +2029,7 @@ export default function RadarPage() {
             </div>
 
             <div className="px-5 py-3 flex items-center gap-3">
-              <button onClick={() => setIsPlaying(!isPlaying)} disabled={blockedNow}
+              <button onClick={() => setIsPlaying(!isPlaying)} disabled={blockedNow || !radarData?.frames.length || radarUnavailable}
                 aria-label={isPlaying ? 'หยุดแอนิเมชันเรดาร์' : 'เล่นแอนิเมชันเรดาร์'}
                 className={`text-[#E5E7EB] hover:text-[#4178F3] bg-[#232732] p-1.5 rounded-full border border-[#333946] shrink-0 ${blockedNow ? 'opacity-40 cursor-not-allowed' : ''}`}>
                 {isPlaying ? <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" /></svg> : <svg className="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>}
