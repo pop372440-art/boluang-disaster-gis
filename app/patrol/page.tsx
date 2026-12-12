@@ -1,9 +1,9 @@
 'use client'
-import {useEffect,useState} from 'react'
+import {useEffect,useState,useRef} from 'react'
 import Link from 'next/link'
 import Swal from 'sweetalert2'
 import {getBrowserSupabaseClient} from '@/lib/supabase/browser'
-import {groups,patrolText,type Patrol} from '@/lib/staff/patrol'
+import {groups,fields,type Patrol} from '@/lib/staff/patrol'
 
 const api=async(method='GET',body?:BodyInit,query='')=>{
  const session=(await getBrowserSupabaseClient()?.auth.getSession())?.data.session
@@ -44,22 +44,30 @@ export default function PatrolPage(){
   reset();events.forEach(k=>window.addEventListener(k,reset))
   return ()=>{clearTimeout(timer);events.forEach(k=>window.removeEventListener(k,reset))}
  },[role])
+ const submission=useRef('')
+ async function feedback(d:{fire:string;village:string}){
+  const ok=d.fire==='รับแล้ว'&&d.village==='รับแล้ว'
+  await Swal.fire({title:ok?'บันทึกแล้ว · LINE รับครบ 2 กลุ่ม':'บันทึกแล้ว · ตรวจสถานะ LINE',icon:ok?'success':'warning',text:groups.fire+' — '+d.fire+'\n'+groups.village+' — '+d.village,customClass:{htmlContainer:'whitespace-pre-line'},confirmButtonText:'ปิด'})
+ }
  async function save(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault()
+  if(busy)return
   const form=e.currentTarget, data=new FormData(form)
-  if(!(await Swal.fire({title:'บันทึกผลลาดตระเวน?',text:'บันทึกภายในศูนย์ฯ ก่อน ผู้อนุมัติเลือกส่ง LINE ภายหลัง',showCancelButton:true,confirmButtonText:'บันทึก',cancelButtonText:'กลับไปแก้ไข'})).isConfirmed)return
   setBusy(true)
   try{
+   submission.current ||= crypto.randomUUID()
+   data.set('submission',submission.current)
    data.set('photo',await compress(data.get('photo') as File),'patrol.jpg')
-   await api('POST',data);form.reset();setLat('');setLng('');setTime(now());await load(0)
-   await Swal.fire('บันทึกแล้ว','ตรวจรายการในประวัติภารกิจ','success')
+   const d=await api('POST',data)
+   submission.current=''
+   form.reset();setLat('');setLng('');setTime(now());await load(0)
+   await feedback(d)
   }catch(e){await notice(e)}finally{setBusy(false)}
  }
- async function send(p:Patrol,channel:keyof typeof groups){
-  const confirmed=await Swal.fire({title:'ส่งถึง '+groups[channel],text:patrolText(p,channel),customClass:{htmlContainer:'whitespace-pre-line text-left'},showCancelButton:true,confirmButtonText:'ยืนยันส่ง LINE',cancelButtonText:'ยกเลิก'})
-  if(!confirmed.isConfirmed)return
+ async function retry(p:Patrol){
+  if(!(await Swal.fire({title:'ลองส่งเฉพาะกลุ่มที่ค้าง?',text:'ตรวจประวัติใน LINE ก่อนเพื่อป้องกันข้อความซ้ำ',showCancelButton:true,confirmButtonText:'ลองส่งอีกครั้ง',cancelButtonText:'ยกเลิก'})).isConfirmed)return
   setBusy(true)
-  try{await api('PATCH',JSON.stringify({id:p.id,channel}));await load(offset);await Swal.fire('LINE รับข้อความแล้ว',groups[channel],'success')}
+  try{const d=await api('PATCH',JSON.stringify({id:p.id}));await load(offset);await feedback(d)}
   catch(e){await notice(e)}finally{setBusy(false)}
  }
  function gps(){
@@ -78,9 +86,6 @@ export default function PatrolPage(){
  <details className="mt-3"><summary className="cursor-pointer font-semibold">บทบาทของศูนย์ฯ และที่มาของงบประมาณ</summary>
  <p className="mt-2">ติดตาม ประสาน และสนับสนุนการปฏิบัติงานของอำเภอฮอด เข้าควบคุมสถานการณ์และบรรเทาภัยเพื่อลดผลกระทบต่อชีวิต ทรัพย์สิน และสุขภาพประชาชน ตามคำสั่งอำเภอฮอด ข้อ 5.1 (6)</p>
  <p>ดำเนินงานตามแผนปฏิบัติงาน แผนการใช้จ่าย และระยะเวลาที่กำหนด ตามหนังสือจัดสรรเงินอุดหนุนป้องกันและควบคุมไฟป่า บัญชีแนบท้ายลำดับ 56 ยอดนี้เป็นงบจัดสรร ไม่ใช่ยอดเบิกจ่าย</p></details></section>
- <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
- <div><h2 className="font-bold">ไฟล์จุดความร้อน NOAA-20 · 11 ธ.ค. 2569 เวลา 02.27 น.</h2><p className="text-sm text-slate-600">ข้อมูลอ้างอิง 1 จุด ต.บ่อสลี อ.ฮอด พื้นที่แม่โถ · อยู่นอกตำบลบ่อหลวง</p></div>
- <a className={btn} href="/api/fire/download" download>ดาวน์โหลด Excel ↓</a></section>
  {msg&&<p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-950">{msg} · <Link href="/admin" className="underline">เข้าสู่ระบบแล้วเลือกเมนูลาดตระเวน</Link></p>}
  {role&&<div className="grid gap-5 lg:grid-cols-2">
  {role!=='viewer'&&<form onSubmit={save} className="h-fit min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 [&_label]:block [&_label]:font-semibold [&_input]:mt-1 [&_input]:block [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-lg [&_input]:border [&_input]:border-slate-300 [&_input]:p-3 [&_textarea]:mt-1 [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-slate-300 [&_textarea]:p-3">
@@ -88,24 +93,36 @@ export default function PatrolPage(){
  <label>วันและเวลาปฏิบัติงาน (เวลาไทย)<input type="datetime-local" name="time" value={time} onChange={e=>setTime(e.target.value)} required/></label>
  <label>ชื่อผู้ออกปฏิบัติภารกิจ<input name="leader" maxLength={300} required/></label>
  <label>จำนวนผู้ปฏิบัติงาน (นาย)<input type="number" name="team_size" min="1" max="9999" required/></label>
- <label>พื้นที่ / หมู่บ้าน<input name="area" maxLength={200} required/></label>
+ <label>ชื่อพื้นที่ / หมู่บ้าน<input name="area" maxLength={200} required/></label>
  <button className={btn} type="button" onClick={gps}>ใช้พิกัด GPS ปัจจุบัน</button>
  <div className="grid grid-cols-2 gap-3"><label>ละติจูด<input name="lat" type="number" step="any" min="-90" max="90" required value={lat} onChange={e=>setLat(e.target.value)}/></label>
  <label>ลองจิจูด<input name="lng" type="number" step="any" min="-180" max="180" required value={lng} onChange={e=>setLng(e.target.value)}/></label></div>
+ <fieldset className="grid gap-3 sm:grid-cols-2">
+ {(['tambon','district','province','region'] as const).map((k,i)=><label key={k}>{fields[k]}<input name={k} maxLength={150} required defaultValue={['บ่อหลวง','ฮอด','เชียงใหม่','ภาคเหนือ'][i]}/></label>)}
+ </fieldset>
+ {lat&&lng&&<a className="block font-semibold text-teal-800 underline" href={'https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng)} target="_blank" rel="noreferrer">ตรวจพิกัดใน Google Maps</a>}
+ <details className="rounded-xl border border-teal-200 bg-teal-50 p-4">
+ <summary className="cursor-pointer font-bold text-teal-900">ข้อมูลจุดความร้อนและพื้นที่ป่า (ถ้ามี)</summary>
+ <p className="my-2 text-sm">กรอกเฉพาะข้อมูลที่ทราบ ถ้าใช้ UTM ให้กรอกทั้ง X และ Y ตามข้อมูลต้นทาง</p>
+ <div className="grid gap-3 sm:grid-cols-2">
+ {Object.entries(fields).slice(4).map(([k,v])=><label key={k} className="min-w-0 text-sm">{v}<input className="bg-white" type={k==='observed'?'datetime-local':'text'} name={k} maxLength={150}/></label>)}
+ </div></details>
  <label>ภาพประกอบภารกิจ<input type="file" accept="image/*" name="photo" required/></label>
- <p className="text-sm text-slate-600">พื้นที่ ผลตรวจ และอุปสรรคจะปรากฏใน LINE เมื่ออนุมัติ โปรดเว้นชื่อและเบอร์โทรในช่องเหล่านี้</p>
+ <p className="text-sm text-slate-600">เมื่อบันทึก ระบบจะส่งพื้นที่ ข้อมูลจุดความร้อน ผลตรวจ และอุปสรรคเข้า LINE ทั้งสองกลุ่มทันที เฉพาะสิงห์ไฟบ่อหลวงจะได้รับลิงก์พิกัด โปรดเว้นข้อมูลส่วนบุคคลในข้อความ</p>
  <label>ผลการตรวจและการดำเนินงาน<textarea name="result" maxLength={1200} required placeholder="สิ่งที่พบ พื้นที่เสียหาย และการประสานงาน"/></label>
  <label>ปัญหาและอุปสรรค<textarea name="obstacles" maxLength={600} required placeholder="หากไม่พบ ให้ระบุ ไม่มี"/></label>
- <button disabled={busy} className="w-full rounded-xl bg-teal-700 p-3 font-bold text-white disabled:opacity-60">บันทึกผลลาดตระเวน</button></form>}
+ <button disabled={busy} className="w-full rounded-xl bg-teal-700 p-3 font-bold text-white disabled:opacity-60">{busy?'กำลังดำเนินการ…':'บันทึกและส่ง LINE ทั้ง 2 กลุ่ม'}</button></form>}
  <section className="min-w-0 space-y-3"><h2 className="text-xl font-bold">ประวัติภารกิจ · {count} รายการ</h2>
  {!count&&<p>ยังไม่มีการบันทึกภารกิจ</p>}
  {list.map(p=><article key={p.id} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5 wrap-anywhere">
  <h3 className="text-lg font-bold">{p.area}</h3>
  <p>{new Date(p.occurred_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} · {p.leader} · {p.team_size} นาย</p>
+ {p.field_data&&Object.keys(p.field_data).length>0&&<details><summary className="cursor-pointer text-teal-800">ข้อมูลพื้นที่และจุดความร้อน</summary>{Object.entries(p.field_data).map(([k,v])=><p key={k}>{fields[k as keyof typeof fields]} · {v}</p>)}</details>}
  <p>ผลการตรวจ · {p.result}</p><p>อุปสรรค · {p.obstacles}</p>
  <div className="flex flex-wrap gap-3"><a className={btn} href={'https://www.google.com/maps?q='+p.lat+','+p.lng} target="_blank" rel="noreferrer">ดูพิกัด</a>
  <button className={btn} onClick={async()=>{try{const d=await api('GET',undefined,'?photo='+p.id);await Swal.fire({imageUrl:'data:image/jpeg;base64,'+d.photo,imageAlt:'ภาพภารกิจ',confirmButtonText:'ปิด'})}catch(e){await notice(e)}}}>ดูรูปภาพ</button></div>
- {(['fire','village'] as const).map(k=>{const sent=k==='fire'?p.fire_sent:p.village_sent;return <div key={k}>{sent?<p className="text-teal-800">✓ {groups[k]} · LINE รับแล้ว</p>:role==='approver'||role==='admin'?<button className={btn} disabled={busy} onClick={()=>send(p,k)}>ตรวจและส่ง LINE · {groups[k]}</button>:<p>รอผู้อนุมัติส่ง · {groups[k]}</p>}</div>})}</article>)}
+ {(['fire','village'] as const).map(k=><p key={k} className="text-sm">{groups[k]} · {(k==='fire'?p.fire_sent:p.village_sent)?'LINE รับแล้ว':p.auto_send?'ยังไม่ยืนยันการส่ง':'รายงานเดิม'}</p>)}
+ {p.auto_send&&(!p.fire_sent||!p.village_sent)&&(role==='approver'||role==='admin')&&<button className={btn} disabled={busy} onClick={()=>retry(p)}>ลองส่งกลุ่มที่ค้างอีกครั้ง</button>}</article>)}
  <div className="flex gap-3">{offset>0&&<button className={btn} onClick={()=>load(offset-10)}>ก่อนหน้า</button>}{offset+10<count&&<button className={btn} onClick={()=>load(offset+10)}>ถัดไป</button>}</div></section></div>}
  </div></main>
 }

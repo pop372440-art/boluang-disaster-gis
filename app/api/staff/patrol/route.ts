@@ -1,5 +1,5 @@
 import {authenticateStaff,staffErrorResponse} from '@/lib/staff/security'
-import {matchesGroup,patrolText} from '@/lib/staff/patrol'
+import {matchesGroup,patrolCard,readFields,type Patrol} from '@/lib/staff/patrol'
 import sharp from 'sharp'
 
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store'}})
@@ -14,7 +14,7 @@ export async function GET(req:Request){
    return data?json(data):bad('ไม่พบภาพ')
   }
   const offset=Math.max(0,Number(params.get('offset'))||0)
-  const {data,error,count}=await client.from('fire_patrols').select('id,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent',{count:'exact'}).order('occurred_at',{ascending:false}).order('id').range(offset,offset+9)
+  const {data,error,count}=await client.from('fire_patrols').select('id,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent',{count:'exact'}).order('occurred_at',{ascending:false}).order('id').range(offset,offset+9)
   if(error)throw error
   return json({data,count,role})
  }catch(e){return staffErrorResponse(e)}
@@ -38,35 +38,62 @@ export async function POST(req:Request){
    if(!['jpeg','png','webp'].includes((await src.metadata()).format??''))return bad('ใช้ไฟล์ JPG PNG หรือ WebP')
    photo=(await src.rotate().resize(1440,1440,{fit:'inside',withoutEnlargement:true}).jpeg({quality:80}).toBuffer()).toString('base64')
   }catch{return bad('อ่านภาพไม่ได้')}
-  const {error}=await client.from('fire_patrols').insert({leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
-  if(error)throw error
-  return json({ok:true})
+  let field_data
+  try {field_data=readFields(get)}catch(e){return bad('โปรดตรวจ '+(e as Error).message)}
+  const id=get('submission')
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return bad('กรุณาโหลดหน้าใหม่')
+  const {error}=await client.from('fire_patrols').insert({id,field_data,auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
+  if(error&&error.code!=='23505')throw error
+  const {data:p}=await client.from('fire_patrols').select(columns).eq('id',id).eq('created_by',user.id).eq('auto_send',true).single()
+  if(!p)return json({ok:true,fire:'ตรวจสอบประวัติ',village:'ตรวจสอบประวัติ'})
+  return json({ok:true,...await dispatch(client,user.id,p)})
  }catch(e){return staffErrorResponse(e)}
 }
+
+type Client=Awaited<ReturnType<typeof authenticateStaff>>['client']
+type RecordRow=Patrol & {fire_key:string;village_key:string}
+const columns='id,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent,fire_key,village_key'
+async function dispatch(client:Client,actor:string,p:RecordRow){
+ const result={fire:p.fire_sent?'รับแล้ว':'ยังไม่ยืนยัน',village:p.village_sent?'รับแล้ว':'ยังไม่ยืนยัน'}
+ if(p.fire_sent&&p.village_sent)return result
+ try{
+  const token=process.env.LINE_CHANNEL_ACCESS_TOKEN
+  if(!token)return result
+  const {data:rows}=await client.from('line_group_destinations').select('line_target_id').eq('target_type','group').eq('active',true)
+  const headers={Authorization:'Bearer '+token}
+  const groups=await Promise.all((rows??[]).map(async row=>{
+   const target=row.line_target_id
+   const r=await fetch('https://api.line.me/v2/bot/group/'+encodeURIComponent(target)+'/summary',{headers,cache:'no-store',signal:AbortSignal.timeout(4500)}).catch(()=>null)
+   return {target,name:r?.ok?(await r.json()).groupName||'':''}
+  }))
+  await Promise.allSettled((['fire','village'] as const).map(async channel=>{
+   if(p[channel==='fire'?'fire_sent':'village_sent'])return
+   const ids=[...new Set(groups.filter(g=>matchesGroup(g.name,channel)).map(g=>g.target))]
+   if(ids.length!==1){result[channel]='ตรวจสอบชื่อกลุ่มและบอต';return}
+   const key=channel==='fire'?p.fire_key:p.village_key
+   for(let i=0;i<2;i++){
+    const r=await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Line-Retry-Key':key},body:JSON.stringify({to:ids[0],messages:[patrolCard(p,channel)]}),signal:AbortSignal.timeout(5000)}).catch(()=>null)
+    if(r?.ok||(r?.status===409&&r.headers.has('x-line-accepted-request-id'))){
+     const sent=channel+'_sent'
+     result[channel]='รับแล้ว แต่ยังไม่ยืนยันสถานะในประวัติ'
+     const {error}=await client.from('fire_patrols').update({[sent]:new Date().toISOString(),[channel+'_by']:actor}).eq('id',p.id).is(sent,null)
+     if(!error)result[channel]='รับแล้ว'
+     return
+    }
+    if(r&&r.status<500){result[channel]='LINE ไม่รับข้อความ ('+r.status+')';return}
+   }
+  }))
+ }catch{return result}
+ return result
+}
+
+// Recovery only. A retry never creates a second patrol or pushes to an acknowledged group.
 export async function PATCH(req:Request){
  try{
   const {client,user}=await authenticateStaff(req,{minimumRole:'approver'})
-  const {id,channel}=await req.json()
-  if(channel!=='fire'&&channel!=='village')return bad('ไม่พบกลุ่ม')
-  const {data:p}=await client.from('fire_patrols').select('*').eq('id',id).single()
-  if(!p)return bad('ไม่พบรายงาน')
-  const sent=channel+'_sent'
-  if(p[sent])return json({ok:true})
-  const token=process.env.LINE_CHANNEL_ACCESS_TOKEN
-  if(!token)return bad('ยังไม่ได้ตั้งค่า LINE')
-  const {data:rows}=await client.from('line_group_destinations').select('line_target_id').eq('target_type','group').eq('active',true)
-  const headers={Authorization:'Bearer '+token}
-  const targets=await Promise.all((rows??[]).map(async row=>{
-    const target=row.line_target_id
-    const r=await fetch('https://api.line.me/v2/bot/group/'+encodeURIComponent(target)+'/summary',{headers,cache:'no-store',signal:AbortSignal.timeout(5000)}).catch(()=>null)
-    return r?.ok&&matchesGroup((await r.json()).groupName??'',channel)?target:null
-  }))
-  const ids=[...new Set(targets.filter(Boolean))]
-  if(ids.length!==1)return bad('ยืนยันชื่อกลุ่ม LINE ไม่ได้หรือชื่อซ้ำ กรุณาตรวจชื่อและการลงทะเบียนบอต')
-  const r=await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Line-Retry-Key':p[channel+'_key']},body:JSON.stringify({to:ids[0],messages:[{type:'text',text:patrolText(p,channel)}]}),signal:AbortSignal.timeout(10000)})
-  if(!r.ok&&!(r.status===409&&r.headers.has('x-line-accepted-request-id')))return bad('LINE ไม่รับข้อความ กรุณาตรวจสิทธิ์และโควตา')
-  const {error}=await client.from('fire_patrols').update({[sent]:new Date().toISOString(),[channel+'_by']:user.id}).eq('id',id).is(sent,null)
-  if(error)return bad('LINE รับข้อความแล้ว แต่บันทึกสถานะไม่ได้ กรุณาตรวจกลุ่มก่อนส่งซ้ำ')
-  return json({ok:true})
+  const {id}=await req.json()
+  const {data:p}=await client.from('fire_patrols').select(columns).eq('id',id).eq('auto_send',true).single()
+  if(!p)return bad('ไม่พบรายการส่งอัตโนมัติ')
+  return json(await dispatch(client,user.id,p))
  }catch(e){return staffErrorResponse(e)}
 }
