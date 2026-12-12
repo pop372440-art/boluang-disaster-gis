@@ -9,6 +9,13 @@ export async function GET(req:Request){
  try{
   const {client,role}=await authenticateStaff(req)
   const params=new URL(req.url).searchParams
+  if(params.get('mode')==='targets'){
+   const {data,error}=await client.from('boluang_disaster_reports')
+    .select('id,latitude,longitude,risk_type,created_at')
+    .in('workflow_state',['received','in_progress']).order('created_at',{ascending:false}).limit(500)
+   if(error)throw error
+   return json({targets:(data??[]).filter(r=>/ไฟ|หมอกควัน|ฝุ่น|PM2/i.test(r.risk_type))})
+  }
   const id=params.get('photo')
   if(id){
    const {data}=await client.from('fire_patrols').select('photo').eq('id',id).single()

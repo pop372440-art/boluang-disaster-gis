@@ -5,6 +5,7 @@ export function patrolText(p:Patrol,channel:keyof typeof groups){
  const fire=channel==='fire'
  return [fire?'เรียน ผู้อำนวยการศูนย์':'รายงาน','ผลการลาดตระเวน • เทศบาลตำบลบ่อหลวง',
  new Date(p.occurred_at).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'})+' น.',
+ ...(d.source?['ที่มา '+d.source]:[]),
  ['พื้นที่ '+p.area,d.tambon&&'ต.'+d.tambon,d.district&&'อ.'+d.district,d.province&&'จ.'+d.province].filter(Boolean).join(' '),
  ...([d.hotspot&&'จุดความร้อน '+d.hotspot,d.satellite,d.observed?.replace('T',' '),d.confidence,d.kind].filter(Boolean).join(' · ')||'').split('\n').filter(Boolean), 'กำลังพล '+p.team_size+' นาย',
  'ผลการตรวจ '+p.result,'ปัญหาและอุปสรรค '+p.obstacles,
@@ -18,7 +19,7 @@ export function matchesGroup(name:string,channel:keyof typeof groups){
 }
 
 export const fields = {
-  tambon:'ตำบล', district:'อำเภอ', province:'จังหวัด', region:'ภาค',
+  source:'ที่มาพิกัด', reference:'เลขอ้างอิงเหตุ', tambon:'ตำบล', district:'อำเภอ', province:'จังหวัด', region:'ภาค',
   hotspot:'รหัสจุดความร้อน (ID_Hotspot)', observed:'วันและเวลาที่ดาวเทียมตรวจพบ (ไทย)',
   satellite:'ดาวเทียม', confidence:'ความเชื่อมั่น', kind:'ประเภทจุดความร้อน',
   x:'POINT_X (UTM)', y:'POINT_Y (UTM)', forest:'ประเภทป่าอนุรักษ์',
