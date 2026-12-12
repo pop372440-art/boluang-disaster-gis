@@ -180,29 +180,29 @@ export default function IntelligencePage() {
   ];
 
   return (
-    <main className="bl-ui min-h-screen bg-white text-slate-900">
+    <main className="bl-ui min-h-screen bg-slate-50 text-slate-900">
       <CenterNav />
-      <header className="sticky top-0 z-[1200] border-b border-slate-200 bg-[#071522]/95">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-4 py-3 lg:px-6">
+      <header className="relative top-0 z-[1200] border-b border-slate-200 bg-white shadow-sm md:sticky">
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-3 md:flex-row md:items-center md:justify-between md:px-5 md:py-3 lg:px-6">
           <div className="min-w-0">
-            <p className="text-sm font-bold tracking-[.18em] text-cyan-700">BO LUANG ENVIRONMENTAL INTELLIGENCE</p>
-            <h1 className="truncate text-base font-semibold text-slate-900 md:text-xl">ศูนย์เฝ้าระวังอากาศ สิ่งแวดล้อม และภัยพิบัติ</h1>
+            <p className="text-sm font-semibold text-teal-800">เทศบาลตำบลบ่อหลวง</p>
+            <h1 className="text-lg font-bold text-slate-900 md:text-xl">ศูนย์เฝ้าระวังอากาศ สิ่งแวดล้อม และภัยพิบัติ</h1>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="hidden rounded-lg border border-cyan-200 bg-cyan-300/10 px-3 py-2 text-sm font-bold text-cyan-700 sm:inline">มุมมองประชาชน</span>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <span className="hidden rounded-lg border border-cyan-200 bg-cyan-300/10 px-3 py-2 text-sm font-bold text-cyan-700 lg:inline">มุมมองประชาชน</span>
             <Link href="/admin" className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 sm:text-base">เข้าสู่ระบบเจ้าหน้าที่</Link>
-            <Link href="/radar" className="rounded-xl bg-[#1769aa] px-4 py-2.5 text-base font-semibold text-slate-900 hover:bg-[#2180c8]">เปิด Radar</Link>
+            <Link href="/radar" className="rounded-xl bg-teal-700 px-4 py-2.5 text-base font-semibold text-white hover:bg-teal-800">เปิดเรดาร์</Link>
           </div>
         </div>
       </header>
 
-      <section className="mx-auto grid max-w-[1600px] gap-4 p-4 lg:grid-cols-[280px_minmax(0,1fr)_340px] lg:p-6">
-        <aside className="order-2 space-y-4 lg:order-1">
+      <section className="mx-auto grid grid-cols-1 max-w-[1600px] gap-4 p-4 lg:grid-cols-[230px_minmax(0,1fr)_270px] xl:grid-cols-[260px_minmax(0,1fr)_310px] 2xl:grid-cols-[280px_minmax(0,1fr)_340px] lg:p-6">
+        <aside className="order-2 min-w-0 space-y-4 lg:order-1">
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <p className="mb-3 text-base font-semibold text-slate-900">โหมดตามฤดูกาล</p>
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
               {MODES.map((key) => (
-                <button key={key} aria-pressed={mode === key} onClick={() => setMode(key)} className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2 text-left text-base font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 ${mode === key ? 'border-cyan-200 bg-cyan-300/10 text-slate-900' : 'border-slate-200 bg-white/[.03] text-slate-700 hover:bg-white/[.07]'}`}>
+                <button key={key} aria-pressed={mode === key} onClick={() => setMode(key)} className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2 text-left text-base font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 ${mode === key ? 'border-cyan-200 bg-cyan-300/10 text-slate-900' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'}`}>
                   <span className="h-3 w-3 rounded-full" style={{ backgroundColor: SEASONAL_MODES[key].accent }} />
                   {SEASONAL_MODES[key].label}
                 </button>
@@ -235,9 +235,9 @@ export default function IntelligencePage() {
         </aside>
 
         <div className="order-1 min-w-0 space-y-4 lg:order-2">
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 2xl:grid-cols-4">
             {weatherCards.map((card) => (
-              <article key={card.label} className="rounded-xl border border-slate-200 p-4">
+              <article key={card.label} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
                 <p className="text-base font-semibold text-slate-600">{card.label}</p>
                 <p className={`mt-2 text-3xl font-semibold ${card.tone}`}>{loading ? '…' : card.value} <span className="text-base font-semibold text-slate-600">{card.unit}</span></p>
                 <p className="mt-1 text-base text-slate-700">{card.meta}</p>
@@ -280,13 +280,31 @@ export default function IntelligencePage() {
             <span>อัปเดตล่าสุด: <strong className={isStale ? 'text-rose-700' : 'text-slate-900'}>{timeLabel(payload?.fetchedAt)}{isStale ? ' · ข้อมูลเก่า' : ''}</strong></span>
             <div className="flex flex-wrap gap-2" role="group" aria-label="เปิดปิดชั้นข้อมูลแผนที่">
               <button aria-pressed={visibleLayers.villages} onClick={() => setVisibleLayers((value) => ({ ...value, villages: !value.villages }))} className={`rounded-lg border px-3 py-1.5 font-bold ${visibleLayers.villages ? 'border-cyan-200 bg-cyan-300/10 text-cyan-700' : 'border-slate-200 text-slate-600'}`}>13 หมู่บ้าน</button>
-              <button aria-pressed={visibleLayers.hotspots} onClick={() => setVisibleLayers((value) => ({ ...value, hotspots: !value.hotspots }))} className={`rounded-lg border px-3 py-1.5 font-bold ${visibleLayers.hotspots ? 'border-orange-300 bg-orange-300/10 text-orange-700' : 'border-slate-200 text-slate-600'}`}>Hotspot {hotspots.length}</button>
-              <button disabled={!radarFrame} aria-pressed={visibleLayers.radar} onClick={() => toggleLayer('radar')} className={`rounded-lg border px-3 py-1.5 font-bold disabled:cursor-not-allowed disabled:opacity-40 ${visibleLayers.radar ? 'border-sky-200 bg-sky-300/10 text-sky-700' : 'border-slate-200 text-slate-600'}`}>Radar</button>
-              <button disabled={!villageSnapshots.length} aria-pressed={visibleLayers.villageRain} onClick={() => toggleLayer('villageRain')} className={`rounded-lg border px-3 py-1.5 font-bold disabled:cursor-not-allowed disabled:opacity-40 ${visibleLayers.villageRain ? 'border-violet-200 bg-violet-300/10 text-violet-700' : 'border-slate-200 text-slate-600'}`}>ฝนรายหมู่บ้าน</button>
+              <button aria-pressed={visibleLayers.hotspots} onClick={() => setVisibleLayers((value) => ({ ...value, hotspots: !value.hotspots }))} className={`rounded-lg border px-3 py-1.5 font-bold ${visibleLayers.hotspots ? 'border-orange-300 bg-orange-300/10 text-orange-700' : 'border-slate-200 text-slate-600'}`}>จุดความร้อน {hotspots.length}</button>
+              <button disabled={!radarFrame} aria-pressed={visibleLayers.radar} onClick={() => toggleLayer('radar')} className={`rounded-lg border px-3 py-1.5 font-bold disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-200 ${visibleLayers.radar ? 'border-sky-200 bg-sky-300/10 text-sky-700' : 'border-slate-200 text-slate-600'}`}>เรดาร์</button>
+              <button disabled={!villageSnapshots.length} aria-pressed={visibleLayers.villageRain} onClick={() => toggleLayer('villageRain')} className={`rounded-lg border px-3 py-1.5 font-bold disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:border-slate-200 ${visibleLayers.villageRain ? 'border-violet-200 bg-violet-300/10 text-violet-700' : 'border-slate-200 text-slate-600'}`}>ฝนรายหมู่บ้าน</button>
             </div>
           </div>
 
-          <div className="relative h-[460px] overflow-hidden rounded-xl border border-slate-200 bg-[#102235] lg:h-[620px]">
+          <section aria-label="คำอธิบายแผนที่" className="rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div>
+                <p className="text-sm font-semibold text-teal-800">สถานการณ์ที่กำลังติดตาม</p>
+                <h2 className="text-lg font-bold text-slate-900">{config.label}</h2>
+              </div>
+              <Link href="/radar" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800">เปิดเรดาร์เต็มจอ <span aria-hidden="true">↗</span></Link>
+            </div>
+            <div className="rounded-b-xl border-t border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-semibold">
+                {boundary && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="w-6 border-t-[3px]" style={{ borderColor: config.accent }} />ขอบเขตตำบล</span>}
+                {visibleLayers.villages && villageBoundaries && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-1 w-6 rounded bg-[linear-gradient(90deg,#0d9488_33%,#d97706_33%_66%,#9333ea_66%)]" />เส้นสีแยกหมู่บ้าน</span>}
+                {visibleLayers.villages && visibleLayers.villageRain && villageSnapshots.length > 0 && <span>สีพื้นแสดงระดับคัดกรองฝนรายหมู่บ้าน</span>}
+                {visibleLayers.radar && radarFrame && <span className="text-sky-800">ภาพเรดาร์ {timeLabel(new Date(radarFrame.time * 1000).toISOString())}</span>}
+              </div>
+              <p className="mt-1">ขอบเขตแสดงในระดับตำบลและหมู่บ้าน ใช้ระบุตำแหน่งรายแปลงหรืออาคารไม่ได้</p>
+            </div>
+          </section>
+          <div className="relative isolate h-[460px] overflow-hidden rounded-xl border border-slate-200 bg-slate-100 lg:h-[620px]">
             <MapContainer center={[18.1633, 98.3744]} zoom={12} minZoom={8} maxZoom={18} zoomControl className="h-full w-full">
               <MapFocus feature={selectedVillageFeature} />
               <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}" attribution="Tiles © Esri" />
@@ -328,22 +346,11 @@ export default function IntelligencePage() {
               {visibleLayers.air && typeof air?.pm2_5 === 'number' && <CircleMarker center={[18.1605, 98.3715]} radius={10} pathOptions={{ color: '#fef3c7', weight: 2, fillColor: '#f59e0b', fillOpacity: 0.85 }}><Popup><div className="text-base text-slate-900"><strong>คุณภาพอากาศ ณ จุดอ้างอิงตำบล</strong><br />PM2.5 {fmt(air.pm2_5, 1)} µg/m³ · PM10 {fmt(air.pm10, 1)} µg/m³<br />ค่าประเมิน CAMS ไม่ใช่สถานีตรวจวัด</div></Popup></CircleMarker>}
               {(visibleLayers.temperature || visibleLayers.humidity || visibleLayers.uv || visibleLayers.visibility) && typeof current?.temperature_2m === 'number' && <CircleMarker center={[18.1633, 98.3744]} radius={10} pathOptions={{ color: '#ffedd5', weight: 2, fillColor: '#f97316', fillOpacity: 0.85 }}><Popup><div className="text-base text-slate-900"><strong>แบบจำลอง ณ จุดอ้างอิงตำบล</strong><br />อุณหภูมิ {fmt(current.temperature_2m, 1)}°C · รู้สึก {fmt(current.apparent_temperature, 1)}°C<br />ความชื้น {fmt(current.relative_humidity_2m)}% · UV สูงสุด {fmt(daily?.uv_index_max?.[0], 1)}<br />ไม่ใช่ค่ารายหมู่บ้าน</div></Popup></CircleMarker>}
             </MapContainer>
-            <div className="absolute left-4 top-4 z-[800] max-w-[280px] rounded-xl border border-slate-200 bg-[#071522]/90 p-3">
-              <p className="text-sm font-bold text-cyan-700">สถานการณ์ที่กำลังติดตาม</p>
-              <p className="mt-1 text-base font-semibold text-slate-900">{config.label}</p>
-              <p className="mt-1 text-base leading-relaxed text-slate-700">ข้อมูลบนแผนที่เป็นระดับตำบลและหมู่บ้าน ไม่ใช่ระดับแปลงหรืออาคาร</p>
-              <div className="mt-3 flex flex-wrap gap-2 text-sm font-bold text-slate-800">
-                <span className="rounded-md border-2 px-2 py-1" style={{ borderColor: config.accent }}>ขอบเขตตำบล</span>
-                <span className="rounded-md border border-cyan-200/50 px-2 py-1">เส้นสี = ขอบเขตแต่ละหมู่บ้าน</span>
-                {visibleLayers.villageRain && villageSnapshots.length ? <span className="rounded-md border border-violet-200 px-2 py-1">สี polygon = ระดับคัดกรอง snapshot</span> : null}
-                {visibleLayers.radar && radarFrame ? <span className="rounded-md border border-sky-200 px-2 py-1">Radar {timeLabel(new Date(radarFrame.time * 1000).toISOString())}</span> : null}
-              </div>
-            </div>
-            <Link href="/radar" className="absolute bottom-4 right-4 z-[800] rounded-xl bg-cyan-300 px-4 py-3 text-base font-semibold text-slate-950 hover:bg-cyan-200">เปิดแผนที่ปฏิบัติการเต็มจอ</Link>
           </div>
+
         </div>
 
-        <aside className="order-3 space-y-4">
+        <aside className="order-3 min-w-0 space-y-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex items-start justify-between gap-3"><div><p className="text-base font-semibold">สรุปเพื่อการตัดสินใจ</p><p className="mt-1 text-sm text-slate-600">คำแนะนำสำหรับประชาชน</p></div><span className={`rounded-lg px-2 py-1 text-sm font-bold ${screening.level === 'warning' ? 'bg-rose-400/10 text-rose-700' : screening.level === 'watch' ? 'bg-amber-400/10 text-amber-700' : 'bg-emerald-400/10 text-emerald-700'}`}>{screening.label}</span></div>
             <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3" aria-label={`ความพร้อมข้อมูล ${quality.score} จาก 100`}>
