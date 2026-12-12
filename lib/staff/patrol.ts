@@ -8,7 +8,7 @@ export function patrolText(p:Patrol,channel:keyof typeof groups){
  ...(d.source?['ที่มา '+d.source]:[]),
  ['พื้นที่ '+p.area,d.tambon&&'ต.'+d.tambon,d.district&&'อ.'+d.district,d.province&&'จ.'+d.province].filter(Boolean).join(' '),
  ...([d.hotspot&&'จุดความร้อน '+d.hotspot,d.satellite,d.observed?.replace('T',' '),d.confidence,d.kind].filter(Boolean).join(' · ')||'').split('\n').filter(Boolean), 'กำลังพล '+p.team_size+' นาย',
- 'ผลการตรวจ '+p.result,'ปัญหาและอุปสรรค '+p.obstacles,
+ 'ผลการตรวจ '+p.result,...(p.obstacles.trim()?['ปัญหาและอุปสรรค '+p.obstacles]:[]),
  ...(fire?['พิกัด https://www.google.com/maps?q='+p.lat+','+p.lng,'จึงเรียนมาเพื่อโปรดทราบ']:[])]
  .join('\n')
 }
@@ -34,7 +34,6 @@ export function readFields(get:(k:string)=>string){
   if(value.length>150||/[\r\n]/.test(value))throw Error(fields[key])
   data[key]=value
  }
- if(!data.tambon||!data.district||!data.province||!data.region)throw Error('เขตการปกครอง')
  if(Boolean(data.x)!==Boolean(data.y)||[data.x,data.y].some(v=>v&&!/^\d+(\.\d+)?$/.test(v)))throw Error('POINT_X และ POINT_Y')
  if(data.observed){
   const t=Date.parse(data.observed+':00+07:00')

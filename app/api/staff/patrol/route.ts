@@ -38,7 +38,7 @@ export async function POST(req:Request){
   const leader=get('leader'), area=get('area'), result=get('result'), obstacles=get('obstacles')
   const lat=Number(get('lat')),lng=Number(get('lng')),team_size=Number(get('team_size'))
   const date=new Date(get('time')+':00+07:00')
-  if(!leader||!area||!result||!obstacles||leader.length>300||area.length>200||result.length>1200||obstacles.length>600||
+  if(!leader||!area||!result||leader.length>300||area.length>200||result.length>1200||obstacles.length>600||
     !get('lat')||!get('lng')||!(lat>=-90&&lat<=90&&lng>=-180&&lng<=180)||!Number.isInteger(team_size)||team_size<1||team_size>9999||
     !Number.isFinite(date.valueOf())||date.valueOf()>Date.now()+60000)return bad('ตรวจข้อมูล เวลา และพิกัดอีกครั้ง')
   const file=f.get('photo')
@@ -51,6 +51,7 @@ export async function POST(req:Request){
   }catch{return bad('อ่านภาพไม่ได้')}
   let field_data
   try {field_data=readFields(get)}catch(e){return bad('โปรดตรวจ '+(e as Error).message)}
+  if(!['ลาดตระเวน','ประชาชนแจ้งเหตุ','ดาวเทียม'].includes(field_data.source??''))return bad('กรุณาเลือกที่มาของภารกิจ')
   const id=get('submission')
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return bad('กรุณาโหลดหน้าใหม่')
   if(get('account')&&get('account')!==user.id)return bad('บัญชีไม่ตรงกับผู้บันทึก')

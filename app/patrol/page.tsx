@@ -81,6 +81,7 @@ export default function PatrolPage(){
  },[role])
  const submission=useRef('')
  const camera=useRef<HTMLInputElement>(null),gallery=useRef<HTMLInputElement>(null)
+ const [areaOverride,setAreaOverride]=useState<string|null>(null)
  const [result,setResult]=useState(''),[obstacles,setObstacles]=useState('')
  const [attempted,setAttempted]=useState(false)
  const [submitting,setSubmitting]=useState(false)
@@ -90,7 +91,7 @@ export default function PatrolPage(){
   input.value=''
   if(!added.length)return
   if(added.some(f=>!/^image\/(jpeg|png|webp)$/i.test(f.type)||!f.size||f.size>10*1024*1024)){
-   void notice(Error('ใช้ภาพ JPG, PNG หรือ WebP ไม่เกิน 10 MB ต่อภาพ'));return
+   void notice(Error('ใช้ภาพ ภาพแรกเป็นภาพหลัก · JPG, PNG, WebP ไม่เกิน 10 MB/ภาพ'));return
   }
   choose([...photos,...added])
  }
@@ -186,21 +187,17 @@ export default function PatrolPage(){
  function restore(item:LocalJob){
   const v=item.values
   setDraftId(item.id);submission.current='';setMode(v.source||item.target?.source||'ลาดตระเวน')
-  manual(v.lat||'',v.lng||'');setSelected(item.target);setResumeId(item.mission||'')
+  setLat(v.lat||'');setLng(v.lng||'');setVersion(n=>n+1)
+  const extra=Object.fromEntries(Object.keys(fields).slice(2).filter(k=>v[k]).map(k=>[k,v[k]]))
+  setSelected(item.target?{...item.target,extra:{...item.target.extra,...extra}}:null)
+  setAreaOverride(v.area||null);setResumeId(item.mission||'')
   setLeader(v.leader||'');setSize(v.team_size||'1');setTime(v.time||now())
   setResult(v.result||'');setObstacles(v.obstacles||'')
   choose(item.photo?[new File([item.photo],'draft.jpg',{type:'image/jpeg'})]:[])
-  requestAnimationFrame(()=>{
-   const f=document.getElementById('patrol-form') as HTMLFormElement
-   for(const key of ['area',...Object.keys(fields).slice(2)]){
-    const el=f?.elements.namedItem(key) as HTMLInputElement
-    if(el&&v[key]!=null)el.value=v[key]
-   }
-   f?.dispatchEvent(new Event('input'));jumpTo('patrol-form')
-  })
+  requestAnimationFrame(()=>jumpTo('patrol-form'))
  }
  function resetForm(form:HTMLFormElement){
-  submission.current='';setDraftId('');setResumeId('')
+  setAreaOverride(null);submission.current='';setDraftId('');setResumeId('')
   setPrevious([]);setResult('');setObstacles('');setAttempted(false)
   form.reset();setMode('ลาดตระเวน');setSelected(null);setVersion(n=>n+1);setPhotos([]);setLat('');setLng('');setTime(now())
   document.querySelector('.patrol-work')?.scrollTo({top:0});window.scrollTo({top:0})
@@ -211,7 +208,7 @@ export default function PatrolPage(){
   if(!preview){jumpTo('camera');return}
   if(!selected||blocked){jumpTo('position-panel');return}
   const form=e.currentTarget,data=new FormData(form)
-  for(const name of ['leader','area','tambon','district','province','region','result','obstacles']){
+  for(const name of ['leader','area','result']){
    if(!String(data.get(name)??'').trim()){jumpTo(name);return}
   }
   sending.current=true;setSubmitting(true);setBusy(true)
@@ -248,14 +245,13 @@ export default function PatrolPage(){
  const [selected,setSelected]=useState<Target|null>(null)
  const [version,setVersion]=useState(0)
  function pick(t:Target){
+  setAreaOverride(null)
   setResumeId('')
   const lat=t.lat.toFixed(6),lng=t.lng.toFixed(6)
   setLat(lat);setLng(lng);setSelected({...t,lat:Number(lat),lng:Number(lng)});setVersion(n=>n+1)
  }
- function manual(a:string,b:string){
-  setResumeId('')
-  setLat(a);setLng(b);setVersion(n=>n+1)
-  setSelected(a&&b&&Math.abs(Number(a))<=90&&Math.abs(Number(b))<=180?{lat:Number(a),lng:Number(b),source:mode,label:'กรอกพิกัด'}:null)
+ function clearPoint(){
+  setAreaOverride(null);setResumeId('');setLat('');setLng('');setSelected(null);setVersion(n=>n+1)
  }
  useEffect(()=>{
   if(!role||role==='viewer')return
@@ -275,8 +271,11 @@ export default function PatrolPage(){
  const current=board.missions.find(m=>m.mine&&active(m)&&(resumeId?m.id===resumeId:!!key&&m.event_key===key))
  const blocked=!!selected&&(permission(selected,board.approved.includes(key))!=='allow'||(!!key&&!current))
  function resume(m:Mission){setMode(m.source);pick(m.target);setResumeId(m.id);jumpTo('position-panel')}
- const village=selected&&assessment(selected.lat,selected.lng).inside&&locate(selected,villages)
- const defaults:Record<string,string|undefined>={...(village?{tambon:'บ่อหลวง',district:'ฮอด',province:'เชียงใหม่',region:'ภาคเหนือ'}:{}),...selected?.extra,...(selected?utm(selected):{})}
+ const inside=selected&&assessment(selected.lat,selected.lng).inside
+ const village=inside&&locate(selected,villages)
+ const defaults:Record<string,string|undefined>={...selected?.extra,...(inside?{tambon:'บ่อหลวง',district:'ฮอด',province:'เชียงใหม่',region:'ภาคเหนือ'}:{}),...(selected?utm(selected):{})}
+ const suggested=village?villageName(village):defaults.forestArea||(!inside&&defaults.tambon)||''
+ const area=areaOverride??suggested
  return <main className={'min-h-screen bg-slate-50 text-slate-900 '+(role&&role!=='viewer'?'patrol-work':'')}>
  <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 p-5">
  <Link href="/" className="font-bold text-teal-800">← แผนที่บ่อหลวง</Link>
@@ -292,9 +291,9 @@ export default function PatrolPage(){
  <p className="mt-2">ติดตาม ประสาน และสนับสนุนการปฏิบัติงานของอำเภอฮอด เข้าควบคุมสถานการณ์และบรรเทาภัยเพื่อลดผลกระทบต่อชีวิต ทรัพย์สิน และสุขภาพประชาชน ตามคำสั่งอำเภอฮอด ข้อ 5.1 (6)</p>
  <p>ดำเนินงานตามแผนปฏิบัติงาน แผนการใช้จ่าย และระยะเวลาที่กำหนด ตามหนังสือจัดสรรเงินอุดหนุนป้องกันและควบคุมไฟป่า บัญชีแนบท้ายลำดับ 56 ยอดนี้เป็นงบจัดสรร ไม่ใช่ยอดเบิกจ่าย</p></details></section>}
  {msg&&<p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-950">{msg} · <Link href={adminLink} className="underline">เข้าสู่ระบบแล้วเลือกเมนูลาดตระเวน</Link></p>}
- {role&&role!=='viewer'&&<Readiness blocked={blocked} offline={offline} busy={busy} photo={!!preview} revision={[version,leader,size,!!result.trim(),!!obstacles.trim(),time].join(':')}/>}
+ {role&&role!=='viewer'&&<Readiness blocked={blocked} offline={offline} busy={busy} photo={!!preview} revision={[version,leader,size,area,!!result.trim(),time].join(':')}/>}
  {role&&<div className="space-y-4">
- {role!=='viewer'&&<div className="min-w-0"><LocationPanel board={board} current={current} update={update} mode={mode} switchMode={value=>{setMode(value);manual('','')}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
+ {role!=='viewer'&&<div className="min-w-0"><LocationPanel board={board} current={current} update={update} mode={mode} switchMode={value=>{setMode(value);clearPoint()}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
  {role&&<MissionBoard board={board} resume={resume} reload={()=>void update().catch(notice)}/>}
  {role&&role!=='viewer'&&<><section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-sm">
  <div className="flex items-center justify-between"><strong>{offline?'ออฟไลน์ · เก็บบนเครื่อง':'รายการในเครื่อง'} ({local.length})</strong><button type="button" className="min-h-10 font-bold text-teal-800 underline" disabled={busy||!board.uid} onClick={draft}>เก็บร่างพร้อมภาพ</button></div>
@@ -305,58 +304,54 @@ export default function PatrolPage(){
  <button className="text-rose-800 underline" disabled={busy} onClick={async()=>{if(!syncing.current&&(await Swal.fire({title:'ลบรายการในเครื่องนี้?',showCancelButton:true,confirmButtonText:'ลบ',cancelButtonText:'ยกเลิก'})).isConfirmed){setLocal(await jobs(board.uid,item.id));if(draftId===item.id)setDraftId('')}}}>ลบ</button></div>)}
  </section></>}
  {role!=='viewer'&&<form id="patrol-form" inert={submitting} onSubmit={save} onInvalid={e=>{setAttempted(true);(e.target as HTMLElement).closest('details')?.setAttribute('open','')}} className="h-fit min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 [&_label]:block [&_label]:font-semibold [&_input]:mt-1 [&_input]:block [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-lg [&_input]:border [&_input]:border-slate-300 [&_input]:p-3 [&_textarea]:mt-1 [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-slate-300 [&_textarea]:p-3">
- <h2 className="text-lg font-bold text-teal-900">ชุดปฏิบัติการ</h2>
+ <details key={board.uid} open={!board.leader} className="space-y-3 rounded-xl bg-slate-50 p-3">
+ <summary className="cursor-pointer font-bold text-teal-900">{leader||'ระบุผู้รายงาน'} · {size} นาย · แก้ไขทีมและเวลา</summary>
  {attempted&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-amber-950">โปรดตรวจช่องที่ยังไม่ครบก่อนส่ง</p>}
  <label>ผู้รายงาน<input list="volunteers" name="leader" maxLength={300} required value={leader} placeholder="กรอกครั้งแรก · ระบบจะจำชื่อหลังบันทึก" onChange={e=>setLeader(e.target.value)}/></label>
  <datalist id="volunteers">{board.names.map((n,i)=><option key={i} value={n}/>)}</datalist>
  <div className="flex items-center justify-between gap-3"><strong>กำลังพล (นาย)</strong><div className="flex w-44 items-center gap-2"><button className={btn} type="button" aria-label="ลดกำลังพล" onClick={()=>setSize(String(Math.max(1,+size-1)))}>−</button><input aria-label="จำนวนกำลังพล" className="text-center" type="number" name="team_size" min="1" max="9999" value={size} onChange={e=>setSize(e.target.value)} required/><button className={btn} type="button" aria-label="เพิ่มกำลังพล" onClick={()=>setSize(String(Math.min(9999,+size+1)))}>+</button></div></div>
- <details key={'location'+version} open={!!selected&&!village&&!defaults.tambon} className="rounded-xl bg-slate-50 p-3"><summary className="cursor-pointer font-bold text-teal-900">เวลาและพื้นที่ · {village?villageName(village):'ตรวจพิกัด'}</summary>
  <label>วันและเวลาปฏิบัติงาน (เวลาไทย)<input type="datetime-local" name="time" value={time} onChange={e=>setTime(e.target.value)} required/></label>
 
 
- <input type="hidden" name="source" value={selected?.source??''}/>
- <input type="hidden" name="reference" value={selected?.extra?.reference??''}/>
- <h2 className="border-t border-slate-200 pt-4 text-lg font-bold text-teal-900">พื้นที่ปฏิบัติงาน</h2>
- <label>ชื่อพื้นที่ / หมู่บ้าน<input key={version} defaultValue={village?villageName(village):defaults.tambon||''} placeholder="เลือกตำแหน่งบนแผนที่" name="area"  maxLength={200} required/></label>
- {selected&&!assessment(selected.lat,selected.lng).inside&&<p className="rounded-lg bg-amber-50 p-2 font-bold text-amber-900">นอกเขตบ่อหลวง · ตรวจสอบพื้นที่รับผิดชอบก่อนบันทึก</p>}
- {selected&&<p className="text-sm font-semibold text-teal-800">{selected.source} · {selected.label}</p>}
- <div className="grid grid-cols-2 gap-3"><label>ละติจูด<input name="lat" readOnly={!!current||!!key} type="number" step="any" min="-90" max="90" required value={lat} onChange={e=>manual(e.target.value,lng)}/></label>
- <label>ลองจิจูด<input name="lng" readOnly={!!current||!!key} type="number" step="any" min="-180" max="180" required value={lng} onChange={e=>manual(lat,e.target.value)}/></label></div>
- <fieldset key={version} className="grid gap-3 sm:grid-cols-2">
- {(['tambon','district','province','region'] as const).map(k=><label key={k}>{fields[k]}<input name={k} maxLength={150} required defaultValue={defaults[k]??''}/></label>)}
- </fieldset>
- {lat&&lng&&<a className="block font-semibold text-teal-800 underline" href={'https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng)} target="_blank" rel="noreferrer">ตรวจพิกัดใน Google Maps</a>}
  </details>
- <details key={"more"+version} className="rounded-xl border border-teal-200 bg-teal-50 p-4">
- <summary className="cursor-pointer font-bold text-teal-900">ข้อมูลจุดความร้อนและพื้นที่ป่า (ถ้ามี)</summary>
- <p className="my-2 text-sm">ระบบคำนวณ UTM 47N จากหมุด และเติมข้อมูลดาวเทียมเมื่อเลือกจุดบนแผนที่ ช่องที่ไม่มีข้อมูลเว้นว่างได้</p>
- <div className="grid gap-3">
- {Object.entries(fields).slice(6).map(([k,v])=><label key={k} className="min-w-0 text-sm">{v}<input defaultValue={defaults[k]??''} className="bg-white" type={k==='observed'?'datetime-local':'text'} name={k} maxLength={150}/></label>)}
- </div></details>
+ <input type="hidden" name="lat" value={lat}/>
+ <input type="hidden" name="lng" value={lng}/>
+ <input type="hidden" name="source" value={selected?.source??''}/>
+ {Object.keys(fields).filter(k=>k!=='source').map(k=><input key={k} type="hidden" name={k} value={defaults[k]??''}/>)}
+ {selected?<details key={version} open={!suggested} className="rounded-xl bg-teal-50 p-3">
+ <summary className="cursor-pointer font-semibold text-teal-950">{!inside?'นอกเขต · ':''}{area||'ระบุชื่อพื้นที่'} · {selected.source}</summary>
+ <label>ชื่อพื้นที่ / หมู่บ้าน<input name="area" value={area} onChange={e=>setAreaOverride(e.target.value)} placeholder="ชื่อสถานที่หรือจุดสังเกต" maxLength={200} required/></label>
+ <p className="mt-2 text-sm">{lat}, {lng} · เปลี่ยนหมุดที่แผนที่</p>
+ {selected.source==='ดาวเทียม'&&<p className="text-sm">{[defaults.satellite,defaults.hotspot,defaults.observed?.replace('T',' ')].filter(Boolean).join(' · ')}</p>}
+ </details>:<input type="hidden" name="area" value=""/>}
  <fieldset disabled={busy} className="space-y-3 rounded-xl border border-slate-200 p-3">
- <legend className="font-bold">ภาพถ่ายภารกิจ · {photos.length}/5 ภาพ</legend>
- <p className="text-sm">เลือกทีละภาพหรือหลายภาพ ภาพแรกเป็นภาพหลัก ภาพถัดไปจะรวมไว้ด้านล่าง</p>
+ <legend className="font-bold">ภาพถ่าย 1–5 ภาพ · {photos.length}/5 ภาพ</legend>
  <div className="grid grid-cols-2 gap-2">
  <button type="button" id="camera" disabled={photos.length>=5} className="min-h-14 rounded-xl bg-teal-700 font-bold text-white disabled:opacity-50" onClick={()=>camera.current?.click()}>ถ่ายรูปใหม่</button>
  <button type="button" disabled={photos.length>=5} className={btn} onClick={()=>gallery.current?.click()}>เลือกจากคลัง</button></div>
  <input ref={camera} style={{display:'none'}} type="file" aria-label="กล้อง" accept="image/*" capture="environment" onChange={e=>addFiles(e.target)}/>
  <input ref={gallery} style={{display:'none'}} type="file" aria-label="คลังภาพ" multiple accept="image/jpeg,image/png,image/webp" onChange={e=>addFiles(e.target)}/>
- <p className="text-xs text-slate-600">JPG, PNG หรือ WebP ไม่เกิน 10 MB ต่อภาพ</p>
+ <p className="text-xs text-slate-600">ภาพแรกเป็นภาพหลัก · JPG, PNG, WebP ไม่เกิน 10 MB/ภาพ</p>
  {photos.length>0&&<div className="flex flex-wrap gap-2">{photos.map((f,i)=><button key={i} type="button" className="rounded-lg border border-rose-200 px-3 py-2 text-sm text-rose-800" onClick={()=>choose(photos.filter((_,j)=>j!==i))}>ลบภาพ {i+1}</button>)}</div>}
- {preview?<figure><img src={preview.url} className="w-full rounded-lg" alt="ตัวอย่างภาพที่จะส่ง LINE"/><figcaption className="mt-2 text-sm">ภาพที่บันทึกและส่งเข้า LINE ทั้งสองกลุ่ม โปรดตรวจใบหน้า ข้อมูลส่วนบุคคล และพิกัดที่ติดมากับภาพ</figcaption></figure>:photos.length>0?<p>กำลังจัดภาพ…</p>:<p className="text-sm text-slate-600">กรุณาแนบภาพอย่างน้อย 1 ภาพ</p>}
+ {preview?<figure><img src={preview.url} className="w-full rounded-lg" alt="ตัวอย่างภาพที่จะส่ง LINE"/><figcaption className="mt-2 text-sm">ภาพที่บันทึกและส่งเข้า LINE ทั้งสองกลุ่ม โปรดตรวจใบหน้า ข้อมูลส่วนบุคคล และพิกัดที่ติดมากับภาพ</figcaption></figure>:photos.length>0?<p>กำลังจัดภาพ…</p>:null}
  </fieldset>
- <h2 className="border-t border-slate-200 pt-4 text-lg font-bold text-teal-900">ผลการตรวจและการดำเนินงาน</h2>
- <div className="grid grid-cols-2 gap-2">{['ไม่พบเหตุ','พบกลุ่มควัน','พบไฟป่า','อยู่ระหว่างควบคุมเพลิง','ควบคุมเพลิงได้แล้ว','ขอสนับสนุนกำลังเพิ่มเติม','เสร็จสิ้นการตรวจ'].map(text=><button type="button" key={text} aria-pressed={result.startsWith(text)} className="field-choice" onClick={()=>setResult(text)}>{text}</button>)}</div>
+ <h2 className="border-t border-slate-200 pt-4 text-lg font-bold text-teal-900">ผลการตรวจ · แตะเลือก 1 ข้อ</h2>
+ <div id="result" tabIndex={-1} className="grid grid-cols-2 gap-2">{['ไม่พบเหตุ','พบกลุ่มควัน','พบไฟป่า','อยู่ระหว่างควบคุมเพลิง','ควบคุมเพลิงได้แล้ว','ขอสนับสนุนกำลังเพิ่มเติม','เสร็จสิ้นการตรวจ'].map(text=><button type="button" key={text} aria-pressed={result.startsWith(text)} className="field-choice" onClick={()=>setResult(text)}>{text}</button>)}</div>
+ <details key={'result'+draftId} className="space-y-2">
+ <summary className="cursor-pointer py-2 font-semibold text-teal-800">พิมพ์หรือพูดผลเพิ่มเติม (ถ้ามี)</summary>
  <Voice append={text=>setResult(r=>(r+' '+text).trim().slice(0,1200))}/>
  <label>ผลการตรวจ <span className="text-sm font-normal text-slate-600">{result.length}/1200</span><textarea name="result" value={result} onChange={e=>setResult(e.target.value)} maxLength={1200} required placeholder="แตะข้อความด้านบน หรือพิมพ์ผลการตรวจ"/></label>
- <h3 className="font-bold">ปัญหาและอุปสรรค</h3>
+ </details>
+ <details key={'obstacles'+draftId} className="space-y-2">
+ <summary className="cursor-pointer py-2 font-semibold text-teal-800">เพิ่มอุปสรรค (ถ้ามี)</summary>
  <div className="grid grid-cols-2 gap-2">{['ไม่มีอุปสรรค','พื้นที่ลาดชัน','เข้าถึงพื้นที่ไม่ได้','สัญญาณโทรศัพท์ไม่ดี','กำลังพลไม่เพียงพอ','อุปกรณ์ไม่เพียงพอ'].map((text,i)=><button key={text} type="button" className="field-choice" aria-pressed={obstacles.includes(text)} onClick={()=>setObstacles(v=>!i?text:v.includes(text)?v.split(' · ').filter(t=>t!==text).join(' · '):[v==='ไม่มีอุปสรรค'?'':v,text].filter(Boolean).join(' · ').slice(0,600))}>{text}</button>)}</div>
  <Voice append={text=>setObstacles(v=>(v+' '+text).trim().slice(0,600))}/>
- <label>ปัญหาและอุปสรรค<textarea name="obstacles" value={obstacles} onChange={e=>setObstacles(e.target.value)} maxLength={600} required placeholder="ระบุอุปสรรคหรือแตะปุ่มไม่มีอุปสรรค"/></label>
+ <label>ปัญหาและอุปสรรค<textarea name="obstacles" value={obstacles} onChange={e=>setObstacles(e.target.value)} maxLength={600} placeholder="ระบุเฉพาะที่พบ"/></label>
+ </details>
  <div className="rounded-xl bg-teal-50 p-4 text-sm leading-6 text-teal-950">
  <h3 className="font-bold">ตรวจภาพและข้อความก่อนส่ง</h3>
- <p>ผู้รายงาน {leader||"—"} · กำลังพล {size} นาย · {selected?.label||"ยังไม่ได้เลือกจุด"}</p>
- <p>ผลการตรวจ {result||"—"} · อุปสรรค {obstacles||"—"}</p>
+ <p>ผู้รายงาน {leader||"—"} · กำลังพล {size} นาย · {area||"ยังไม่ได้เลือกจุด"} · {time.replace("T"," ")}</p>
+ <p>ผลการตรวจ {result||"—"}{obstacles.trim()&&" · อุปสรรค "+obstacles}</p>
  <p>รายงานพร้อมภาพส่งทันทีถึง {groups.fire} และ {groups.village} เฉพาะกลุ่มสิงห์ไฟจะได้รับลิงก์พิกัด</p>
  <p>หลีกเลี่ยงใบหน้า เบอร์โทร และข้อมูลส่วนบุคคลในภาพและข้อความ <Link href="/privacy" target="_blank" className="underline">นโยบายความเป็นส่วนตัว</Link></p></div>
  </form>}
@@ -366,7 +361,7 @@ export default function PatrolPage(){
  <p className="text-sm font-semibold text-teal-800">เลขภารกิจ {p.id.slice(0,12).toUpperCase()}</p><h3 className="text-lg font-bold">{p.area}</h3>
  <p>{new Date(p.occurred_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} · {p.leader} · {p.team_size} นาย</p>
  {p.field_data&&Object.keys(p.field_data).length>0&&<details><summary className="cursor-pointer text-teal-800">ข้อมูลพื้นที่และจุดความร้อน</summary>{Object.entries(p.field_data).map(([k,v])=><p key={k}>{fields[k as keyof typeof fields]} · {v}</p>)}</details>}
- <p>ผลการตรวจ · {p.result}</p><p>อุปสรรค · {p.obstacles}</p>
+ <p>ผลการตรวจ · {p.result}</p>{p.obstacles&&<p>อุปสรรค · {p.obstacles}</p>}
  <div className="flex flex-wrap gap-3"><a className={btn} href={'https://www.google.com/maps?q='+p.lat+','+p.lng} target="_blank" rel="noreferrer">ดูพิกัด</a>
  <button className={btn} onClick={async()=>{try{const d=await api('GET',undefined,'?photo='+p.id);await Swal.fire({imageUrl:'data:image/jpeg;base64,'+d.photo,imageAlt:'ภาพภารกิจ',confirmButtonText:'ปิด'})}catch(e){await notice(e)}}}>ดูรูปภาพ</button></div>
  {(['fire','village'] as const).map(k=><p key={k} className="text-sm">{groups[k]} · {(k==='fire'?p.fire_sent:p.village_sent)?'LINE รับแล้ว':p.auto_send?'ยังไม่ยืนยันการส่ง':'รายงานเดิม'}</p>)}

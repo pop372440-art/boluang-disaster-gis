@@ -52,3 +52,13 @@ test('LINE gets signed preview and full image URLs for the same patrol',()=>{
   assert.equal(verifyImage(params,'test',now),null)
  }
 })
+
+test('patrol can report an unmapped area without guessing boundaries or obstacles',()=>{
+ const field_data=readFields(k=>k==='source'?'ลาดตระเวน':'')
+ assert.deepEqual(field_data,{source:'ลาดตระเวน'})
+ const p={id:'b',leader:'team',area:'ลำห้วย',team_size:2,result:'ไม่พบเหตุ',obstacles:'',field_data,lat:18,lng:98,occurred_at:'2026-12-11T02:00Z',fire_sent:null,village_sent:null}
+ for(const channel of ['fire','village'] as const){
+  assert.doesNotMatch(patrolText(p,channel),/อุปสรรค|undefined/)
+  assert.match(patrolText({...p,obstacles:'พื้นที่ลาดชัน'},channel),/พื้นที่ลาดชัน/)
+ }
+})

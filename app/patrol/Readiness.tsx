@@ -2,12 +2,10 @@
 import {useEffect,useState} from 'react'
 
 const steps=[
- ['จุดปฏิบัติงาน','lat','lng'],
- ['พื้นที่','area','tambon','district','province','region'],
+ ['จุดปฏิบัติงาน','lat','lng','area'],
  ['ชุดปฏิบัติการ','time','leader','team_size'],
  ['ภาพถ่าย','camera'],
  ['ผลการตรวจ','result'],
- ['อุปสรรค','obstacles'],
 ] as const
 
 export function jumpTo(name:string){
@@ -37,13 +35,13 @@ export default function Readiness({photo,busy,revision,blocked,offline}:{blocked
  const next=missing.findIndex(Boolean)
  const count=missing.filter(v=>!v).length
  function go(i:number){
-  jumpTo(i===0?'position-panel':missing[i]||steps[i][1])
+  jumpTo(i===0&&missing[i]!=='area'?'position-panel':missing[i]||steps[i][1])
  }
  return <>
  <details className="rounded-xl border border-slate-200 bg-white px-3 py-2">
  <summary className="cursor-pointer text-sm font-bold">ความพร้อมก่อนส่ง · <span aria-live="polite" className="text-teal-800">{count} / {steps.length} · ดูรายการ</span></summary>
  <div className="my-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-gradient-to-r from-indigo-500 to-teal-500 transition-all" style={{width:count/steps.length*100+'%'}}/></div>
- <div className="grid grid-cols-3 gap-1.5">{steps.map(([title],i)=>
+ <div className="grid grid-cols-2 gap-1.5">{steps.map(([title],i)=>
  <button type="button" key={title} onClick={()=>go(i)} className={'min-h-10 rounded-lg border px-1 py-1 text-xs font-semibold '+(missing[i]?'border-slate-200 text-slate-700':'border-teal-200 bg-teal-50 text-teal-900')}>{missing[i]?i+1+'. ':'✓ '}{title}</button>)}</div>
  </details>
  <div className="patrol-footer fixed inset-x-0 bottom-0 z-[900] border-t border-slate-200 bg-white px-3 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_#0f172a12]">
