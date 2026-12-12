@@ -2,6 +2,9 @@
 import {useEffect,useState,useRef} from 'react'
 import './patrol.css'
 import {assessment} from '@/lib/hotspot/boundary'
+import {MissionBoard,Voice,empty,missions,type Board} from './FieldTools'
+import {jobs,toForm,type LocalJob} from './storage'
+import {active,eventKey,permission,type Mission} from '@/lib/staff/missions'
 import Readiness,{jumpTo} from './Readiness'
 import LocationPanel,{villages} from './LocationPanel'
 import {targetOf,locate,utm,villageName,type Target} from '@/lib/gis/patrol-location'
@@ -13,6 +16,7 @@ import {groups,fields,type Patrol} from '@/lib/staff/patrol'
 const api=async(method='GET',body?:BodyInit,query='')=>{
  const session=(await getBrowserSupabaseClient()?.auth.getSession())?.data.session
  if(!session)throw Error('กรุณาเข้าสู่ระบบเจ้าหน้าที่')
+ if(body instanceof FormData&&body.get('account')!==session.user.id)throw Error('บัญชีไม่ตรงกับผู้บันทึก')
  const r=await fetch('/api/staff/patrol'+query,{method,body,headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'})
  const data=await r.json()
  if(!r.ok)throw Error(data.error||'ทำรายการไม่ได้')
@@ -50,6 +54,11 @@ async function compose(files:File[]){
  return new Promise<Blob>((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(Error('ย่อภาพไม่ได้')),'image/jpeg',0.88))
 }
 export default function PatrolPage(){
+ const [board,setBoard]=useState<Board>(empty),[local,setLocal]=useState<LocalJob[]>([])
+ const [leader,setLeader]=useState(''),[size,setSize]=useState('1')
+ const [offline,setOffline]=useState(false),[syncNote,setSyncNote]=useState('')
+ const [resumeId,setResumeId]=useState(''),[draftId,setDraftId]=useState('')
+ const syncing=useRef(false)
  const [list,setList]=useState<Patrol[]>([]),[role,setRole]=useState(''),[msg,setMsg]=useState('กำลังตรวจสอบสิทธิ์…')
  const [offset,setOffset]=useState(0),[count,setCount]=useState(0),[busy,setBusy]=useState(false)
  const [lat,setLat]=useState(''),[lng,setLng]=useState(''),[time,setTime]=useState('')
@@ -59,7 +68,7 @@ export default function PatrolPage(){
  }
  useEffect(()=>{
   setTime(now());void load(0)
-  const sub=getBrowserSupabaseClient()?.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){setList([]);setRole('');setSelected(null);setResult('');setObstacles('');setPhotos([]);setPrevious([]);submission.current='';setMsg('กรุณาเข้าสู่ระบบเจ้าหน้าที่');Swal.close()}})
+  const sub=getBrowserSupabaseClient()?.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){setList([]);setRole('');setBoard(empty);setLeader('');setSize('1');setLocal([]);setSelected(null);setResult('');setObstacles('');setPhotos([]);setPrevious([]);submission.current='';setMsg('กรุณาเข้าสู่ระบบเจ้าหน้าที่');Swal.close()}})
   return ()=>sub?.data.subscription.unsubscribe()
  },[])
  useEffect(()=>{
@@ -106,28 +115,124 @@ export default function PatrolPage(){
   const ok=d.fire==='รับแล้ว'&&d.village==='รับแล้ว'
   await Swal.fire({title:ok?'บันทึกแล้ว · LINE รับครบ 2 กลุ่ม':'บันทึกแล้ว · ตรวจสถานะ LINE',icon:ok?'success':'warning',text:'เลขภารกิจ '+id.slice(0,12).toUpperCase()+'\n'+groups.fire+' — '+d.fire+'\n'+groups.village+' — '+d.village,customClass:{htmlContainer:'whitespace-pre-line'},confirmButtonText:'ปิด'})
  }
+ async function update(id?:string){
+  const fresh:Board=await missions()
+  setBoard(fresh)
+  if(id)setResumeId(id)
+ }
+ useEffect(()=>{
+  if(!role)return
+  let live=true
+  const refresh=async(initial=false)=>{
+   try{
+    const fresh:Board=await missions()
+    if(!live)return
+    setBoard(fresh)
+    if(initial){setLeader(v=>v||fresh.leader);setSize(String(fresh.size))}
+   }catch{if(live)setSyncNote('โหลดทะเบียนไม่ได้ กรุณาลองโหลดใหม่')}
+  }
+  void refresh(true)
+  const timer=setInterval(()=>{if(navigator.onLine)void refresh()},60000)
+  return ()=>{live=false;clearInterval(timer)}
+ },[role])
+ async function submitJob(job:LocalJob){
+  const form=toForm(job)
+  let d=await api('POST',form)
+  if(d.duplicate){
+   const m=d.duplicate
+   const answer=await Swal.fire({title:'พบรายงานใกล้กัน',text:m.area+' · '+new Date(m.when).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})+' · '+m.distance+' เมตร · '+m.result,showCancelButton:true,confirmButtonText:'ยืนยันเป็นอีกภารกิจ',cancelButtonText:'กลับไปตรวจสอบ'})
+   if(!answer.isConfirmed)return null
+   form.set('confirmed','yes');d=await api('POST',form)
+  }
+  return d
+ }
+ async function sync(uid:string){
+  if(!uid||syncing.current||sending.current)return
+  syncing.current=true
+  try{
+   const items=await jobs(uid);setLocal(items)
+   if(!navigator.onLine)return
+   for(const item of items.filter(i=>i.queued)){
+    const d=await submitJob(item)
+    if(!d){setLocal(await jobs(uid,{...item,queued:false}));setSyncNote('เก็บรายการที่อาจซ้ำเป็นร่างแล้ว');continue}
+    setLocal(await jobs(uid,item.id))
+    setSyncNote('บันทึกรายการค้างแล้ว · สิงห์ไฟ '+d.fire+' · กำนันผู้ใหญ่บ้าน '+d.village)
+    await load(0);await update()
+   }
+  }catch{setSyncNote('ตรวจรายการในเครื่อง · หากยังส่งไม่สำเร็จให้ลองอีกครั้ง')}
+  finally{syncing.current=false}
+ }
+ useEffect(()=>{
+  const check=()=>{setOffline(!navigator.onLine);void sync(board.uid)}
+  check();window.addEventListener('online',check);window.addEventListener('offline',check)
+  return ()=>{window.removeEventListener('online',check);window.removeEventListener('offline',check)}
+ },[board.uid])
+ function snapshot(form:HTMLFormElement,queued:boolean):LocalJob{
+  if(!board.uid)throw Error('กรุณาโหลดบัญชีเจ้าหน้าที่ก่อน')
+  if(photos.length&&!preview)throw Error('รอจัดภาพให้เสร็จก่อน')
+  const values:Record<string,string>={}
+  new FormData(form).forEach((v,k)=>{if(typeof v==='string')values[k]=v})
+  values.mission=current?.id||'';values.event=selected?eventKey(selected):'';values.share_photo='yes'
+  return {uid:board.uid,id:submission.current||draftId||crypto.randomUUID(),target:selected,mission:current?.id,values,photo:preview?.blob,queued,created:Date.now()}
+ }
+ async function draft(){
+  try{
+   const item=snapshot(document.getElementById('patrol-form') as HTMLFormElement,false)
+   setLocal(await jobs(item.uid,item));setDraftId(item.id)
+   setSyncNote('เก็บร่างบนเครื่องนี้แล้ว ยังไม่ส่ง LINE')
+   await Swal.fire('เก็บร่างแล้ว','เปิดจากรายการในเครื่องด้วยบัญชีเดิม','success')
+  }catch(e){await notice(e)}
+ }
+ function restore(item:LocalJob){
+  const v=item.values
+  setDraftId(item.id);submission.current='';setMode(v.source||item.target?.source||'ลาดตระเวน')
+  manual(v.lat||'',v.lng||'');setSelected(item.target);setResumeId(item.mission||'')
+  setLeader(v.leader||'');setSize(v.team_size||'1');setTime(v.time||now())
+  setResult(v.result||'');setObstacles(v.obstacles||'')
+  choose(item.photo?[new File([item.photo],'draft.jpg',{type:'image/jpeg'})]:[])
+  requestAnimationFrame(()=>{
+   const f=document.getElementById('patrol-form') as HTMLFormElement
+   for(const key of ['area',...Object.keys(fields).slice(2)]){
+    const el=f?.elements.namedItem(key) as HTMLInputElement
+    if(el&&v[key]!=null)el.value=v[key]
+   }
+   f?.dispatchEvent(new Event('input'));jumpTo('patrol-form')
+  })
+ }
+ function resetForm(form:HTMLFormElement){
+  submission.current='';setDraftId('');setResumeId('')
+  setPrevious([]);setResult('');setObstacles('');setAttempted(false)
+  form.reset();setMode('ลาดตระเวน');setSelected(null);setVersion(n=>n+1);setPhotos([]);setLat('');setLng('');setTime(now())
+  document.querySelector('.patrol-work')?.scrollTo({top:0});window.scrollTo({top:0})
+ }
  async function save(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault()
   if(busy||sending.current)return
   if(!preview){jumpTo('camera');return}
-  const form=e.currentTarget, data=new FormData(form)
+  if(!selected||blocked){jumpTo('position-panel');return}
+  const form=e.currentTarget,data=new FormData(form)
   for(const name of ['leader','area','tambon','district','province','region','result','obstacles']){
    if(!String(data.get(name)??'').trim()){jumpTo(name);return}
   }
-  sending.current=true
-  setSubmitting(true);setBusy(true)
+  sending.current=true;setSubmitting(true);setBusy(true)
   try{
-   submission.current ||= crypto.randomUUID()
-   data.set('submission',submission.current)
-   data.set('photo',preview.blob,'patrol.jpg')
-   data.set('share_photo','yes')
-   const d=await api('POST',data)
-   const savedId=submission.current
-   submission.current=''
-   setPrevious([]);setResult('');setObstacles('');setAttempted(false)
-   form.reset();setMode("ลาดตระเวน");setSelected(null);setVersion(n=>n+1);setPhotos([]);setLat('');setLng('');setTime(now());await load(0)
-   await feedback(d,savedId)
-   window.scrollTo({top:0})
+   const item=snapshot(form,true)
+   submission.current=item.id
+   let d
+   try{
+    if(!navigator.onLine)throw new TypeError('offline')
+    d=await submitJob(item)
+   }catch(e){
+    if(navigator.onLine&&!(e instanceof TypeError))throw e
+    setLocal(await jobs(item.uid,item));resetForm(form)
+    await Swal.fire('เก็บไว้รอส่งแล้ว','ยังไม่ได้ส่ง LINE ระบบจะลองส่งเมื่อออนไลน์และเปิดหน้า Patrol ด้วยบัญชีเดิม','info')
+    return
+   }
+   if(!d)return
+   if(draftId)await jobs(item.uid,item.id).then(setLocal).catch(()=>setSyncNote('บันทึกแล้ว แต่ลบร่างในเครื่องไม่ได้'))
+   resetForm(form)
+   await feedback(d,item.id)
+   await Promise.allSettled([load(0),update()])
   }catch(e){await notice(e)}finally{sending.current=false;setBusy(false);setSubmitting(false)}
  }
  async function retry(p:Patrol){
@@ -137,16 +242,18 @@ export default function PatrolPage(){
   catch(e){await notice(e)}finally{setBusy(false)}
  }
  const [adminLink,setAdminLink]=useState('/admin')
- useEffect(()=>{const id=new URLSearchParams(location.search).get('mapPoint');if(id&&/^[a-f0-9-]{36}$/.test(id))setAdminLink('/admin?mapPoint='+id)},[])
+ useEffect(()=>{const param=new URLSearchParams(location.search).has('hotspot')?'hotspot':'mapPoint';const id=new URLSearchParams(location.search).get(param);if(id&&/^[a-f0-9-]{36}$/.test(id))setAdminLink('/admin?'+param+'='+id)},[])
  const [mode,setMode]=useState('ลาดตระเวน')
  useEffect(()=>{if(new URLSearchParams(location.search).has("hotspot"))setMode("ดาวเทียม")},[])
  const [selected,setSelected]=useState<Target|null>(null)
  const [version,setVersion]=useState(0)
  function pick(t:Target){
+  setResumeId('')
   const lat=t.lat.toFixed(6),lng=t.lng.toFixed(6)
   setLat(lat);setLng(lng);setSelected({...t,lat:Number(lat),lng:Number(lng)});setVersion(n=>n+1)
  }
  function manual(a:string,b:string){
+  setResumeId('')
   setLat(a);setLng(b);setVersion(n=>n+1)
   setSelected(a&&b&&Math.abs(Number(a))<=90&&Math.abs(Number(b))<=180?{lat:Number(a),lng:Number(b),source:mode,label:'กรอกพิกัด'}:null)
  }
@@ -164,6 +271,10 @@ export default function PatrolPage(){
    window.history.replaceState(null,'','/patrol')
   }catch{}
  },[role])
+ const key=selected?eventKey(selected):''
+ const current=board.missions.find(m=>m.mine&&active(m)&&(resumeId?m.id===resumeId:!!key&&m.event_key===key))
+ const blocked=!!selected&&(permission(selected,board.approved.includes(key))!=='allow'||(!!key&&!current))
+ function resume(m:Mission){setMode(m.source);pick(m.target);setResumeId(m.id);jumpTo('position-panel')}
  const village=selected&&assessment(selected.lat,selected.lng).inside&&locate(selected,villages)
  const defaults:Record<string,string|undefined>={...(village?{tambon:'บ่อหลวง',district:'ฮอด',province:'เชียงใหม่',region:'ภาคเหนือ'}:{}),...selected?.extra,...(selected?utm(selected):{})}
  return <main className={'min-h-screen bg-slate-50 text-slate-900 '+(role&&role!=='viewer'?'patrol-work':'')}>
@@ -181,30 +292,44 @@ export default function PatrolPage(){
  <p className="mt-2">ติดตาม ประสาน และสนับสนุนการปฏิบัติงานของอำเภอฮอด เข้าควบคุมสถานการณ์และบรรเทาภัยเพื่อลดผลกระทบต่อชีวิต ทรัพย์สิน และสุขภาพประชาชน ตามคำสั่งอำเภอฮอด ข้อ 5.1 (6)</p>
  <p>ดำเนินงานตามแผนปฏิบัติงาน แผนการใช้จ่าย และระยะเวลาที่กำหนด ตามหนังสือจัดสรรเงินอุดหนุนป้องกันและควบคุมไฟป่า บัญชีแนบท้ายลำดับ 56 ยอดนี้เป็นงบจัดสรร ไม่ใช่ยอดเบิกจ่าย</p></details></section>}
  {msg&&<p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-950">{msg} · <Link href={adminLink} className="underline">เข้าสู่ระบบแล้วเลือกเมนูลาดตระเวน</Link></p>}
- {role&&role!=='viewer'&&<Readiness busy={busy} photo={!!preview} revision={[version,!!result.trim(),!!obstacles.trim(),time].join(':')}/>}
+ {role&&role!=='viewer'&&<Readiness blocked={blocked} offline={offline} busy={busy} photo={!!preview} revision={[version,leader,size,!!result.trim(),!!obstacles.trim(),time].join(':')}/>}
  {role&&<div className="space-y-4">
- {role!=='viewer'&&<div className="min-w-0"><LocationPanel mode={mode} switchMode={value=>{setMode(value);manual('','')}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
+ {role!=='viewer'&&<div className="min-w-0"><LocationPanel board={board} current={current} update={update} mode={mode} switchMode={value=>{setMode(value);manual('','')}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
+ {role&&<MissionBoard board={board} resume={resume} reload={()=>void update().catch(notice)}/>}
+ {role&&role!=='viewer'&&<><section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-sm">
+ <div className="flex items-center justify-between"><strong>{offline?'ออฟไลน์ · เก็บบนเครื่อง':'รายการในเครื่อง'} ({local.length})</strong><button type="button" className="min-h-10 font-bold text-teal-800 underline" disabled={busy||!board.uid} onClick={draft}>เก็บร่างพร้อมภาพ</button></div>
+ <p className="text-xs text-slate-600">ร่างเก็บพร้อมภาพบนอุปกรณ์นี้ · รายการรอส่งจะส่งเมื่อออนไลน์และเปิดหน้านี้ด้วยบัญชีเดิม</p>
+ {syncNote&&<p role="status">{syncNote}</p>}
+ {local.map(item=><div key={item.id} className="border-t py-2"><p>{item.values.area||'ยังไม่ระบุพื้นที่'} · {item.values.time} · {item.queued?'รอส่งอัตโนมัติ':'ร่าง'}</p>
+ <button disabled={busy||offline&&item.queued} className="mr-4 min-h-10 underline" onClick={()=>item.queued?void sync(board.uid):restore(item)}>{item.queued?'ลองส่งอีกครั้ง':'เปิดร่าง'}</button>
+ <button className="text-rose-800 underline" disabled={busy} onClick={async()=>{if(!syncing.current&&(await Swal.fire({title:'ลบรายการในเครื่องนี้?',showCancelButton:true,confirmButtonText:'ลบ',cancelButtonText:'ยกเลิก'})).isConfirmed){setLocal(await jobs(board.uid,item.id));if(draftId===item.id)setDraftId('')}}}>ลบ</button></div>)}
+ </section></>}
  {role!=='viewer'&&<form id="patrol-form" inert={submitting} onSubmit={save} onInvalid={e=>{setAttempted(true);(e.target as HTMLElement).closest('details')?.setAttribute('open','')}} className="h-fit min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 [&_label]:block [&_label]:font-semibold [&_input]:mt-1 [&_input]:block [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-lg [&_input]:border [&_input]:border-slate-300 [&_input]:p-3 [&_textarea]:mt-1 [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-slate-300 [&_textarea]:p-3">
  <h2 className="text-lg font-bold text-teal-900">ชุดปฏิบัติการ</h2>
  {attempted&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-amber-950">โปรดตรวจช่องที่ยังไม่ครบก่อนส่ง</p>}
+ <label>ผู้รายงาน<input list="volunteers" name="leader" maxLength={300} required value={leader} placeholder="กรอกครั้งแรก · ระบบจะจำชื่อหลังบันทึก" onChange={e=>setLeader(e.target.value)}/></label>
+ <datalist id="volunteers">{board.names.map((n,i)=><option key={i} value={n}/>)}</datalist>
+ <div className="flex items-center justify-between gap-3"><strong>กำลังพล (นาย)</strong><div className="flex w-44 items-center gap-2"><button className={btn} type="button" aria-label="ลดกำลังพล" onClick={()=>setSize(String(Math.max(1,+size-1)))}>−</button><input aria-label="จำนวนกำลังพล" className="text-center" type="number" name="team_size" min="1" max="9999" value={size} onChange={e=>setSize(e.target.value)} required/><button className={btn} type="button" aria-label="เพิ่มกำลังพล" onClick={()=>setSize(String(Math.min(9999,+size+1)))}>+</button></div></div>
+ <details key={'location'+version} open={!!selected&&!village&&!defaults.tambon} className="rounded-xl bg-slate-50 p-3"><summary className="cursor-pointer font-bold text-teal-900">เวลาและพื้นที่ · {village?villageName(village):'ตรวจพิกัด'}</summary>
  <label>วันและเวลาปฏิบัติงาน (เวลาไทย)<input type="datetime-local" name="time" value={time} onChange={e=>setTime(e.target.value)} required/></label>
- <label>ชื่อผู้ออกปฏิบัติภารกิจ<input name="leader" maxLength={300} required/></label>
- <label>จำนวนผู้ปฏิบัติงาน (นาย)<input type="number" name="team_size" min="1" max="9999" required/></label>
+
+
  <input type="hidden" name="source" value={selected?.source??''}/>
  <input type="hidden" name="reference" value={selected?.extra?.reference??''}/>
  <h2 className="border-t border-slate-200 pt-4 text-lg font-bold text-teal-900">พื้นที่ปฏิบัติงาน</h2>
  <label>ชื่อพื้นที่ / หมู่บ้าน<input key={version} defaultValue={village?villageName(village):defaults.tambon||''} placeholder="เลือกตำแหน่งบนแผนที่" name="area"  maxLength={200} required/></label>
  {selected&&!assessment(selected.lat,selected.lng).inside&&<p className="rounded-lg bg-amber-50 p-2 font-bold text-amber-900">นอกเขตบ่อหลวง · ตรวจสอบพื้นที่รับผิดชอบก่อนบันทึก</p>}
  {selected&&<p className="text-sm font-semibold text-teal-800">{selected.source} · {selected.label}</p>}
- <div className="grid grid-cols-2 gap-3"><label>ละติจูด<input name="lat" readOnly={mode==="ประชาชนแจ้งเหตุ"} type="number" step="any" min="-90" max="90" required value={lat} onChange={e=>manual(e.target.value,lng)}/></label>
- <label>ลองจิจูด<input name="lng" readOnly={mode==="ประชาชนแจ้งเหตุ"} type="number" step="any" min="-180" max="180" required value={lng} onChange={e=>manual(lat,e.target.value)}/></label></div>
+ <div className="grid grid-cols-2 gap-3"><label>ละติจูด<input name="lat" readOnly={!!current||!!key} type="number" step="any" min="-90" max="90" required value={lat} onChange={e=>manual(e.target.value,lng)}/></label>
+ <label>ลองจิจูด<input name="lng" readOnly={!!current||!!key} type="number" step="any" min="-180" max="180" required value={lng} onChange={e=>manual(lat,e.target.value)}/></label></div>
  <fieldset key={version} className="grid gap-3 sm:grid-cols-2">
  {(['tambon','district','province','region'] as const).map(k=><label key={k}>{fields[k]}<input name={k} maxLength={150} required defaultValue={defaults[k]??''}/></label>)}
  </fieldset>
  {lat&&lng&&<a className="block font-semibold text-teal-800 underline" href={'https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng)} target="_blank" rel="noreferrer">ตรวจพิกัดใน Google Maps</a>}
- <details key={"more"+version} open={selected?.source==="ดาวเทียม"} className="rounded-xl border border-teal-200 bg-teal-50 p-4">
+ </details>
+ <details key={"more"+version} className="rounded-xl border border-teal-200 bg-teal-50 p-4">
  <summary className="cursor-pointer font-bold text-teal-900">ข้อมูลจุดความร้อนและพื้นที่ป่า (ถ้ามี)</summary>
- <p className="my-2 text-sm">ระบบคำนวณ UTM 47N จากหมุด และเติมข้อมูลดาวเทียมเมื่อเลือกจุดสีส้ม ช่องที่ไม่มีข้อมูลเว้นว่างได้</p>
+ <p className="my-2 text-sm">ระบบคำนวณ UTM 47N จากหมุด และเติมข้อมูลดาวเทียมเมื่อเลือกจุดบนแผนที่ ช่องที่ไม่มีข้อมูลเว้นว่างได้</p>
  <div className="grid gap-3">
  {Object.entries(fields).slice(6).map(([k,v])=><label key={k} className="min-w-0 text-sm">{v}<input defaultValue={defaults[k]??''} className="bg-white" type={k==='observed'?'datetime-local':'text'} name={k} maxLength={150}/></label>)}
  </div></details>
@@ -221,12 +346,17 @@ export default function PatrolPage(){
  {preview?<figure><img src={preview.url} className="w-full rounded-lg" alt="ตัวอย่างภาพที่จะส่ง LINE"/><figcaption className="mt-2 text-sm">ภาพที่บันทึกและส่งเข้า LINE ทั้งสองกลุ่ม โปรดตรวจใบหน้า ข้อมูลส่วนบุคคล และพิกัดที่ติดมากับภาพ</figcaption></figure>:photos.length>0?<p>กำลังจัดภาพ…</p>:<p className="text-sm text-slate-600">กรุณาแนบภาพอย่างน้อย 1 ภาพ</p>}
  </fieldset>
  <h2 className="border-t border-slate-200 pt-4 text-lg font-bold text-teal-900">ผลการตรวจและการดำเนินงาน</h2>
- <div className="flex flex-wrap gap-2">{['ไม่พบเหตุ','พบกลุ่มควัน','พบไฟป่า','ควบคุมเพลิงได้แล้ว','ประสานขอกำลังเสริม'].map(text=><button type="button" key={text} disabled={result.includes(text)||(text==='ไม่พบเหตุ'?!!result.trim():result.includes('ไม่พบเหตุ'))||result.length+text.length+2>1200} className={btn+' text-sm'} onClick={()=>setResult(v=>v?v+' · '+text:text)}>{text}</button>)}</div>
+ <div className="grid grid-cols-2 gap-2">{['ไม่พบเหตุ','พบกลุ่มควัน','พบไฟป่า','อยู่ระหว่างควบคุมเพลิง','ควบคุมเพลิงได้แล้ว','ขอสนับสนุนกำลังเพิ่มเติม','เสร็จสิ้นการตรวจ'].map(text=><button type="button" key={text} aria-pressed={result.startsWith(text)} className="field-choice" onClick={()=>setResult(text)}>{text}</button>)}</div>
+ <Voice append={text=>setResult(r=>(r+' '+text).trim().slice(0,1200))}/>
  <label>ผลการตรวจ <span className="text-sm font-normal text-slate-600">{result.length}/1200</span><textarea name="result" value={result} onChange={e=>setResult(e.target.value)} maxLength={1200} required placeholder="แตะข้อความด้านบน หรือพิมพ์ผลการตรวจ"/></label>
- <button className={btn} type="button" disabled={!!obstacles.trim()} onClick={()=>setObstacles('ไม่มี')}>ไม่มีอุปสรรค</button>
+ <h3 className="font-bold">ปัญหาและอุปสรรค</h3>
+ <div className="grid grid-cols-2 gap-2">{['ไม่มีอุปสรรค','พื้นที่ลาดชัน','เข้าถึงพื้นที่ไม่ได้','สัญญาณโทรศัพท์ไม่ดี','กำลังพลไม่เพียงพอ','อุปกรณ์ไม่เพียงพอ'].map((text,i)=><button key={text} type="button" className="field-choice" aria-pressed={obstacles.includes(text)} onClick={()=>setObstacles(v=>!i?text:v.includes(text)?v.split(' · ').filter(t=>t!==text).join(' · '):[v==='ไม่มีอุปสรรค'?'':v,text].filter(Boolean).join(' · ').slice(0,600))}>{text}</button>)}</div>
+ <Voice append={text=>setObstacles(v=>(v+' '+text).trim().slice(0,600))}/>
  <label>ปัญหาและอุปสรรค<textarea name="obstacles" value={obstacles} onChange={e=>setObstacles(e.target.value)} maxLength={600} required placeholder="ระบุอุปสรรคหรือแตะปุ่มไม่มีอุปสรรค"/></label>
  <div className="rounded-xl bg-teal-50 p-4 text-sm leading-6 text-teal-950">
  <h3 className="font-bold">ตรวจภาพและข้อความก่อนส่ง</h3>
+ <p>ผู้รายงาน {leader||"—"} · กำลังพล {size} นาย · {selected?.label||"ยังไม่ได้เลือกจุด"}</p>
+ <p>ผลการตรวจ {result||"—"} · อุปสรรค {obstacles||"—"}</p>
  <p>รายงานพร้อมภาพส่งทันทีถึง {groups.fire} และ {groups.village} เฉพาะกลุ่มสิงห์ไฟจะได้รับลิงก์พิกัด</p>
  <p>หลีกเลี่ยงใบหน้า เบอร์โทร และข้อมูลส่วนบุคคลในภาพและข้อความ <Link href="/privacy" target="_blank" className="underline">นโยบายความเป็นส่วนตัว</Link></p></div>
  </form>}

@@ -9,7 +9,7 @@ import {targetOf,type Target} from '@/lib/gis/patrol-location'
 async function request(body?:unknown){
  const token=(await getBrowserSupabaseClient()?.auth.getSession())?.data.session?.access_token
  if(!token)throw Error('กรุณาเข้าสู่ระบบใหม่')
- const res=await fetch('/api/staff/hotspots',{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',body:body?JSON.stringify(body):undefined})
+ const res=await fetch('/api/staff/hotspots'+(body?'':location.search),{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',body:body?JSON.stringify(body):undefined})
  const data=await res.json()
  if(!res.ok)throw Error(data.error||'เปิดทะเบียนไม่ได้')
  return data
@@ -30,7 +30,8 @@ export default function Satellite({zones,choose,selected,refresh,busy}:{zones:Vi
      const t=targetOf(feedTarget(p),true)
      if(t)choose(t)
     }
-    window.history.replaceState(null,'','/patrol')
+    if(p)window.history.replaceState(null,'','/patrol')
+    else setNote('ไม่พบจุดในลิงก์ กรุณาตรวจสอบทะเบียน')
    }
   }).catch(()=>{if(alive)setNote('โหลดทะเบียนไม่ได้ ลองโหลดเหตุใหม่')})
   return ()=>{alive=false}

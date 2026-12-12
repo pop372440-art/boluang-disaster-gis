@@ -16,7 +16,7 @@ const nextConfig = {
           // ป้องกันเบราว์เซอร์เดาประเภทไฟล์ผิด
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(self)' },
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
           // Content-Security-Policy (CSP) ป้องกัน XSS และการแอบฝัง Script อันตราย
           // *อนุญาตให้โหลดข้อมูล/รูปภาพเฉพาะจากโดเมนที่ปลอดภัย (https) เท่านั้น

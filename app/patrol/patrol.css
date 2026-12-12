@@ -19,3 +19,8 @@
  body:has(.patrol-map.expanded) { overflow:hidden; }
  .patrol-work #position-panel { padding:10px; }
 }
+.patrol-work .field-choice {min-height:48px;padding:8px 5px; border:1px solid #cbd5e1;border-radius:10px;font-size:14px;font-weight:600;background:white;color:#1e293b}
+.patrol-work .field-choice[aria-pressed=true] {background:#115e59;color:#fff;border-color:#115e59}
+.patrol-work summary {line-height:1.7}
+.patrol-work textarea {min-height:72px}
+.patrol-work button:disabled {opacity:.55}

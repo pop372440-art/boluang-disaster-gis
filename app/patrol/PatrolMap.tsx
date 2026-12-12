@@ -1,6 +1,7 @@
 'use client'
 import 'leaflet/dist/leaflet.css'
 import {MapContainer,GeoJSON,TileLayer,CircleMarker,Marker,Tooltip,useMapEvents} from 'react-leaflet'
+import {assessment} from '@/lib/hotspot/boundary'
 import L from 'leaflet'
 import {useEffect,useState} from 'react'
 import type {VillageContext} from '@/lib/gis/area-context'
@@ -26,8 +27,8 @@ function Layers({villages,selected,point,targets,choose}:Props){
  {border&&<GeoJSON data={boundary as GeoJSON.GeoJsonObject} interactive={false} style={{color:sat?'#ffdf49':'#165d86',weight:2,dashArray:'7 5',fill:false}}/>}
  {visible&&villages.map(v=><Marker key={'v'+v.id} position={[v.lat,v.lng]} interactive={false} keyboard={false}
  icon={L.divIcon({className:'patrol-zone',iconSize:[0,0],html:'<span style="display:inline-block;transform:translate(-50%,-50%);background:white;color:#164e63;padding:1px 4px;border-radius:5px;font-weight:bold;white-space:nowrap;box-shadow:0 1px 4px #0004">'+(zoom>=13?villageName(v):'ม.'+v.feature.properties.moo)+'</span>'})}/> )}
- {targets.map((t,i)=><CircleMarker key={i} center={[t.lat,t.lng]} radius={11} bubblingMouseEvents={false} pathOptions={{color:'white',weight:2,fillOpacity:1,fillColor:t.source==='ดาวเทียม'?'#ea580c':'#2563eb'}} eventHandlers={{click:()=>choose(t)}}><Tooltip>{t.label}</Tooltip></CircleMarker>)}
- {point&&<CircleMarker center={[point.lat,point.lng]} radius={8} interactive={false} pathOptions={{color:'white',weight:3,fillColor:'#dc1537',fillOpacity:1}}/>}
+ {targets.map((t,i)=><CircleMarker key={i} center={[t.lat,t.lng]} radius={11} bubblingMouseEvents={false} pathOptions={{color:'white',weight:2,fillOpacity:1,fillColor:t.source==='ดาวเทียม'?assessment(t.lat,t.lng).color:'#2563eb'}} eventHandlers={{click:()=>choose(t)}}><Tooltip>{t.label}</Tooltip></CircleMarker>)}
+ {point&&<CircleMarker center={[point.lat,point.lng]} radius={8} interactive={false} pathOptions={{color:'white',weight:3,fillColor:assessment(point.lat,point.lng).color,fillOpacity:1}}/>}
  <div ref={node=>{if(node)L.DomEvent.disableClickPropagation(node)}} className="absolute right-2 top-2 z-[800] grid gap-2 text-sm font-semibold text-slate-900">
  {[[sat,'ดาวเทียม',()=>setSat(!sat)],[border,'ขอบเขตตำบล',()=>setBorder(!border)],[visible,'13 หมู่บ้าน',()=>setVisible(!visible)]].map(([active,label,toggle])=><button key={String(label)} type="button" aria-pressed={!!active} onClick={toggle as ()=>void} className="min-h-10 rounded-lg bg-white px-3 text-left shadow">{active?'✓ ':'○ '}{String(label)}</button>)}
  <button type="button" className="min-h-10 rounded-lg bg-white shadow" onClick={all}>ดูทั้งตำบล</button>

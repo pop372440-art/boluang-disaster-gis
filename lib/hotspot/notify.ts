@@ -11,5 +11,5 @@ export function message(p:Saved){
  return {type:'flex',altText:watch?'เฝ้าระวังจุดความร้อนนอกเขตบ่อหลวง':'แจ้งจุดความร้อนรอตรวจสอบ · '+p.village,contents:{type:'bubble',
  header:{type:'box',layout:'vertical',backgroundColor:'#9A3412',contents:[{type:'text',text:text[0],weight:'bold',color:'#FFFFFF',wrap:true}]},
  body:{type:'box',layout:'vertical',spacing:'sm',contents:text.slice(1).map(t=>({type:'text',text:t,wrap:true,size:'sm'}))},
- footer:{type:'box',layout:'vertical',spacing:'sm',contents:[['เปิด Google Maps',c[19]],['ดาวน์โหลด Excel',url+'xlsx'],['ดาวน์โหลด KML',url+'kml'],['บันทึกผลลาดตระเวน',base+'/patrol?hotspot='+p.id]].slice(0,watch?3:4).map(([label,uri],i)=>({type:'button',height:'sm',style:i?'link':'primary',action:{type:'uri',label,uri}}))}}}
+ footer:{type:'box',layout:'vertical',spacing:'sm',contents:[['เปิด Google Maps',c[19]],['ดาวน์โหลด Excel',url+'xlsx'],['ดาวน์โหลด KML',url+'kml'],['รับภารกิจ',base+'/patrol?hotspot='+p.id]].slice(0,watch?3:4).map(([label,uri],i)=>({type:'button',height:'sm',style:i?'link':'primary',action:{type:'uri',label,uri}}))}}}
 }

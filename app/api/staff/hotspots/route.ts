@@ -7,6 +7,11 @@ export async function GET(req:Request){
   const {data,error}=await client.from('satellite_reports').select(columns).order('observed_at',{ascending:false}).limit(100)
   if(error)throw error
   const {data:monitor}=await client.from('satellite_monitor').select('checked_at,state').single()
+  const id=new URL(req.url).searchParams.get('hotspot')
+  if(id&&/^[a-f0-9-]{36}$/.test(id)&&!data.some(p=>p.id===id)){
+   const {data:item}=await client.from('satellite_reports').select(columns).eq('id',id).maybeSingle()
+   if(item)data.unshift(item)
+  }
   return Response.json({data,monitor},{headers:{'Cache-Control':'private, no-store'}})
  }catch(e){return staffErrorResponse(e)}
 }

@@ -1,4 +1,4 @@
-export type Patrol = {field_data?:FieldData;auto_send?:boolean;id:string;leader:string;team_size:number;area:string;lat:number;lng:number;occurred_at:string;result:string;obstacles:string;fire_sent:string|null;village_sent:string|null}
+export type Patrol = {mission_id?:string;field_data?:FieldData;auto_send?:boolean;id:string;leader:string;team_size:number;area:string;lat:number;lng:number;occurred_at:string;result:string;obstacles:string;fire_sent:string|null;village_sent:string|null}
 export const groups={fire:'สิงห์ไฟบ่อหลวง',village:'กน.ผญบ.ตำบลบ่อหลวง'}
 export function patrolText(p:Patrol,channel:keyof typeof groups){
  const d=p.field_data??{}

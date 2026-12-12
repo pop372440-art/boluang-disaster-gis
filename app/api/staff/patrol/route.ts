@@ -1,3 +1,5 @@
+import {nearby,outcome} from '@/lib/staff/missions'
+import {assessment} from '@/lib/hotspot/boundary'
 import {isTestReport} from '@/lib/gis/patrol-location'
 import {imageMessage} from '@/lib/staff/patrol-image'
 import {authenticateStaff,staffErrorResponse} from '@/lib/staff/security'
@@ -12,10 +14,10 @@ export async function GET(req:Request){
   const params=new URL(req.url).searchParams
   if(params.get('mode')==='targets'){
    const {data,error}=await client.from('boluang_disaster_reports')
-    .select('id,latitude,longitude,risk_type,created_at,reporter_name,description')
+    .select('id,latitude,longitude,risk_type,created_at,reporter_name,description,image_url')
     .in('workflow_state',['received','in_progress']).order('created_at',{ascending:false}).limit(500)
    if(error)throw error
-   return json({targets:(data??[]).filter(r=>/ไฟ|หมอกควัน|ฝุ่น|PM2/i.test(r.risk_type)).map(({id,latitude,longitude,risk_type,created_at,reporter_name,description})=>({id,latitude,longitude,risk_type,created_at,test:isTestReport(reporter_name,description)}))})
+   return json({targets:(data??[]).filter(r=>/ไฟ|หมอกควัน|ฝุ่น|PM2/i.test(r.risk_type)).map(({id,latitude,longitude,risk_type,created_at,reporter_name,description,image_url})=>({id,latitude,longitude,risk_type,created_at,hasImage:!!image_url,test:isTestReport(reporter_name,description)}))})
   }
   const id=params.get('photo')
   if(id){
@@ -23,7 +25,7 @@ export async function GET(req:Request){
    return data?json(data):bad('ไม่พบภาพ')
   }
   const offset=Math.max(0,Number(params.get('offset'))||0)
-  const {data,error,count}=await client.from('fire_patrols').select('id,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent',{count:'exact'}).order('occurred_at',{ascending:false}).order('id').range(offset,offset+9)
+  const {data,error,count}=await client.from('fire_patrols').select('id,mission_id,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent',{count:'exact'}).order('occurred_at',{ascending:false}).order('id').range(offset,offset+9)
   if(error)throw error
   return json({data,count,role})
  }catch(e){return staffErrorResponse(e)}
@@ -51,7 +53,23 @@ export async function POST(req:Request){
   try {field_data=readFields(get)}catch(e){return bad('โปรดตรวจ '+(e as Error).message)}
   const id=get('submission')
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return bad('กรุณาโหลดหน้าใหม่')
-  const {error}=await client.from('fire_patrols').insert({id,share_photo:get('share_photo')==='yes',field_data,auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
+  if(get('account')&&get('account')!==user.id)return bad('บัญชีไม่ตรงกับผู้บันทึก')
+  const previous=await client.from('fire_patrols').select(columns).eq('id',id).eq('created_by',user.id).maybeSingle()
+  if(previous.error)throw previous.error
+  if(previous.data)return json({ok:true,...await dispatch(client,user.id,previous.data)})
+  const mission_id=get('mission')||null
+  if(mission_id){
+   const {data:m}=await client.from('fire_missions').select('lat,lng,source,status,target').eq('id',mission_id).eq('owner_id',user.id).maybeSingle()
+   if(!m||['done','clear'].includes(m.status)||m.source!==field_data.source||Math.abs(m.lat-lat)>0.00001||Math.abs(m.lng-lng)>0.00001)return bad('ตรวจสอบภารกิจและตำแหน่งอีกครั้ง')
+   if(m.target?.extra?.reference)field_data.reference=m.target.extra.reference
+  }else if(field_data.source==='ประชาชนแจ้งเหตุ'||(field_data.source==='ดาวเทียม'&&(!assessment(lat,lng).inside||get('event'))))return bad('กรุณารับภารกิจก่อนส่ง')
+  if(get('confirmed')!=='yes'){
+   const {data:recent,error:err}=await client.from('fire_patrols').select('id,mission_id,area,lat,lng,occurred_at,result').gte('occurred_at',new Date(+date-1800000).toISOString()).lte('occurred_at',new Date(+date+1800000).toISOString()).gte('lat',lat-0.001).lte('lat',lat+0.001).order('occurred_at',{ascending:false})
+   if(err)throw err
+   const match=recent.find(p=>(!mission_id||p.mission_id!==mission_id)&&nearby(lat,lng,p.lat,p.lng)<=100)
+   if(match)return json({duplicate:{area:match.area,when:match.occurred_at,distance:nearby(lat,lng,match.lat,match.lng),result:match.result.slice(0,100)}})
+  }
+  const {error}=await client.from('fire_patrols').insert({id,mission_id,outcome:outcome(result),share_photo:get('share_photo')==='yes',field_data,auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
   if(error&&error.code!=='23505')throw error
   const {data:p}=await client.from('fire_patrols').select(columns).eq('id',id).eq('created_by',user.id).eq('auto_send',true).single()
   if(!p)return json({ok:true,fire:'ตรวจสอบประวัติ',village:'ตรวจสอบประวัติ'})
