@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {matchesGroup,patrolText} from '../lib/staff/patrol.ts'
 test('strict LINE group selection',()=>{
  assert.ok(matchesGroup('🔥สิงห์ไฟบ่อหลวง🔥','fire'))
- assert.ok(matchesGroup('กำนัน ผู้ใหญ่บ้าน','village'))
+ assert.ok(matchesGroup('กน.ผญบ.ตำบลบ่อหลวง','village'))
+ assert.ok(matchesGroup('กน. ผญบ. ตำบลบ่อหลวง','village'))
+ for(const other of ['กำนัน ผู้ใหญ่บ้าน','กน.ผญบ.ตำบลบ่อหลวง (91)','กน.ผญบ.ตำบลบ่อสลี','สิงห์ไฟบ่อหลวง']) assert.ok(!matchesGroup(other,'village'))
  assert.ok(!matchesGroup('กำนันผู้ใหญ่บ้าน','fire'))
  assert.ok(!matchesGroup('ทดสอบสิงห์ไฟบ่อหลวง','fire'))
 })
