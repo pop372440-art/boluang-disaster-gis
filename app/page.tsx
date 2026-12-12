@@ -24,6 +24,7 @@ const MAX_DISTANCE_KM = 150;
 
 const PRIMARY_NAV = [
   { href: '/', label: 'แผนที่', icon: 'map' },
+  { href: '/patrol', label: 'ลาดตระเวนไฟป่า', icon: 'report' },
   { href: '/center', label: 'ศูนย์สถานการณ์', icon: 'chart' },
   { href: '/report', label: 'แจ้งเหตุ', icon: 'report' },
   { href: '/dashboard', label: 'สถิติการแจ้งเหตุ', icon: 'chart' },
@@ -1630,7 +1631,7 @@ className="w-full h-full z-0"
           <img src="/Logogis3.png" alt="เทศบาลตำบลบ่อหลวง" className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-contain" />
           <div className="min-w-0">
             <h1 className="text-base font-semibold text-slate-900 sm:text-base">บ่อหลวง GIS</h1>
-            <p className="truncate text-sm text-slate-500">แผนที่และข้อมูลสาธารณภัย</p>
+            <p className="truncate text-sm text-slate-500">ศูนย์บัญชาการไฟป่า หมอกควัน และฝุ่นละออง</p>
           </div>
         </div>
         <div className="hidden items-center gap-4 text-sm text-slate-600 xl:flex">
