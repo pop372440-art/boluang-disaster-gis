@@ -1,4 +1,5 @@
 'use client'
+import {geolocationFailureCopy,shouldRetryGeolocation} from '@/lib/weather/geolocation'
 import dynamic from 'next/dynamic'
 import {useEffect,useState,useRef} from 'react'
 import {villageContexts} from '@/lib/gis/area-context'
@@ -38,12 +39,19 @@ export default function LocationPanel({selected,pick,reports,busy}:Props){
   const id=++seq.current
   if(!navigator.geolocation){setError('อุปกรณ์ไม่รองรับ GPS กรุณาแตะแผนที่');return}
   setLoading(true);setError('')
-  navigator.geolocation.getCurrentPosition(({coords})=>{
-   if(seq.current===id)choose({lat:coords.latitude,lng:coords.longitude,source:'ลาดตระเวน',label:'GPS ±'+Math.ceil(coords.accuracy)+' ม.'})
-  },()=>{if(seq.current===id){setLoading(false);setError('หาตำแหน่งไม่ได้ โปรดเปิด GPS หรือแตะแผนที่แทน')}},{enableHighAccuracy:true,timeout:12000,maximumAge:0})
+  function request(retry:boolean){
+   navigator.geolocation.getCurrentPosition(({coords})=>{
+    if(seq.current===id)choose({lat:coords.latitude,lng:coords.longitude,source:'ลาดตระเวน',label:'GPS ±'+Math.ceil(coords.accuracy)+' ม.'})
+   },err=>{
+    if(seq.current!==id)return
+    if(!retry&&shouldRetryGeolocation(err)){request(true);return}
+    setLoading(false);setError(geolocationFailureCopy(err,window.isSecureContext).text)
+   },{enableHighAccuracy:!retry,timeout:retry?6000:10000,maximumAge:0})
+  }
+  request(false)
  }
  const label=(t:Target)=>[t.label,locate(t,villages)?.name,t.lat.toFixed(5),t.lng.toFixed(5)].join(' · ')
- return <section className="min-w-0 space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm lg:sticky lg:top-3 lg:p-4">
+ return <section id="position-panel" tabIndex={-1} className="min-w-0 space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm lg:sticky lg:top-3 lg:p-4">
  <div className="flex items-center justify-between"><h2 className="font-bold text-lg">เลือกจุดปฏิบัติงาน</h2><button type="button" className="min-h-10 px-2 font-semibold text-teal-800" onClick={()=>setRefresh(v=>v+1)}>โหลดเหตุใหม่</button></div>
  <button disabled={busy||loading} type="button" onClick={gps} className="min-h-12 w-full rounded-xl bg-teal-700 font-bold text-white disabled:opacity-70">{loading?'กำลังหาตำแหน่ง…':'ใช้พิกัด GPS ปัจจุบัน'}</button>
  {error&&<p role="alert" className="text-rose-800">{error}</p>}

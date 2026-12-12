@@ -99,7 +99,7 @@ export default function SmartHelper() {
   if (pathname === '/fire-smoke') return null;
 
   return (
-    <div className={`bl-ui fixed z-[9999] ${isRadarPage ? 'bottom-4 right-[72px]' : isGisPage ? 'bottom-16 left-4 lg:left-auto lg:right-[430px]' : 'bottom-6 right-6'}`}>
+    <div className={`bl-ui fixed z-[9999] ${pathname === '/patrol' ? 'bottom-[calc(6rem+env(safe-area-inset-bottom))] right-3' : isRadarPage ? 'bottom-4 right-[72px]' : isGisPage ? 'bottom-16 left-4 lg:left-auto lg:right-[430px]' : 'bottom-6 right-6'}`}>
       
       {/* ========================================== */}
       {/* 1. หน้าต่างแชท (Chat Window) */}
