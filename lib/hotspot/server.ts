@@ -5,7 +5,7 @@ import {message} from './notify'
 import {villageContexts} from '../gis/area-context'
 import blocks from '../../public/geojson/block.json'
 export const zones=villageContexts(blocks)
-export const columns='id,cells,village,observed_at,origin,eligible,sent_at'
+export const columns='id,cells,village,observed_at,origin,eligible,staff_watch,sent_at'
 export async function storeRows(db:SupabaseClient,rows:Observation[],origin:string,user:string|null){
  if(!rows.length)return []
  const {data,error}=await db.from('satellite_reports').upsert(rows.map(r=>({...r,origin,created_by:user})),{onConflict:'event_key',ignoreDuplicates:true}).select(columns)
@@ -22,13 +22,15 @@ async function fireGroup(db:SupabaseClient,headers:Record<string,string>){
  return ids.length===1?ids[0]:null
 }
 export async function deliver(db:SupabaseClient,rows:Saved[]){
- const pending=rows.filter(r=>r.eligible&&!r.sent_at&&Date.parse(r.observed_at)>=Date.now()-maxAge).slice(0,10)
+ const pending=rows.filter(r=>(r.eligible||r.staff_watch)&&!r.sent_at&&Date.parse(r.observed_at)>=Date.now()-maxAge).slice(0,10)
  const token=process.env.LINE_CHANNEL_ACCESS_TOKEN
  if(!pending.length||!token)return 0
  const headers={Authorization:'Bearer '+token}
- const to=await fireGroup(db,headers)
- if(!to)return 0
+ const fire=pending.some(p=>p.eligible)?await fireGroup(db,headers):null
+ const staff=pending.some(p=>p.staff_watch)?(await db.from('line_group_destinations').select('line_target_id').eq('active',true).eq('target_type','group').eq('audience','staff').eq('routing_scope','all').maybeSingle()).data?.line_target_id:null
  const results=await Promise.allSettled(pending.map(async p=>{
+  const to=p.staff_watch?staff:fire
+  if(!to||p.eligible===p.staff_watch)return false
   const {data}=await db.from('satellite_reports').update({last_attempt:new Date().toISOString()}).eq('id',p.id).is('sent_at',null)
    .or('last_attempt.is.null,last_attempt.lt.'+new Date(Date.now()-90000).toISOString()).select('id').maybeSingle()
   if(!data)return false

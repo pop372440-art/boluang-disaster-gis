@@ -43,6 +43,10 @@ function canApprove(role: StaffRole) { return ['approver', 'admin'].includes(rol
 export default function StaffPortal() {
   const [session, setSession] = useState<Session | null>(null);
   const [staff, setStaff] = useState<StaffSession | null>(null);
+  useEffect(()=>{
+    const id=new URLSearchParams(location.search).get('mapPoint')
+    if(staff&&staff.role!=='viewer'&&id&&/^[a-f0-9-]{36}$/.test(id))window.location.replace('/patrol?mapPoint='+id)
+  },[staff])
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [authError, setAuthError] = useState('');
   const [email, setEmail] = useState('');

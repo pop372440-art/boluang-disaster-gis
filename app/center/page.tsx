@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import {HotspotBands} from '@/components/gis/HotspotDetail'
 import CenterNav from '@/components/center/CenterNav';
 import { getScreeningStatus } from '@/lib/environment/screening-status';
 
@@ -9,7 +10,7 @@ type CenterPayload = {
   fetchedAt?: string;
   weather?: { current?: Record<string, number | null> };
   airQuality?: { current?: Record<string, number | null> };
-  fire?: { state?: string; count?: number; message?: string };
+  fire?: { source?:string; hotspots?:{latitude:number;longitude:number}[]; state?: string; count?: number; message?: string };
   sources?: Record<string, { state?: string; source?: string; fetchedAt?: string | null }>;
 };
 
@@ -112,7 +113,7 @@ export default function SituationCenterPage() {
             ['ฝนปัจจุบัน', `${fmt(current?.precipitation)} มม.`, 'แบบจำลอง ไม่ใช่สถานี'],
             ['ลมกระโชก', `${fmt(current?.wind_gusts_10m, 0)} กม./ชม.`, 'แบบจำลอง Open-Meteo'],
             ['PM2.5', `${fmt(air?.pm2_5)} µg/m³`, 'ค่าประเมิน CAMS'],
-            ['Hotspot 50 กม.', environment?.fire?.state === 'ready' ? `${environment.fire.count ?? 0} จุด` : 'ตรวจสอบไม่ได้', 'ดาวเทียม GISTDA'],
+            ['Hotspot 50 กม.', environment?.fire?.state === 'ready' ? `${environment.fire.count ?? 0} จุด` : 'ตรวจสอบไม่ได้', environment?.fire?.source||'ดาวเทียม'],
           ].map(([label, value, source]) => (
             <article key={label} className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-sm font-bold text-slate-600">{label}</p><p className="mt-2 text-2xl font-semibold text-slate-900">{loading ? '…' : value}</p><p className="mt-2 text-sm text-slate-500">{source}</p>
@@ -120,6 +121,11 @@ export default function SituationCenterPage() {
           ))}
         </section>
 
+        {environment?.fire?.state==='ready'&&Array.isArray(environment.fire.hotspots)&&<section className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="mb-3 flex flex-wrap justify-between gap-2"><h2 className="font-bold">จุดความร้อนตามระยะจากแนวเขตตำบลบ่อหลวง</h2><Link className="font-semibold text-teal-800 underline" href="/?layer=hotspot">ดูจุดบนแผนที่</Link></div>
+          <HotspotBands points={environment.fire.hotspots}/>
+          <p className="mt-2 text-sm text-slate-600">สีแสดงระยะทาง ยังต้องตรวจสอบเหตุในพื้นที่ · {environment.fire.source}</p>
+        </section>}
         <section className="grid gap-4 lg:grid-cols-2" aria-labelledby="center-services-title">
           <h2 id="center-services-title" className="sr-only">ระบบย่อยของศูนย์สถานการณ์</h2>
           {[

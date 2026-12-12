@@ -1,9 +1,10 @@
 'use client'
 import {useEffect,useState,useRef} from 'react'
 import './patrol.css'
+import {assessment} from '@/lib/hotspot/boundary'
 import Readiness,{jumpTo} from './Readiness'
 import LocationPanel,{villages} from './LocationPanel'
-import {locate,utm,villageName,type Target} from '@/lib/gis/patrol-location'
+import {targetOf,locate,utm,villageName,type Target} from '@/lib/gis/patrol-location'
 import Link from 'next/link'
 import Swal from 'sweetalert2'
 import {getBrowserSupabaseClient} from '@/lib/supabase/browser'
@@ -135,6 +136,8 @@ export default function PatrolPage(){
   try{const d=await api('PATCH',JSON.stringify({id:p.id}));await load(offset);await feedback(d,p.id)}
   catch(e){await notice(e)}finally{setBusy(false)}
  }
+ const [adminLink,setAdminLink]=useState('/admin')
+ useEffect(()=>{const id=new URLSearchParams(location.search).get('mapPoint');if(id&&/^[a-f0-9-]{36}$/.test(id))setAdminLink('/admin?mapPoint='+id)},[])
  const [mode,setMode]=useState('ลาดตระเวน')
  useEffect(()=>{if(new URLSearchParams(location.search).has("hotspot"))setMode("ดาวเทียม")},[])
  const [selected,setSelected]=useState<Target|null>(null)
@@ -147,12 +150,26 @@ export default function PatrolPage(){
   setLat(a);setLng(b);setVersion(n=>n+1)
   setSelected(a&&b&&Math.abs(Number(a))<=90&&Math.abs(Number(b))<=180?{lat:Number(a),lng:Number(b),source:mode,label:'กรอกพิกัด'}:null)
  }
- const village=selected&&locate(selected,villages)
+ useEffect(()=>{
+  if(!role||role==='viewer')return
+  try{
+   const pending=JSON.parse(sessionStorage.getItem('map-patrol')||'null')
+   const query=new URLSearchParams(location.search)
+   if(!pending||pending.expires<Date.now()||query.has('hotspot')||query.get('mapPoint')!==pending.id)return
+   const t=targetOf(pending.point,true)
+   if(!t)return
+   if(!assessment(t.lat,t.lng).inside)t.extra={...t.extra,tambon:pending.tambon,district:pending.district,province:pending.province,region:pending.province==='เชียงใหม่'?'ภาคเหนือ':''}
+   setMode('ดาวเทียม');pick(t)
+   sessionStorage.removeItem('map-patrol');setAdminLink('/admin')
+   window.history.replaceState(null,'','/patrol')
+  }catch{}
+ },[role])
+ const village=selected&&assessment(selected.lat,selected.lng).inside&&locate(selected,villages)
  const defaults:Record<string,string|undefined>={...(village?{tambon:'บ่อหลวง',district:'ฮอด',province:'เชียงใหม่',region:'ภาคเหนือ'}:{}),...selected?.extra,...(selected?utm(selected):{})}
  return <main className={'min-h-screen bg-slate-50 text-slate-900 '+(role&&role!=='viewer'?'patrol-work':'')}>
  <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 p-5">
  <Link href="/" className="font-bold text-teal-800">← แผนที่บ่อหลวง</Link>
- <Link className={btn} href="/admin">{role?'ระบบเจ้าหน้าที่':'เข้าสู่ระบบเจ้าหน้าที่'}</Link></div></header>
+ <Link className={btn} href={adminLink}>{role?'ระบบเจ้าหน้าที่':'เข้าสู่ระบบเจ้าหน้าที่'}</Link></div></header>
  <div className="mx-auto max-w-6xl space-y-4 px-3 pt-4 pb-32 md:px-5">
  {role&&role!=='viewer'?<div className="flex flex-wrap items-center justify-between gap-2">
  <div><p className="text-sm font-semibold text-teal-800">เทศบาลตำบลบ่อหลวง · 13 หมู่บ้าน</p><h1 className="text-xl font-bold">ลาดตระเวนไฟป่า หมอกควัน และฝุ่นละออง</h1></div>
@@ -163,7 +180,7 @@ export default function PatrolPage(){
  <details className="mt-3"><summary className="cursor-pointer font-semibold">บทบาทของศูนย์ฯ และที่มาของงบประมาณ</summary>
  <p className="mt-2">ติดตาม ประสาน และสนับสนุนการปฏิบัติงานของอำเภอฮอด เข้าควบคุมสถานการณ์และบรรเทาภัยเพื่อลดผลกระทบต่อชีวิต ทรัพย์สิน และสุขภาพประชาชน ตามคำสั่งอำเภอฮอด ข้อ 5.1 (6)</p>
  <p>ดำเนินงานตามแผนปฏิบัติงาน แผนการใช้จ่าย และระยะเวลาที่กำหนด ตามหนังสือจัดสรรเงินอุดหนุนป้องกันและควบคุมไฟป่า บัญชีแนบท้ายลำดับ 56 ยอดนี้เป็นงบจัดสรร ไม่ใช่ยอดเบิกจ่าย</p></details></section>}
- {msg&&<p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-950">{msg} · <Link href="/admin" className="underline">เข้าสู่ระบบแล้วเลือกเมนูลาดตระเวน</Link></p>}
+ {msg&&<p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-950">{msg} · <Link href={adminLink} className="underline">เข้าสู่ระบบแล้วเลือกเมนูลาดตระเวน</Link></p>}
  {role&&role!=='viewer'&&<Readiness busy={busy} photo={!!preview} revision={[version,!!result.trim(),!!obstacles.trim(),time].join(':')}/>}
  {role&&<div className="space-y-4">
  {role!=='viewer'&&<div className="min-w-0"><LocationPanel mode={mode} switchMode={value=>{setMode(value);manual('','')}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
@@ -176,7 +193,8 @@ export default function PatrolPage(){
  <input type="hidden" name="source" value={selected?.source??''}/>
  <input type="hidden" name="reference" value={selected?.extra?.reference??''}/>
  <h2 className="border-t border-slate-200 pt-4 text-lg font-bold text-teal-900">พื้นที่ปฏิบัติงาน</h2>
- <label>ชื่อพื้นที่ / หมู่บ้าน<input key={version} defaultValue={village?villageName(village):''} placeholder="เลือกตำแหน่งบนแผนที่" name="area"  maxLength={200} required/></label>
+ <label>ชื่อพื้นที่ / หมู่บ้าน<input key={version} defaultValue={village?villageName(village):defaults.tambon||''} placeholder="เลือกตำแหน่งบนแผนที่" name="area"  maxLength={200} required/></label>
+ {selected&&!assessment(selected.lat,selected.lng).inside&&<p className="rounded-lg bg-amber-50 p-2 font-bold text-amber-900">นอกเขตบ่อหลวง · ตรวจสอบพื้นที่รับผิดชอบก่อนบันทึก</p>}
  {selected&&<p className="text-sm font-semibold text-teal-800">{selected.source} · {selected.label}</p>}
  <div className="grid grid-cols-2 gap-3"><label>ละติจูด<input name="lat" readOnly={mode==="ประชาชนแจ้งเหตุ"} type="number" step="any" min="-90" max="90" required value={lat} onChange={e=>manual(e.target.value,lng)}/></label>
  <label>ลองจิจูด<input name="lng" readOnly={mode==="ประชาชนแจ้งเหตุ"} type="number" step="any" min="-180" max="180" required value={lng} onChange={e=>manual(lat,e.target.value)}/></label></div>

@@ -1,3 +1,4 @@
+import {assessment} from './boundary.ts'
 import {locate,utm,villageName} from '../gis/patrol-location.ts'
 import type {VillageContext} from '../gis/area-context.ts'
 
@@ -27,21 +28,22 @@ export function record(input:unknown,zones:VillageContext[],now=Date.now()){
  if(!Number.isFinite(ts)||thaiTime(ts)!==local||ts>now)throw Error('ตรวจสอบวันและเวลาไทย')
  const lat=Number(c[3]),lng=Number(c[4])
  if(!(lat>5&&lat<21&&lng>97&&lng<106&&c[7]))throw Error('ตรวจสอบ LAT LONG และดาวเทียม')
- const v=locate({lat,lng},zones), village=v?villageName(v):null
+ const band=assessment(lat,lng)
+ const v=band.inside?locate({lat,lng},zones):null, village=v?villageName(v):band.inside?'ตำบลบ่อหลวง (รอตรวจหมู่บ้าน)':null
  const xy=utm({lat,lng})
  if(c[5]||c[6]){
   if(!c[5]||!c[6]||!Number.isFinite(+c[5]+ +c[6])||(xy.x&&xy.y&&Math.hypot(+c[5]-Number(xy.x),+c[6]-Number(xy.y))>100))throw Error('ตรวจสอบพิกัด UTM กับ LAT LONG')
  }else{c[5]=xy.x||'';c[6]=xy.y||''}
- if(v){
+ if(band.inside){
   if(c[8]&&c[8].replace(/^ต(ำบล|\.)/,'').trim()!=='บ่อหลวง')throw Error('ตำบลไม่ตรงกับพิกัด')
   c[8]='บ่อหลวง';c[9]='ฮอด';c[10]='เชียงใหม่';c[11]='ภาคเหนือ';c[12] ||= village!
  }
  c[19]='https://www.google.com/maps?q='+lat+','+lng
  const event_key=[satelliteName(c[7]),local,lat.toFixed(5),lng.toFixed(5)].join('|')
- return {event_key,observed_at:new Date(ts).toISOString(),village,cells:c,eligible:!!v&&now-ts<=maxAge}
+ return {event_key,observed_at:new Date(ts).toISOString(),village,cells:c,eligible:band.inside&&now-ts<=maxAge,staff_watch:band.index===1&&now-ts<=maxAge}
 }
 export type Observation=ReturnType<typeof record>
-export type Saved=Pick<Observation,'cells'|'observed_at'|'village'|'eligible'>&{id:string;origin:string;sent_at:string|null}
+export type Saved=Pick<Observation,'cells'|'observed_at'|'village'|'eligible'|'staff_watch'>&{id:string;origin:string;sent_at:string|null}
 export function fromFeed(r:Record<string,unknown>){
  const t=Date.parse(String(r.acquiredAt))
  if(!Number.isFinite(t))throw Error('missing time')

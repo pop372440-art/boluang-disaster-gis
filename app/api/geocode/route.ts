@@ -1,3 +1,4 @@
+import {addressParts} from '@/lib/hotspot/boundary'
 import { NextResponse } from 'next/server';
 
 export async function GET(request: Request) {
@@ -14,6 +15,15 @@ export async function GET(request: Request) {
     // ==========================================
     // 📍 1. โหมด Reverse (แปลง ละติจูด/ลองจิจูด -> เป็นชื่อสถานที่)
     // ==========================================
+    if(mode==='hotspot'){
+      const lat=Number(searchParams.get('lat')),lng=Number(searchParams.get('lng'))
+      if(!(lat>=17.5&&lat<=19&&lng>=97.5&&lng<=99.5))return NextResponse.json({ok:false},{status:400})
+      const url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=13&accept-language=th&lat='+lat.toFixed(5)+'&lon='+lng.toFixed(5)
+      const res=await fetch(url,{headers,next:{revalidate:86400},signal:AbortSignal.timeout(5500)})
+      const data=res.ok?await res.json():null
+      if(!data?.address)return NextResponse.json({ok:false},{status:503})
+      return NextResponse.json({ok:true,...addressParts(data.address),name:data.display_name},{headers:{'Cache-Control':'public, max-age=3600, s-maxage=86400'}})
+    }
     if (mode === 'reverse') {
       const lat = searchParams.get('lat');
       const lng = searchParams.get('lng');

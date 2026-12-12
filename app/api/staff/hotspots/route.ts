@@ -19,9 +19,10 @@ export async function POST(req:Request){
   try{rows=input.rows.map((r:unknown)=>record(r,zones))}
   catch(e){return Response.json({error:(e as Error).message},{status:400})}
   const count=rows.filter(r=>r.eligible).length
-  if(count!==input.confirmed||count>10)return Response.json({error:'ตรวจจำนวนจุดที่จะส่งอีกครั้ง ส่งได้ไม่เกิน 10 จุดต่อครั้ง'},{status:400})
+  const watch=rows.filter(r=>r.staff_watch).length
+  if(count!==input.confirmed||watch!==(input.watch??0)||count+watch>10)return Response.json({error:'ตรวจจำนวนจุดที่จะส่งอีกครั้ง ส่งได้ไม่เกิน 10 จุดต่อครั้ง'},{status:400})
   const saved=await storeRows(client,rows,'เจ้าหน้าที่นำเข้า',user.id)
   const sent=await deliver(client,saved)
-  return Response.json({saved:saved.length,duplicates:rows.length-saved.length,sent,pending:saved.filter(r=>r.eligible).length-sent})
+  return Response.json({saved:saved.length,duplicates:rows.length-saved.length,sent,pending:saved.filter(r=>r.eligible||r.staff_watch).length-sent})
  }catch(e){return staffErrorResponse(e)}
 }

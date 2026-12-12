@@ -1,4 +1,5 @@
 'use client'
+import {assessment} from '@/lib/hotspot/boundary'
 import Satellite from './Satellite'
 import {geolocationFailureCopy,shouldRetryGeolocation} from '@/lib/weather/geolocation'
 import dynamic from 'next/dynamic'
@@ -19,11 +20,11 @@ export default function LocationPanel({mode,switchMode,selected,pick,reports,bus
  const [testCount,setTestCount]=useState(0)
  const seq=useRef(0)
  useEffect(()=>{seq.current++;setLoading(false)},[selected])
- const village=selected&&locate(selected,villages)
+ const village=selected&&assessment(selected.lat,selected.lng).inside?locate(selected,villages):null
  useEffect(()=>{
   let done=false
   setReportStatus('กำลังโหลด');setSatStatus('กำลังโหลด');setTestCount(0);setHot([]);setCalls([])
-  const points=(rows:Row[],sat:boolean)=>rows.map(r=>targetOf(r,sat)).filter((p):p is Target=>!!p&&!!locate(p,villages)).sort((a,b)=>(b.timestamp??0)-(a.timestamp??0))
+  const points=(rows:Row[],sat:boolean)=>rows.map(r=>targetOf(r,sat)).filter((p):p is Target=>!!p&&assessment(p.lat,p.lng).inside&&!!locate(p,villages)).sort((a,b)=>(b.timestamp??0)-(a.timestamp??0))
   void reports().then(rows=>{if(!done){setTestCount(rows.filter(r=>r.test).length);const items=points(rows.filter(r=>!r.test),false);setCalls(items);setReportStatus(items.length+' จุด')}}).catch(()=>{if(!done)setReportStatus('โหลดไม่ได้')})
   void fetch('/api/environment/summary',{cache:'no-store'}).then(r=>r.json()).then(({fire})=>{
    if(done)return

@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import HotspotDetail,{HotspotBands} from '@/components/gis/HotspotDetail'
+import {assessment} from '@/lib/hotspot/boundary'
 import LineIcon from '@/components/ui/LineIcon';
 import ExternalFloodLink from '@/components/ui/ExternalFloodLink';
 import AreaContextPanel from '@/components/gis/AreaContextPanel';
@@ -271,7 +273,10 @@ export default function BoLuangDashboard() {
   const [geoParcel, setGeoParcel] = useState<any>(null);
   const [geoLandslide, setGeoLandslide] = useState<any>(null); 
   const [hotspotData, setHotspotData] = useState<any>(null);
-  const [hotspotMeta, setHotspotMeta] = useState<{ acquisitionTime: string | null; satelliteTypes: string[] }>({ acquisitionTime: null, satelliteTypes: [] });
+  const [hotspotSource,setHotspotSource]=useState('')
+  const hotspotDialog=useRef<HTMLDialogElement>(null)
+  const [openedHotspot,setOpenedHotspot]=useState<any>(null)
+  useEffect(()=>{if(new URLSearchParams(location.search).get('layer')==='hotspot')setHotspot(true)},[])
   const [mapRef, setMapRef] = useState<any>(null);
   const [FaultLineData, setFaultLineData] = useState<any>(null);
 
@@ -428,21 +433,20 @@ export default function BoLuangDashboard() {
       setHotspotData(null);
       return;
     }
+    let alive=true;
     const fetchHotspot = async () => {
       try {
         const response = await fetch('/api/environment/summary?latitude=18.1633&longitude=98.3744', { cache: 'no-store' });
         const data = await response.json().catch(() => null);
-        if (!response.ok || !data?.fire) {
+        if(!alive)return;
+        if (!response.ok || !data?.fire || data.fire.state!=='ready') {
            setApiStatus(prev => ({ ...prev, gistda: 'OFFLINE' }));
            setHotspotData(null);
            return;
         }
         const quality = String(data.fire.quality?.state || 'unknown').toUpperCase();
         setApiStatus(prev => ({ ...prev, gistda: quality }));
-        setHotspotMeta({
-          acquisitionTime: data.fire.acquisitionTime || null,
-          satelliteTypes: Array.isArray(data.fire.satelliteTypes) ? data.fire.satelliteTypes : [],
-        });
+        setHotspotSource(data.fire.source||'')
         if (Array.isArray(data.fire.hotspots) && ['FRESH', 'STALE'].includes(quality)) {
            const geoJsonData = {
              type: 'FeatureCollection',
@@ -452,8 +456,8 @@ export default function BoLuangDashboard() {
                  type: 'Point',
                  coordinates: [Number(item.longitude), Number(item.latitude)]
                },
-               properties: { ...item, title: 'จุดความร้อน (Hotspot)', source: 'GISTDA' }
-             })).filter((feature: any) => feature.geometry.coordinates[0] !== 0 && feature.geometry.coordinates[1] !== 0)
+               properties: { ...item, title: 'จุดความร้อน (Hotspot)', source: data.fire.source }
+             })).filter((feature: any) => feature.geometry.coordinates.every(Number.isFinite) && feature.geometry.coordinates[0] !== 0 && feature.geometry.coordinates[1] !== 0)
            };
            setHotspotData(geoJsonData);
         } else {
@@ -465,6 +469,8 @@ export default function BoLuangDashboard() {
       }
     };
     fetchHotspot();
+    const timer=window.setInterval(fetchHotspot,600000);
+    return ()=>{alive=false;window.clearInterval(timer)};
   }, [hotspot]);
 
   useEffect(() => {
@@ -963,7 +969,7 @@ export default function BoLuangDashboard() {
 
   const createHotspotIcon = useMemo(() => {
     if (!L) return () => null;
-    return () => L.divIcon({ className: 'bg-transparent border-none', html: `<div class="relative flex items-center justify-center w-10 h-10"><div class="absolute inset-0 bg-[#ea580c] rounded-full blur-[8px] opacity-60"></div><div class="relative flex items-center justify-center w-7 h-7 bg-white border-[1.5px] border-[#ea580c] rounded-full z-10"><span class="text-[#ea580c] text-[14px]"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2 5 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 3 2 3 2 3s2-3 1-8Z" /></svg></span></div></div>`, iconSize: [40, 40], iconAnchor: [20, 20] });
+    return (color:string) => L.divIcon({ className: 'bl-hotspot-pin bg-transparent border-none', html: `<div class="relative flex items-center justify-center w-10 h-10"><div style="background:${color}" class="absolute inset-0 rounded-full blur-[8px] opacity-60"></div><div style="background:${color}" class="relative flex items-center justify-center w-7 h-7 border-2 border-white rounded-full z-10"><span class="text-slate-950 text-[14px]"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2 5 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 3 2 3 2 3s2-3 1-8Z" /></svg></span></div></div>`, iconSize: [40, 40], iconAnchor: [20, 20] });
   }, [L]);
 
   const createQuakeIcon = useMemo(() => {
@@ -1046,7 +1052,7 @@ export default function BoLuangDashboard() {
 
         .popup-hotspot .leaflet-popup-content-wrapper { background-color: #ffffff !important; color: #334155 !important; border: 1px solid #ea580c !important; border-radius: 8px !important; box-shadow: none; padding: 0 !important; overflow: hidden; }
         .popup-hotspot .leaflet-popup-tip { background-color: #ffffff !important; border-top: 1px solid #ea580c !important; border-left: 1px solid #ea580c !important; }
-        .popup-hotspot .leaflet-popup-content { margin: 0 !important; }
+        .popup-hotspot .leaflet-popup-content { margin: 0 !important; } .popup-hotspot a.leaflet-popup-close-button {color:white!important;}
 
         .popup-quake .leaflet-popup-content-wrapper { background-color: #ffffff !important; color: #334155 !important; border: 1px solid #a855f7 !important; border-radius: 8px !important; box-shadow: none; padding: 0 !important; overflow: hidden; }
         .popup-quake .leaflet-popup-tip { background-color: #ffffff !important; border-top: 1px solid #a855f7 !important; border-left: 1px solid #a855f7 !important; }
@@ -1549,34 +1555,11 @@ className="w-full h-full z-0"
               if (!geom || geom.type !== 'Point') return null;
               const lng = geom.coordinates[0]; const lat = geom.coordinates[1];
               const props = feature.properties || {};
-              const areaType = props['ประเภทของพื้นที่'] || props.AREA_TYPE || props.area_type || props.lu_desc || props.type || 'ไม่ระบุ';
-              const provName = props['จังหวัด'] || props.PROV_NAM_T || props.prov_name || props.province || 'ไม่ระบุ';
-              const tamName = props['ตำบล'] || props.TAM_NAM_T || props.tam_name || props.tambon || props.subdistrict || 'ไม่ระบุ';
-
+              const zone=assessment(lat,lng)
+              const id=[lat,lng,props.satellite,props.acquiredAt].join('|')
               return (
-                <Marker key={`hotspot-real-${i}`} position={[lat, lng]} icon={createHotspotIcon()}>
-                  <Popup className="popup-hotspot">
-                    <div className="w-[280px]">
-                      <div className="bg-[#f97316] px-5 py-3 font-bold text-[#0f172a] text-base flex items-center">
-                        <span className="mr-2 text-[18px]"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3c2 5 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 3 2 3 2 3s2-3 1-8Z" /></svg></span> จุดความร้อน Hotspot
-                      </div>
-                      <div className="p-5 bg-white">
-                        <div className="text-base text-gray-700 font-medium mb-4">
-                          ประเภทของพื้นที่: <span className="bg-[#3b82f6] text-slate-900 px-2 py-1 rounded text-base font-bold ml-1">{areaType}</span>
-                        </div>
-                        <div className="border-t border-slate-200 py-3 text-base text-gray-700 leading-relaxed font-semibold">
-                          จังหวัด: <span className="text-slate-900">{provName}</span><br/>
-                          ตำบล: <span className="text-slate-900">{tamName}</span>
-                        </div>
-                        <div className="border-t border-slate-200 pt-3 text-sm text-gray-500 font-mono">
-                          แหล่งที่มา: ดาวเทียม GISTDA Sphere API<br/>
-                          ดาวเทียม: {props.satellite || hotspotMeta.satelliteTypes.join(', ') || 'ไม่ระบุ'}<br/>
-                          เวลาตรวจพบ: {props.acquiredAt ? new Date(props.acquiredAt).toLocaleString('th-TH') : hotspotMeta.acquisitionTime ? new Date(hotspotMeta.acquisitionTime).toLocaleString('th-TH') : 'ไม่ทราบเวลา'}
-                        </div>
-                      </div>
-                    </div>
-                  </Popup>
-                </Marker>
+                <Marker key={id} title={'จุดความร้อน '+zone.label+' '+lat+', '+lng} position={[lat, lng]} icon={createHotspotIcon(zone.color)}
+                  eventHandlers={{click:()=>{setOpenedHotspot(props);hotspotDialog.current?.showModal()}}}/>
               );
             })}
 
@@ -1761,11 +1744,17 @@ className="w-full h-full z-0"
       <div className="hidden md:flex absolute bottom-4 right-1/2 translate-x-1/2 z-[60] pointer-events-auto">
         <div className="bg-white border border-slate-200 rounded-full px-3 py-1.5 text-sm font-mono text-gray-600 flex items-center space-x-1.5">
           
-          <span>แผนที่: OSM / Esri · ข้อมูล: Open-Meteo / สทนช. / GISTDA</span>
+          <span>แผนที่: OSM / Esri · ข้อมูล: Open-Meteo / สทนช. {hotspot&&hotspotSource&&" / "+hotspotSource}</span>
         </div>
       </div>
 
       {/* Sidebar ขวา (แจ้งเหตุ/ภัยธรรมชาติ/แผนที่) */}
+      <dialog ref={hotspotDialog} aria-label="รายละเอียดจุดความร้อน" onClose={()=>setOpenedHotspot(null)}
+        onClick={e=>{if(e.target===e.currentTarget)hotspotDialog.current?.close()}}
+        className="popup-hotspot fixed inset-0 m-auto overflow-hidden rounded-xl bg-white p-0 shadow-xl backdrop:bg-slate-950/35">
+        <button aria-label="ปิดรายละเอียด" className="absolute right-0 top-0 z-10 h-10 w-10 text-xl font-bold text-white" onClick={()=>hotspotDialog.current?.close()}>×</button>
+        {openedHotspot&&<HotspotDetail point={openedHotspot} villages={villages}/>}
+      </dialog>
       <aside id="gis-layer-panel" aria-label="จัดการชั้นข้อมูลแผนที่" className="absolute inset-x-0 bottom-0 lg:inset-x-auto lg:bottom-auto lg:top-[132px] lg:right-0 z-[70] transition-transform duration-500 ease-in-out flex pointer-events-auto" style={{ transform: isRightPanelOpen ? 'translate(0)' : (isMobile ? 'translateY(100%)' : 'translateX(440px)') }}>
         <div className="relative lg:mr-5 flex w-full lg:w-auto">
 
@@ -1814,7 +1803,8 @@ className="w-full h-full z-0"
                   <div className="flex-1 border-t border-[#ef4444]/30 ml-3"></div>
                 </div>
                 <div className="space-y-1">
-                  <CustomToggleBox label="จุดความร้อน/ไฟป่า" source="ดาวเทียม GISTDA" active={hotspot} onClick={() => setHotspot(!hotspot)} dotColor="#ea580c" apiStatus={apiStatus.gistda} />
+                  <CustomToggleBox label="จุดความร้อน/ไฟป่า" source={hotspotSource||"NASA FIRMS / GISTDA"} active={hotspot} onClick={() => setHotspot(!hotspot)} dotColor="#ea580c" apiStatus={apiStatus.gistda} />
+                  {hotspot&&hotspotData&&<div className="mb-3 rounded-lg bg-slate-50 p-2"><div className="mb-2 text-sm font-bold">ระยะจากแนวเขตตำบล · {hotspotData.features.length} จุด</div><HotspotBands points={hotspotData.features.map((f:any)=>f.properties)}/></div>}
                   <CustomToggleBox label="พื้นที่เสี่ยงดินถล่ม" source="ข้อมูลอ้างอิง: กรมทรัพยากรฯ" active={showLandslide} onClick={() => setShowLandslide(!showLandslide)} dotColor="#ef4444" />
                   <CustomToggleBox label="รอยเลื่อนแผ่นดินไหว" source="ข้อมูลอ้างอิง: กรมทรัพยากรธรณี" active={earthquakeLayer} onClick={() => setEarthquakeLayer(!earthquakeLayer)} dotColor="#c084fc" />
                 </div>
