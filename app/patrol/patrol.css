@@ -1,4 +1,4 @@
-.patrol-work { --rail: clamp(408px, 30vw, 460px); scroll-padding: 80px 0 110px; }
+.patrol-work { --rail: 460px; scroll-padding: 80px 0 110px; }
 .patrol-work > header { position: sticky; top: 0; z-index: 850; }
 .patrol-work > header > div { padding: 10px 16px; }
 .patrol-work :is(input,textarea,button,section,form) { scroll-margin-block: 90px 110px; }
@@ -9,7 +9,7 @@
 .patrol-work #patrol-form { padding:16px; }
 .patrol-work #patrol-form input { min-width:0; max-width:100%; }
 @media (min-width: 900px) {
- .patrol-work { width:var(--rail); height:100dvh; overflow:auto; }
+ .patrol-work { width:var(--rail); height:100dvh; overflow:auto; background:white; }
  .patrol-work .patrol-footer { width:var(--rail); right:auto; }
  .patrol-map { position:fixed; inset:0 0 0 var(--rail); height:auto; min-height:0; border-radius:0; }
  .patrol-expand { display:none; }
