@@ -163,9 +163,11 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  <p className="text-sm text-slate-700">{hint} · ระบบเติมชื่อหมู่บ้านตามขอบเขตให้เอง</p>
  <div className={'patrol-map'+(expanded?' expanded':'')}>
  <MapView villages={villages} selected={village?.id??''} point={selected} targets={visible} choose={choose}/>
- <div className="pointer-events-none absolute left-1/2 top-4 z-[801] hidden -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-5 py-3 text-sm font-semibold shadow xl:block">{village?villageName(village):selected?'ตรวจสอบตำแหน่งนอกเขต':hint}</div>
+ {!selected&&<div className="pointer-events-none absolute left-1/2 top-4 z-[801] hidden -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white/95 px-5 py-2.5 text-sm font-bold text-slate-700 shadow xl:flex">
+ <svg aria-hidden="true" className="size-5 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+ เลื่อนแผนที่เพื่อปักหมุด</div>}
  <button type="button" className="patrol-expand absolute left-2 top-24 z-[802] rounded-lg bg-white px-3 py-3 text-sm font-bold shadow" onClick={()=>expand(!expanded)}>{expanded?'กลับฟอร์ม':'เต็มจอ'}</button>
- {expanded&&<p className="patrol-expand pointer-events-none absolute bottom-20 left-2 z-[801] max-w-[85%] rounded-lg bg-white p-2 text-sm">{error||(village?villageName(village):selected?'ตรวจสอบหมุดนอกเขต':hint)}</p>}
+ {expanded&&(error||!selected||!selectedBand?.inside)&&<p className="patrol-expand pointer-events-none absolute bottom-20 left-2 z-[801] max-w-[85%] rounded-lg bg-white p-2 text-sm">{error||(selected?'ตรวจสอบหมุดนอกเขต':hint)}</p>}
  </div>
  </section>
 }
