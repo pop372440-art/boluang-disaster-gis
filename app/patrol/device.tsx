@@ -1,5 +1,6 @@
 'use client'
-import {useEffect,useState} from 'react'
+import ActivationScan from './ActivationScan'
+import {useEffect,useState,useRef} from 'react'
 import {getBrowserSupabaseClient} from '@/lib/supabase/browser'
 type Device={id:string;leader:string;moo:number}
 const key='bl-field-device'
@@ -36,22 +37,30 @@ export async function fieldData(r:Response){
  return data
 }
 export function Activation(){
+ const submit=useRef<HTMLButtonElement>(null)
+ const [code,setCode]=useState('')
+ const [scanned,setScanned]=useState(false)
  const [error,setError]=useState(''),[busy,setBusy]=useState(false)
  useEffect(()=>{setError(sessionStorage.getItem('field-warning')||'');sessionStorage.removeItem('field-warning')},[])
  return <form className="mx-auto max-w-md space-y-4 rounded-2xl border bg-white p-5 shadow-sm" onSubmit={async e=>{
-  e.preventDefault();setBusy(true)
+  e.preventDefault();if(busy)return;setBusy(true);setError('')
   try{
-   const code=new FormData(e.currentTarget).get('code')
+   if(!navigator.onLine)throw Error('เชื่อมต่ออินเทอร์เน็ตก่อนเปิดใช้เครื่องครั้งแรก')
    localStorage.setItem('field-storage-test','1');localStorage.removeItem('field-storage-test')
    const d=await fieldData(await fetch('/api/patrol-device',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'activate',code})}))
    localStorage.setItem(key,JSON.stringify(d))
    location.reload()
-  }catch(e){setError(e instanceof Error?e.message:'เปิดสิทธิ์ไม่สำเร็จ');setBusy(false)}
+  }catch(e){setScanned(false);setError(e instanceof Error?e.message:'เปิดสิทธิ์ไม่สำเร็จ');setBusy(false)}
  }}>
  <h2 className="text-xl font-bold">เปิดใช้โทรศัพท์อาสา</h2>
- <p>เพิ่มหน้านี้ไว้บนหน้าจอหลัก แล้วเปิดจากไอคอนเพื่อกรอกรหัสจากศูนย์ครั้งแรกขณะมีอินเทอร์เน็ต</p>
- <label className="block font-semibold">รหัสใช้ครั้งเดียว<input name="code" autoComplete="off" required maxLength={24} placeholder="xxxx-xxxx-xxxx-xxxx" className="mt-2 w-full rounded-xl border p-3 font-mono text-lg"/></label>
- <button disabled={busy} className="min-h-12 w-full rounded-xl bg-teal-800 font-bold text-white">{busy?'กำลังเปิดสิทธิ์…':'เปิดใช้เครื่องนี้'}</button>
+ <p>เพิ่มหน้านี้ไว้บนหน้าจอหลัก แล้วเปิดจากไอคอนเพื่อเปิดใช้ครั้งแรกขณะมีอินเทอร์เน็ต</p>
+ <ActivationScan disabled={busy} reset={()=>{setCode('');setScanned(false);setError('')}} found={value=>{
+  setCode(value);setScanned(true);setError('')
+  requestAnimationFrame(()=>submit.current?.scrollIntoView({block:'center'}))
+ }}/>
+ {scanned?<p role="status" className="rounded-lg bg-teal-50 p-3 font-semibold text-teal-900">อ่าน QR แล้ว กด “เปิดใช้เครื่องนี้” เพื่อยืนยัน</p>:<p className="text-center text-sm text-slate-600">หรือพิมพ์รหัสจากศูนย์</p>}
+ <label className="block font-semibold">รหัสใช้ครั้งเดียว<input name="code" value={code} disabled={busy} spellCheck={false} onChange={e=>{setCode(e.target.value);setScanned(false);setError('')}} autoComplete="off" required maxLength={24} placeholder="xxxx-xxxx-xxxx-xxxx" className="mt-2 w-full rounded-xl border p-3 font-mono text-lg"/></label>
+ <button ref={submit} disabled={busy} className="min-h-12 w-full rounded-xl bg-teal-800 font-bold text-white">{busy?'กำลังเปิดสิทธิ์…':'เปิดใช้เครื่องนี้'}</button>
  {error&&<p role="alert" className="text-red-800">{error}</p>}
  <p className="text-sm text-slate-600">ใช้เครื่องประจำทีมที่ล็อกหน้าจอได้ หากเครื่องหายให้แจ้งศูนย์เพิกถอนทันที</p>
  </form>
