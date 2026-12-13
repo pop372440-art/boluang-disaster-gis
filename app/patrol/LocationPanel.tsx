@@ -27,7 +27,19 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  const [cached,setCached]=useState('')
  const seq=useRef(0)
  useEffect(()=>{seq.current++;setLoading(false)},[selected])
- const village=selected&&assessment(selected.lat,selected.lng).inside?locate(selected,villages):null
+ const selectedBand=selected&&assessment(selected.lat,selected.lng)
+ const village=selected&&selectedBand?.inside?locate(selected,villages):null
+ const [notice,setNotice]=useState<{text:string;warning:boolean}|null>(null)
+ useEffect(()=>{
+  if(!selected){setNotice(null);return}
+  const text=village?'อัปเดตพื้นที่: '+villageName(village):selectedBand?.inside?'ยังระบุหมู่บ้านไม่ได้ กรุณาตรวจสอบพื้นที่':'หมุดอยู่นอกเขตตำบลบ่อหลวง'
+  setNotice({text,warning:!village})
+ },[selected,village,selectedBand?.inside])
+ useEffect(()=>{
+  if(!notice)return
+  const timer=window.setTimeout(()=>setNotice(null),3000)
+  return ()=>window.clearTimeout(timer)
+ },[notice])
  useEffect(()=>{
   let done=false
   function restore(){
@@ -77,7 +89,7 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  function choose(p:Target){
   if(busy)return
   seq.current++;setLoading(false);setError('')
-  if(mode==='ดาวเทียม'&&!assessment(p.lat,p.lng).inside){setError('จุดนอกเขตดูได้บนแผนที่สาธารณะเท่านั้น');return}
+  if(mode==='ดาวเทียม'&&!assessment(p.lat,p.lng).inside){setNotice({text:'นอกเขตตำบลบ่อหลวง · ไม่ได้เปลี่ยนหมุด',warning:true});setError('จุดนอกเขตดูได้บนแผนที่สาธารณะเท่านั้น');return}
   if(mode==='ประชาชนแจ้งเหตุ'&&p.source!==mode){setError('กรุณาเลือกจากรายการหรือแตะจุดสีน้ำเงิน');return}
   expand(false)
   setCoords('')
@@ -103,7 +115,6 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  const local=hot.filter(t=>assessment(t.lat,t.lng).inside)
  const items=citizen?calls:sat?local:[]
  const visible=items.filter(t=>!board.missions.some(m=>m.event_key===eventKey(t)&&m.mine&&!active(m)))
- const selectedBand=selected&&assessment(selected.lat,selected.lng)
  const status=citizen?reportStatus:satStatus
  const hint=citizen?'เลือกเหตุจากรายการหรือแตะจุดสีน้ำเงิน':sat?'เลือกจุดจากรายการหรือแผนที่':'ใช้ GPS หรือแตะแผนที่เพื่อปักหมุด'
  function age(t:Target){
@@ -112,12 +123,18 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
   return hours<0?'':hours<1?'ภายใน 1 ชม.':hours<24?hours+' ชม. ที่แล้ว':Math.floor(hours/24)+' วันก่อน'
  }
  return <section id="position-panel" tabIndex={-1} className="min-w-0 space-y-3 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 shadow-sm">
+ <div role="status" aria-atomic="true" className="pointer-events-none fixed inset-x-0 top-[max(10px,env(safe-area-inset-top))] z-[1600] !m-0 flex justify-center px-3 min-[900px]:justify-end min-[900px]:pr-16">
+ {notice&&<div className={'flex max-w-full items-center gap-3 rounded-lg border bg-white px-4 py-3 text-base font-semibold shadow-lg '+(notice.warning?'border-orange-400 text-orange-900':'border-slate-200 text-slate-800')}>
+ <span aria-hidden="true" className={'grid size-8 shrink-0 place-items-center rounded-full border-2 text-xl font-bold '+(notice.warning?'border-orange-500 text-orange-700':'border-sky-400 text-sky-700')}>{notice.warning?'!':'i'}</span>
+ <span>{notice.warning?'':'📍 '}{notice.text}</span>
+ </div>}
+ </div>
  <div className="flex items-center justify-between"><h2 className="font-bold text-lg">ที่มาของภารกิจ</h2><button type="button" disabled={busy} className="min-h-10 px-2 font-semibold text-indigo-800" onClick={()=>{setLoading(false);setRefresh(v=>v+1)}}>โหลดเหตุใหม่</button></div>
  <div role="group" aria-label="ที่มาของภารกิจ" className="grid grid-cols-3 gap-2">
  {[[ 'ประชาชนแจ้งเหตุ','ประชาชน','แจ้งเหตุ'],['ลาดตระเวน','ลาดตระเวน','พบเอง'],['ดาวเทียม','ดาวเทียม','ตรวจพบ']].map(([id,line,sub])=>
  <button type="button" key={id} disabled={busy} aria-label={line+sub} aria-pressed={mode===id} onClick={()=>{
   if(mode===id)return
-  seq.current++;setLoading(false);setError('');setCoords('');switchMode(id)
+  seq.current++;setLoading(false);setError('');setCoords('');setNotice(null);switchMode(id)
  }} className={'rounded-xl border py-2 text-sm font-bold shadow-sm '+(mode===id?'bg-indigo-700 text-white border-indigo-700':'bg-white text-slate-800 border-slate-200')}>{line}<br/>{sub}<span className="mt-1 block text-xs">{id==='ลาดตระเวน'?'GPS':id==='ดาวเทียม'?(satStatus.includes('พร้อม')||satStatus.includes('กำลัง')?'ตรวจข้อมูล':local.length+' ในเขต'):(reportStatus.includes('จุด')?calls.length+' เหตุ':reportStatus)}</span></button>)}
  </div>
  {sat&&cached&&<p className="text-sm font-bold text-amber-900">ข้อมูลที่เก็บไว้ · {cached} · อาจไม่เป็นปัจจุบัน</p>}
