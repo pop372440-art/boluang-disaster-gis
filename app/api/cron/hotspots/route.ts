@@ -20,14 +20,14 @@ export async function POST(req:Request){
    for(const item of fire.hotspots){
     try{
      const r=record(fromFeed(item),zones)
-     if((r.eligible||r.staff_watch)&&Date.parse(r.observed_at)>=Date.parse(config.active_since))rows.push(r)
+     if(r.eligible&&Date.parse(r.observed_at)>=Date.parse(config.active_since))rows.push(r)
     }catch{skipped++}
    }
    added=(await storeRows(db,rows,String(sources?.fire?.source||'ข้อมูลดาวเทียม').split(' (')[0],null)).length
    state=skipped?'partial':'ready'
   }
  }catch{state='unavailable'}
- const {data,error}=await db.from('satellite_reports').select(columns).or('eligible.eq.true,staff_watch.eq.true').is('sent_at',null).gte('observed_at',new Date(Date.now()-maxAge).toISOString()).order('last_attempt',{nullsFirst:true}).limit(10)
+ const {data,error}=await db.from('satellite_reports').select(columns).eq('eligible',true).eq('staff_watch',false).is('sent_at',null).gte('observed_at',new Date(Date.now()-maxAge).toISOString()).order('last_attempt',{nullsFirst:true}).limit(10)
  if(error)state='database_error'
  const sent=await deliver(db,data||[])
  if((data?.length||0)>sent)state+=':line_pending'

@@ -25,7 +25,7 @@ export function screenEnvironmentalEvidence(evidence: EnvironmentalEvidence) {
     if (evidence.hotspotCount >= 10) promote('critical');
     else if (evidence.hotspotCount >= 3) promote('warning');
     else promote('watch');
-    reasons.push(`GISTDA พบ Hotspot ${evidence.hotspotCount} จุดในรัศมี 50 กม.`);
+    reasons.push(`พบ Hotspot ${evidence.hotspotCount} จุดในเขตตำบลบ่อหลวง`);
   }
   return { level, reasons, eligible: level !== null };
 }

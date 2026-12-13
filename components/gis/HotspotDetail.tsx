@@ -64,6 +64,7 @@ export default function HotspotDetail({point:p,villages}:{point:Row;villages:Vil
  return <div className="overflow-y-auto bg-white text-sm text-slate-800" style={{width:'min(370px, 91vw)',maxHeight:'85dvh'}}>
  <div className="sticky top-0 bg-slate-900 pl-4 pr-10 py-3 font-bold text-white"><span className="mr-2 inline-block h-3 w-3 rounded-full" style={{backgroundColor:zone.color}}/>จุดความร้อน · {zone.label}</div>
  <div className="space-y-2 p-3">
+ {p.reference===true&&<p className="rounded-lg bg-amber-100 p-2 font-bold text-amber-950">อ้างอิงย้อนหลัง · {String(p.source)} · ไม่ใช่เหตุปัจจุบัน</p>}
  <div className="font-semibold">ห่างแนวเขตตำบลบ่อหลวง ≈ {zone.km.toFixed(2)} กม.</div>
  <div>{village&&<strong>{villageName(village)}<br/></strong>}ต.{tambon||unknown} · อ.{district||unknown} · จ.{province||unknown}</div>
  {place&&<div className="text-xs text-slate-600">ที่อยู่โดยประมาณ © OpenStreetMap{(!tambon||!district)&&place.name?' · '+place.name:''}</div>}
@@ -80,7 +81,7 @@ export default function HotspotDetail({point:p,villages}:{point:Row;villages:Vil
  <button className={btn} onClick={async()=>{try{await navigator.clipboard.writeText(coords);feedback('คัดลอกพิกัดแล้ว')}catch{feedback('เลือกตัวเลข LAT / LONG เพื่อคัดลอก')}}}>คัดลอกพิกัด</button>
  <button disabled={!Number.isFinite(ts)} className={btn} onClick={()=>download('xlsx')}>ดาวน์โหลด Excel</button>
  <button disabled={!Number.isFinite(ts)} className={btn} onClick={()=>download('kml')}>ดาวน์โหลด KML</button>
- <button className="col-span-2 min-h-11 rounded-lg bg-teal-800 font-bold text-white" onClick={patrol}>เปิดภารกิจลาดตระเวน</button>
+ {zone.inside?<button className="col-span-2 min-h-11 rounded-lg bg-teal-800 font-bold text-white" onClick={patrol}>เปิดภารกิจลาดตระเวน</button>:<p className="col-span-2 rounded-lg bg-sky-50 p-3 font-semibold text-sky-900">ข้อมูลสาธารณะนอกเขตบ่อหลวง · ไม่แจ้ง LINE ทุกกลุ่ม</p>}
  </div>
  <span role="status">{status}</span>
  </div></div>

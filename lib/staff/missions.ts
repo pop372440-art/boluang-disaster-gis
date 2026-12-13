@@ -10,10 +10,8 @@ export function eventKey(t:Target){
   return 'sat:'+ [satelliteName(t.extra.satellite),t.extra.observed,t.lat.toFixed(5),t.lng.toFixed(5)].join('|')
  return ''
 }
-export function permission(t:Target,coordinated:boolean){
- const index=assessment(t.lat,t.lng).index
- if(t.source!=='ดาวเทียม')return 'allow'
- return index===0?'allow':index===1?(coordinated?'allow':'coordinate'):'view'
+export function permission(t:Target){
+ return t.source==='ดาวเทียม'&&!assessment(t.lat,t.lng).inside?'view':'allow'
 }
 export function nearby(lat:number,lng:number,x:number,y:number){
  return Math.round(Math.hypot((lat-x)*110700,(lng-y)*111320*Math.cos(lat*Math.PI/180)))

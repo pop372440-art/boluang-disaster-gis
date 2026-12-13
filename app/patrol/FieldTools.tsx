@@ -4,7 +4,6 @@ import Swal from 'sweetalert2'
 import {fieldHeaders,fieldData} from './device'
 import {active,statusText,type Mission,eventKey,permission} from '@/lib/staff/missions'
 import type {Target} from '@/lib/gis/patrol-location'
-import {assessment} from '@/lib/hotspot/boundary'
 
 
 export type Board={device?:boolean;uid:string;role:string;leader:string;size:number;names:string[];missions:Mission[];approved:string[]}
@@ -35,13 +34,12 @@ export function MissionBoard({board,resume,reload}:{board:Board;resume:(m:Missio
 }
 export function Claim({board,target,current,onUpdate}:{board:Board;target:Target;current?:Mission;onUpdate:(id?:string)=>Promise<void>}){
  const [busy,setBusy]=useState(false)
- const key=eventKey(target),band=assessment(target.lat,target.lng)
- const gate=permission(target,board.approved.includes(key))
+ const key=eventKey(target)
+ const gate=permission(target)
  const others=board.missions.filter(m=>key&&m.event_key===key&&!m.mine)
  async function submit(action:string){
   setBusy(true)
   try{
-   if(action==='coordinate'&&!(await Swal.fire({title:'ประสานพื้นที่แล้วใช่ไหม',text:'ยืนยันเพื่อให้ทีมรับภารกิจนอกเขตจุดนี้ได้',showCancelButton:true,confirmButtonText:'ประสานแล้ว',cancelButtonText:'กลับ'})).isConfirmed)return
    let r=await missions({action,key,id:current?.id})
    if(r.confirm){
     if(!(await Swal.fire({title:'มีทีมรับเหตุนี้แล้ว',text:'หากเป็นอีกชุดปฏิบัติการ ให้ยืนยันเพื่อบันทึกงานแยกทีม',showCancelButton:true,confirmButtonText:'รับงานเป็นทีมเสริม',cancelButtonText:'ยกเลิก'})).isConfirmed)return
@@ -52,9 +50,6 @@ export function Claim({board,target,current,onUpdate}:{board:Board;target:Target
   finally{setBusy(false)}
  }
  if(gate==='view')return <p className="font-semibold">จุดเฝ้าระวังนอกเขต · ดูข้อมูลเท่านั้น</p>
- if(gate==='coordinate')return <div>รอประสานพื้นที่ · ห่างแนวเขต {band.km.toFixed(2)} กม.
- {key&&['approver','admin'].includes(board.role)&&<button type="button" className="block min-h-11 underline" disabled={busy} onClick={()=>submit('coordinate')}>ยืนยันการประสานพื้นที่</button>}</div>
- if(!key&&!current)return null
  return <div className="space-y-2 text-sm">
  {others.length>0&&<p>ทีมอื่นที่รับเหตุนี้ {others.length} ชุด · {others.map(m=>statusText[m.status]).join(' / ')}</p>}
  {current?<><strong className="block">{statusText[current.status]} · {current.id.slice(0,8)}</strong>

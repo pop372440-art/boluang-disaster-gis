@@ -275,6 +275,24 @@ export default function BoLuangDashboard() {
   const [hotspotData, setHotspotData] = useState<any>(null);
   const [hotspotSource,setHotspotSource]=useState('')
   const hotspotDialog=useRef<HTMLDialogElement>(null)
+  const [references,setReferences]=useState<any[]>([])
+  const [showReferences,setShowReferences]=useState(false)
+  const [referenceError,setReferenceError]=useState(false)
+  useEffect(()=>{
+    if(!hotspot)return
+    let live=true
+    async function refresh(){
+      try{
+        const res=await fetch('/api/fire/references')
+        if(!res.ok)throw Error()
+        const data=await res.json()
+        if(live){setReferences(data.points);setReferenceError(false)}
+      }catch{if(live)setReferenceError(true)}
+    }
+    void refresh()
+    const timer=setInterval(refresh,600000)
+    return ()=>{live=false;clearInterval(timer)}
+  },[hotspot])
   const [openedHotspot,setOpenedHotspot]=useState<any>(null)
   useEffect(()=>{if(new URLSearchParams(location.search).get('layer')==='hotspot')setHotspot(true)},[])
   const [mapRef, setMapRef] = useState<any>(null);
@@ -1550,6 +1568,12 @@ className="w-full h-full z-0"
               );
             })}
 
+            {hotspot&&showReferences&&references.map(p=>(
+              <Marker key={'ref'+[p.latitude,p.longitude,p.satellite,p.acquiredAt].join('|')}
+                position={[p.latitude,p.longitude]} title={'อ้างอิงย้อนหลัง · '+p.source+' · '+p.acquiredAt}
+                icon={L.divIcon({className:'bl-reference-pin',iconSize:[28,28],html:'<div style="border:2px dashed #334155;background:white;color:#334155;border-radius:6px;text-align:center;font-size:18px">↶</div>'})}
+                eventHandlers={{click:()=>{setOpenedHotspot(p);hotspotDialog.current?.showModal()}}}/>
+            ))}
             {hotspot && hotspotData && hotspotData.features && hotspotData.features.map((feature: any, i: number) => {
               const geom = feature.geometry;
               if (!geom || geom.type !== 'Point') return null;
@@ -1804,6 +1828,13 @@ className="w-full h-full z-0"
                 </div>
                 <div className="space-y-1">
                   <CustomToggleBox label="จุดความร้อน/ไฟป่า" source={hotspotSource||"NASA FIRMS / GISTDA"} active={hotspot} onClick={() => setHotspot(!hotspot)} dotColor="#ea580c" apiStatus={apiStatus.gistda} />
+                  {hotspot&&<div className="mb-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-950">
+                    จุดนอกเขตเป็นข้อมูลสาธารณะสำหรับประสานงาน · ไม่แจ้ง LINE
+                    {referenceError?<p>โหลดทะเบียนย้อนหลังไม่ได้</p>:<label className="mt-2 flex min-h-10 cursor-pointer items-center gap-2">
+                      <input type="checkbox" checked={showReferences} onChange={e=>setShowReferences(e.target.checked)}/>
+                      ↶ แสดงทะเบียนนอกเขตย้อนหลัง 30 วัน ({references.length} จุด รวมไฟล์ตัวอย่าง)
+                    </label>}
+                  </div>}
                   {hotspot&&hotspotData&&<div className="mb-3 rounded-lg bg-slate-50 p-2"><div className="mb-2 text-sm font-bold">ระยะจากแนวเขตตำบล · {hotspotData.features.length} จุด</div><HotspotBands points={hotspotData.features.map((f:any)=>f.properties)}/></div>}
                   <CustomToggleBox label="พื้นที่เสี่ยงดินถล่ม" source="ข้อมูลอ้างอิง: กรมทรัพยากรฯ" active={showLandslide} onClick={() => setShowLandslide(!showLandslide)} dotColor="#ef4444" />
                   <CustomToggleBox label="รอยเลื่อนแผ่นดินไหว" source="ข้อมูลอ้างอิง: กรมทรัพยากรธรณี" active={earthquakeLayer} onClick={() => setEarthquakeLayer(!earthquakeLayer)} dotColor="#c084fc" />

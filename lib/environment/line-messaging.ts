@@ -1,3 +1,4 @@
+import {localPoint} from '../hotspot/record.ts'
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LineRoutingScope } from './line-registration';
@@ -134,6 +135,13 @@ async function pushLine(target: string, message: ReturnType<typeof buildEnvironm
   return { ok: response.ok, status: response.status, body: (await response.text()).slice(0, 1_000) };
 }
 
+export function allowSatelliteEvidence(kind:string,e:Record<string,unknown>|null){
+ if(kind==='citizen_report')return true
+ const points=e?.hotspots
+ if(kind!=='satellite'&&!Number(e?.hotspotCount)&&!(Array.isArray(points)&&points.length))return true
+ // Legacy regional totals cannot be verified from their five-point sample.
+ return e?.hotspotScope==='boluang'&&Array.isArray(points)&&points.length>0&&points.every(p=>localPoint(p?.latitude,p?.longitude))
+}
 export async function dispatchEnvironmentOutbox(client: SupabaseClient, limit = 20) {
   const { data: rows, error } = await client.from('environment_notification_outbox')
     .select('id,candidate_id,audience,notification_kind,retry_key,attempt_count,environment_alert_candidates(id,source_kind,level,reason,evidence,report_id,village_name,risk_type,occurred_at)')
@@ -147,6 +155,10 @@ export async function dispatchEnvironmentOutbox(client: SupabaseClient, limit = 
     const candidateValue = row.environment_alert_candidates as unknown as CandidateRow | CandidateRow[] | null;
     const candidate = Array.isArray(candidateValue) ? candidateValue[0] : candidateValue;
     if (!candidate) continue;
+    if (!allowSatelliteEvidence(candidate.source_kind,candidate.evidence)) {
+      await client.from('environment_notification_outbox').update({status:'dead',last_error:'outside or unverified Bo Luang boundary'}).eq('id',row.id);
+      continue;
+    }
     const audience = row.audience as 'staff' | 'public';
     const { data: configured } = await client.from('line_group_destinations')
       .select('line_target_id,routing_scope').eq('audience', audience).eq('active', true);

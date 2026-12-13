@@ -40,10 +40,21 @@ export function record(input:unknown,zones:VillageContext[],now=Date.now()){
  }
  c[19]='https://www.google.com/maps?q='+lat+','+lng
  const event_key=[satelliteName(c[7]),local,lat.toFixed(5),lng.toFixed(5)].join('|')
- return {event_key,observed_at:new Date(ts).toISOString(),village,cells:c,eligible:band.inside&&now-ts<=maxAge,staff_watch:band.index===1&&now-ts<=maxAge}
+ return {event_key,observed_at:new Date(ts).toISOString(),village,cells:c,eligible:band.inside&&now-ts<=maxAge,staff_watch:false}
 }
 export type Observation=ReturnType<typeof record>
 export type Saved=Pick<Observation,'cells'|'observed_at'|'village'|'eligible'|'staff_watch'>&{id:string;origin:string;sent_at:string|null}
+export function localPoint(latitude:unknown,longitude:unknown){
+ const lat=Number(latitude),lng=Number(longitude)
+ return lat>5&&lat<21&&lng>97&&lng<106&&assessment(lat,lng).inside
+}
+export function localRecord(row:Pick<Saved,'cells'>){
+ return localPoint(row.cells?.[3],row.cells?.[4])
+}
+export function mayNotify(row:Saved, now=Date.now()){
+ const age=now-Date.parse(row.observed_at)
+ return row.eligible&&!row.staff_watch&&!row.sent_at&&age>=0&&age<=maxAge&&localRecord(row)
+}
 export function fromFeed(r:Record<string,unknown>){
  const t=Date.parse(String(r.acquiredAt))
  if(!Number.isFinite(t))throw Error('missing time')

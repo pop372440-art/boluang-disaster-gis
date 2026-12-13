@@ -10,7 +10,7 @@ import type {SupabaseClient} from '@supabase/supabase-js'
 
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
 const bad=(error:string)=>reply({error},409)
-const fields='id,event_key,owner_id,area,source,status,target,updated_at'
+const fields='id,event_key,owner_id,area,source,status,target,lat,lng,updated_at'
 async function resolve(db:SupabaseClient,key:string):Promise<Target|null>{
  if(key.startsWith('citizen:')){
   const {data:r}=await db.from('boluang_disaster_reports').select('id,latitude,longitude,risk_type,created_at,description,reporter_name').eq('id',key.slice(8)).in('workflow_state',['received','in_progress']).maybeSingle()
@@ -20,7 +20,7 @@ async function resolve(db:SupabaseClient,key:string):Promise<Target|null>{
  }
  if(!key.startsWith('sat:'))return null
  const {data}=await db.from('satellite_reports').select(columns).eq('event_key',key.slice(4)).maybeSingle()
- if(data&&(data.eligible||data.staff_watch))return targetOf(feedTarget(data),true)
+ if(data&&data.eligible)return targetOf(feedTarget(data),true)
  const res=await fetch(base+'/api/environment/summary?latitude=18.1633&longitude=98.3744',{cache:'no-store',signal:AbortSignal.timeout(15000)})
  const {fire}=await res.json()
  if(fire?.state==='ready')for(const r of fire.hotspots){
@@ -56,7 +56,7 @@ export async function GET(req:Request){
   const roster=new Map(profiles.data.map(p=>[p.user_id,p.display_name||teams.data.find(t=>t.user_id===p.user_id)?.leader]))
   return reply({device,uid:user.id,role,leader:me?.leader||profile?.display_name||accountName||'',size:me?.team_size||1,
    names:device||role==='viewer'?[]:[...new Set([...roster.values()].filter(Boolean))],approved:coord.data.map(c=>c.event_key),
-   missions:missions.data.map(({owner_id,...m})=>({...m,mine:owner_id===user.id,team:roster.get(owner_id)||'ชุดปฏิบัติการ'}))})
+   missions:missions.data.filter(m=>m.source!=='ดาวเทียม'||assessment(m.lat,m.lng).inside).map(({owner_id,...m})=>({...m,mine:owner_id===user.id,team:roster.get(owner_id)||'ชุดปฏิบัติการ'}))})
  }catch(e){return staffErrorResponse(e)}
 }
 export async function POST(req:Request){
@@ -71,20 +71,14 @@ export async function POST(req:Request){
   if(typeof key!=='string'||key.length>240)return bad('กรุณาเลือกเหตุอีกครั้ง')
   const t=await resolve(client,key)
   if(!t||eventKey(t)!==key)return bad('ไม่พบเหตุในรายการปัจจุบัน กรุณาโหลดใหม่')
-  if(action==='coordinate'&&permission(t,false)==='coordinate'){
-   const {error}=await client.from('fire_coordination').upsert({event_key:key,approved_by:user.id,approved_at:new Date().toISOString()})
-   if(error)throw error
-   return reply({ok:true})
-  }
-  const {data:approved}=await client.from('fire_coordination').select('event_key').eq('event_key',key).maybeSingle()
-  if(action!=='claim'||permission(t,!!approved)!=='allow')return bad('จุดนอกเขตยังไม่เปิดรับภารกิจ')
+  if(action!=='claim'||permission(t)!=='allow')return bad('รับภารกิจดาวเทียมเฉพาะในเขตบ่อหลวง')
   const {data:others,error:lookup}=await client.from('fire_missions').select('id,owner_id,status').eq('event_key',key)
   if(lookup)throw lookup
   const mine=others.find(m=>m.owner_id===user.id)
   if(mine)return ['done','clear'].includes(mine.status)?bad('ปิดภารกิจของคุณแล้ว'):reply({id:mine.id})
   if(others.length&&!join)return reply({confirm:true})
   const v=locate(t,zones)
-  const {data,error}=await client.from('fire_missions').insert({event_key:key,owner_id:user.id,target:t,lat:t.lat,lng:t.lng,source:t.source,area:v&&assessment(t.lat,t.lng).inside?villageName(v):assessment(t.lat,t.lng).inside?'บ่อหลวง':'นอกเขต · ประสานแล้ว'}).select('id').single()
+  const {data,error}=await client.from('fire_missions').insert({event_key:key,owner_id:user.id,target:t,lat:t.lat,lng:t.lng,source:t.source,area:v?villageName(v):'บ่อหลวง'}).select('id').single()
   if(error)return bad('รับภารกิจไม่ได้ กรุณาโหลดรายการอีกครั้ง')
   return reply(data)
  }catch(e){return staffErrorResponse(e)}

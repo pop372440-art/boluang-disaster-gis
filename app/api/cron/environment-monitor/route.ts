@@ -1,3 +1,4 @@
+import { localPoint } from '@/lib/hotspot/record';
 import { timingSafeEqual } from 'node:crypto';
 import { createEnvironmentalCandidate, environmentAdminClient } from '@/lib/environment/server/alert-store';
 import { dispatchEnvironmentOutbox } from '@/lib/environment/line-messaging';
@@ -49,23 +50,28 @@ export async function GET(request: Request) {
   }).select('id').single();
   if (observationError) throw observationError;
 
-  const screening = screenEnvironmentalEvidence({ pm25, pm25Quality, hotspotCount, hotspotQuality });
+  // Preserve regional observations, but screen and notify on local evidence only.
+  const local:Record<string,unknown>[] = Array.isArray(summary.fire?.hotspots)
+    ? summary.fire.hotspots.filter((p:Record<string,unknown>)=>localPoint(p?.latitude,p?.longitude)) : [];
+  const localCount = local.length;
+  const screening = screenEnvironmentalEvidence({ pm25, pm25Quality, hotspotCount:localCount, hotspotQuality });
   let candidate = null;
   if (screening.eligible && screening.level) {
     candidate = await createEnvironmentalCandidate({
-      sourceKind: hotspotQuality === 'fresh' && (hotspotCount ?? 0) > 0 ? 'satellite' : 'model',
+      sourceKind: hotspotQuality === 'fresh' && localCount > 0 ? 'satellite' : 'model',
       level: screening.level,
       reason: screening.reasons.join(' · '),
       evidence: {
-        pm25, pm25Quality, hotspotCount, hotspotQuality,
-        satelliteTypes: summary.fire?.satelliteTypes ?? [],
-        hotspots: Array.isArray(summary.fire?.hotspots) ? summary.fire.hotspots.slice(0, 5).map((hotspot: Record<string, unknown>) => ({
+        pm25, pm25Quality, hotspotCount:localCount, hotspotQuality,
+        satelliteTypes: [...new Set(local.map(p=>p.satellite).filter(Boolean))],
+        hotspotScope:'boluang',
+        hotspots: local.slice(0, 5).map((hotspot: Record<string, unknown>) => ({
           latitude: hotspot.latitude,
           longitude: hotspot.longitude,
           distanceKm: hotspot.distanceKm,
           satellite: hotspot.satellite,
           acquiredAt: hotspot.acquiredAt,
-        })) : [],
+        })),
       },
       observationId: observation.id,
       occurredAt: summary.fire?.acquisitionTime ?? summary.sources.airQuality?.observedAt ?? fetchedAt,

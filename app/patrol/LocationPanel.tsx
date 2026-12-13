@@ -22,7 +22,7 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  const [loading,setLoading]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0)
  const [expanded,expand]=useState(false),[coords,setCoords]=useState('')
  const [testCount,setTestCount]=useState(0)
- const [yellow,setYellow]=useState(false)
+ const [checkedAt,setCheckedAt]=useState('')
  const [origin,setOrigin]=useState<{lat:number;lng:number}|null>(null)
  const [cached,setCached]=useState('')
  const seq=useRef(0)
@@ -32,7 +32,7 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
   let done=false
   function restore(){
    const prev=saved<{hot:Target[];at:number}>('points')
-   setHot(prev?.hot||[]);setCached(prev?new Date(prev.at).toLocaleString('th-TH'):'ไม่มีข้อมูลเดิม')
+   setHot((prev?.hot||[]).filter(p=>assessment(p.lat,p.lng).inside));setCached(prev?new Date(prev.at).toLocaleString('th-TH'):'ไม่มีข้อมูลเดิม')
    setSatStatus('ข้อมูลที่เก็บไว้')
   }
   setCached('')
@@ -41,7 +41,7 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
    return ()=>{done=true}
   }
   setReportStatus('กำลังโหลด');setSatStatus('กำลังโหลด');setTestCount(0);setHot([]);setCalls([])
-  const points=(rows:Row[],sat:boolean)=>rows.map(r=>targetOf(r,sat)).filter((p):p is Target=>!!p&&(sat||assessment(p.lat,p.lng).inside)).sort((a,b)=>(b.timestamp??0)-(a.timestamp??0))
+  const points=(rows:Row[],sat:boolean)=>rows.map(r=>targetOf(r,sat)).filter((p):p is Target=>!!p&&assessment(p.lat,p.lng).inside).sort((a,b)=>(b.timestamp??0)-(a.timestamp??0))
   void reports().then(rows=>{if(!done){setTestCount(rows.filter(r=>r.test).length);const items=points(rows.filter(r=>!r.test),false);setCalls(items);setReportStatus(items.length+' จุด')}}).catch(()=>{if(!done)setReportStatus('โหลดไม่ได้')})
   async function loadHot(){
    const headers=await fieldHeaders()
@@ -52,7 +52,7 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
    const fire=feed.status==='fulfilled'?feed.value?.fire:null
    const rows:Saved[]=registered.status==='fulfilled'?registered.value?.data||[]:[]
    const ready=fire?.state==='ready'&&Array.isArray(fire.hotspots)
-   const merged=points([...(ready?fire.hotspots:[]),...rows.filter(r=>(r.eligible||r.staff_watch)&&Date.now()-Date.parse(r.observed_at)<maxAge).map(feedTarget)],true)
+   const merged=points([...(ready?fire.hotspots:[]),...rows.filter(r=>r.eligible&&Date.now()-Date.parse(r.observed_at)<maxAge).map(feedTarget)],true)
    const items=[...new Map(merged.map(t=>[eventKey(t)||t.label+t.lat+t.lng,t])).values()]
    if(!ready&&!items.length&&device()){restore();return}
    if(ready||items.length)remember('points',{hot:items,at:Date.now()})
@@ -62,7 +62,7 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
     const t=targetOf(feedTarget(row),true)
     if(t){pick(t);window.history.replaceState(null,'','/patrol')}
    }
-   setHot(items)
+   setCheckedAt(ready?new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}):'');setHot(items)
    setSatStatus(ready?items.length+' จุด':'ดาวเทียมไม่พร้อม · แสดงเฉพาะทะเบียน')
   }
   void loadHot().catch(()=>{if(!done)setSatStatus('ข้อมูลไม่พร้อม')})
@@ -77,6 +77,7 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  function choose(p:Target){
   if(busy)return
   seq.current++;setLoading(false);setError('')
+  if(mode==='ดาวเทียม'&&!assessment(p.lat,p.lng).inside){setError('จุดนอกเขตดูได้บนแผนที่สาธารณะเท่านั้น');return}
   if(mode==='ประชาชนแจ้งเหตุ'&&p.source!==mode){setError('กรุณาเลือกจากรายการหรือแตะจุดสีน้ำเงิน');return}
   expand(false)
   setCoords('')
@@ -100,8 +101,7 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  }
  const citizen=mode==='ประชาชนแจ้งเหตุ',sat=mode==='ดาวเทียม'
  const local=hot.filter(t=>assessment(t.lat,t.lng).inside)
- const near=hot.filter(t=>assessment(t.lat,t.lng).index===1)
- const items=citizen?calls:sat?hot.filter(t=>assessment(t.lat,t.lng).index<=(yellow?2:1)):[]
+ const items=citizen?calls:sat?local:[]
  const visible=items.filter(t=>!board.missions.some(m=>m.event_key===eventKey(t)&&m.mine&&!active(m)))
  const selectedBand=selected&&assessment(selected.lat,selected.lng)
  const status=citizen?reportStatus:satStatus
@@ -126,10 +126,10 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  <p role="status">{status==='0 จุด'?'ไม่มีเหตุในเขตที่รอรับ':status} {testCount>0&&' · ซ่อนข้อมูลทดสอบ '+testCount+' รายการ'}</p>
  <button className="min-h-10 underline" type="button" onClick={()=>navigator.geolocation?.getCurrentPosition(p=>setOrigin({lat:p.coords.latitude,lng:p.coords.longitude}),()=>setError('ไม่สามารถวัดระยะจากเครื่องนี้ได้'))}>ดูระยะจากฉัน</button>
  </div>:<div>
- <div className="flex flex-wrap gap-2 font-semibold"><span className="text-red-800">ในเขต {local.length}</span><span className="text-orange-800">นอกเขต ≤ 5 กม. {near.length}</span></div>
- {(!status.endsWith('จุด')||!local.length)&&<p role="status">{status.endsWith('จุด')?'ไม่พบจุดในเขตจากชุดล่าสุด':status}</p>}
- <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={yellow} onChange={e=>setYellow(e.target.checked)}/>แสดงจุดเฝ้าระวัง 5–10 กม. เพิ่มเติม</label>
- <a href="/?layer=hotspot" target="_blank" rel="noreferrer" className="underline">ดูทุกจุดบนแผนที่หลัก</a></div>}
+ <p className="font-bold text-teal-900">ตำบลบ่อหลวง · 13 หมู่บ้าน</p>
+ <p role="status">{status.endsWith('จุด')?(local.length?'พบจุดในเขต '+local.length+' จุด':'ไม่พบจุดความร้อนในเขตตำบลบ่อหลวงจากชุดล่าสุด'):status}</p>
+ {checkedAt&&status.endsWith('จุด')&&<p className="text-xs">ตรวจสอบล่าสุด {checkedAt} น.</p>}
+ <a href="/?layer=hotspot" target="_blank" rel="noreferrer" className="inline-block py-2 underline">ดูข้อมูลนอกเขตบนแผนที่สาธารณะ</a></div>}
  <div className="max-h-52 space-y-2 overflow-y-auto">
  {visible.map((t,j)=>{
   const z=assessment(t.lat,t.lng),v=z.inside?locate(t,villages):null
@@ -138,7 +138,7 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
   return <button type="button" key={j} disabled={busy} onClick={()=>choose(t)} className="block w-full rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm" style={{borderLeft:'5px solid '+(sat?z.color:'#2563eb')}}>
   <strong>{v?villageName(v):z.label+' · '+z.km.toFixed(2)+' กม.'}</strong>
   <span className="block">{sat?satelliteName(t.extra?.satellite||'')+' · '+(t.extra?.observed||'').replace('T',' '):t.label} · {age(t)}</span>
-  <span className="text-xs text-slate-600">{!z.inside?(z.index===1?(board.approved.includes(eventKey(t))?'ประสานแล้ว':'รอประสานพื้นที่'):'ดูข้อมูลเท่านั้น'):assigned?'มีทีมรับแล้ว '+assigned+' ชุด':'รอรับภารกิจ'}{t.hasImage?' · มีภาพประกอบ':''}{citizen&&distance!==null?' · จากคุณ ≈ '+distance.toFixed(1)+' กม.':''}</span>
+  <span className="text-xs text-slate-600">{assigned?'มีทีมรับแล้ว '+assigned+' ชุด':'รอรับภารกิจ'}{t.hasImage?' · มีภาพประกอบ':''}{citizen&&distance!==null?' · จากคุณ ≈ '+distance.toFixed(1)+' กม.':''}</span>
   </button>
  })}
  </div>

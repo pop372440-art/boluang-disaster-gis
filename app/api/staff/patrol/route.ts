@@ -63,6 +63,7 @@ export async function POST(req:Request){
   const previous=await client.from('fire_patrols').select(columns).eq('id',id).eq('created_by',user.id).maybeSingle()
   if(previous.error)throw previous.error
   if(previous.data)return json({ok:true,...await dispatch(client,user.id,previous.data)})
+  if(field_data.source==='ดาวเทียม'&&!assessment(lat,lng).inside)return bad('จุดนอกเขตใช้ดูบนแผนที่สาธารณะเท่านั้น')
   const mission_id=get('mission')||null
   if(mission_id){
    const {data:m}=await client.from('fire_missions').select('lat,lng,source,status,target').eq('id',mission_id).eq('owner_id',user.id).maybeSingle()
@@ -88,6 +89,7 @@ type RecordRow=Patrol & {share_photo:boolean;fire_key:string;village_key:string}
 const columns='id,share_photo,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent,fire_key,village_key'
 async function dispatch(client:Client,actor:string,p:RecordRow){
  const result={fire:p.fire_sent?'รับแล้ว':'ยังไม่ยืนยัน',village:p.village_sent?'รับแล้ว':'ยังไม่ยืนยัน'}
+ if(p.field_data?.source==='ดาวเทียม'&&!assessment(p.lat,p.lng).inside)return {fire:'นอกเขต · งดส่ง',village:'นอกเขต · งดส่ง'}
  if(p.fire_sent&&p.village_sent)return result
  try{
   const token=process.env.LINE_CHANNEL_ACCESS_TOKEN

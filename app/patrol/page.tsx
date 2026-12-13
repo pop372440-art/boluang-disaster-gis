@@ -289,7 +289,7 @@ export default function PatrolPage(){
    if(!pending||pending.expires<Date.now()||query.has('hotspot')||query.get('mapPoint')!==pending.id)return
    const t=targetOf(pending.point,true)
    if(!t)return
-   if(!assessment(t.lat,t.lng).inside)t.extra={...t.extra,tambon:pending.tambon,district:pending.district,province:pending.province,region:pending.province==='เชียงใหม่'?'ภาคเหนือ':''}
+   if(!assessment(t.lat,t.lng).inside){sessionStorage.removeItem('map-patrol');setSyncNote('พิกัดนอกเขต · ดูได้บนแผนที่สาธารณะ');return}
    setMode('ดาวเทียม');pick(t)
    sessionStorage.removeItem('map-patrol');setAdminLink('/admin')
    window.history.replaceState(null,'','/patrol')
@@ -297,7 +297,7 @@ export default function PatrolPage(){
  },[role])
  const key=selected?eventKey(selected):''
  const current=board.missions.find(m=>m.mine&&active(m)&&(resumeId?m.id===resumeId:!!key&&m.event_key===key))
- const blocked=!!selected&&(permission(selected,board.approved.includes(key))!=='allow'||(!!key&&!current&&!(field&&offline)))
+ const blocked=!!selected&&(permission(selected)!=='allow'||(!!key&&!current&&!(field&&offline)))
  function resume(m:Mission){setMode(m.source);pick(m.target);setResumeId(m.id);jumpTo('position-panel')}
  const inside=selected&&assessment(selected.lat,selected.lng).inside
  const village=inside&&locate(selected,villages)

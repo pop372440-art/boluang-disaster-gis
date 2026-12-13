@@ -10,12 +10,11 @@ test('shared satellite and citizen keys do not collide',()=>{
  assert.equal(eventKey(t),eventKey(targetOf({...point,satellite:'NOAA-21'},true)!))
  assert.equal(eventKey(targetOf(point,false)!),'citizen:case-1')
 })
-test('map bands enforce coordination and read-only outer zones',()=>{
- assert.equal(permission(t,false),'allow')
- assert.equal(permission({...t,lat:18.26055,lng:98.46},false),'coordinate')
- assert.equal(permission({...t,lat:18.26055,lng:98.46},true),'allow')
- assert.equal(permission({...t,lat:18.26055,lng:98.47604},true),'view')
- assert.equal(permission({...t,lat:18.43931,lng:98.3826},true),'view')
+test('all outside satellite bands are public reference only',()=>{
+ assert.equal(permission(t),'allow')
+ for(const [lat,lng] of [[18.26055,98.46],[18.26055,98.47604],[18.43931,98.3826],[18.15261,98.20786]]){
+  assert.equal(permission({...t,lat,lng}),'view')
+ }
 })
 test('nearby patrol warnings respect distance in metres',()=>{
  assert.ok(nearby(18,98,18.0007,98)<100)
