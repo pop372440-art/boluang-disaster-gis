@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import HotspotArchive from './_components/HotspotArchive';
 
 export const metadata: Metadata = {
   title: 'Open Data Portal | Bo Luang Disaster GIS',
@@ -80,6 +81,8 @@ export default function OpenDataPage() {
           </p>
           <p className="mt-2 text-sm text-amber-700">เมื่อเทศบาลอนุมัติสัญญาอนุญาตแล้ว ต้องอัปเดต catalog และหน้าชุดข้อมูลก่อนใช้ข้อความว่า “ใช้ได้ฟรี” หรือ “Open License”</p>
         </section>
+
+        <HotspotArchive />
 
         <section className="grid gap-4 md:grid-cols-3" aria-label="เอกสารกำกับชุดข้อมูล">
           <Link href="/open-data/catalog" className="rounded-xl border border-sky-200 bg-sky-50 p-4 transition hover:border-sky-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"><strong className="text-sky-700">Metadata Catalog</strong><span className="mt-1 block text-sm text-slate-600">เปิดหน้าอ่านง่าย: เจ้าของ รุ่น วันที่ ความถี่ สถานะ และ checksum</span></Link>

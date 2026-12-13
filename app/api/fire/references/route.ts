@@ -11,9 +11,10 @@ export async function GET(){
  const points=(data??[]).flatMap(row=>{
   const c=row.cells,latitude=Number(c?.[3]),longitude=Number(c?.[4])
   if(!(latitude>5&&latitude<21&&longitude>97&&longitude<106)||localRecord(row))return []
+  const sample=/ตัวอย่าง|ทดสอบ|mock|demo/i.test(row.origin)
   return [{latitude,longitude,acquiredAt:row.observed_at,satellite:c[7],ID_Hotspot:c[0],
    tambon:c[8],district:c[9],province:c[10],forest_type:c[13],confidence:c[17],
-   reference:true,source:/ตัวอย่าง|ทดสอบ|mock|demo/i.test(row.origin)?'ไฟล์ตัวอย่าง · ข้อมูลอ้างอิง':'ทะเบียนดาวเทียม · ข้อมูลอ้างอิง'}]
+   reference:true,sample,source:sample?'ไฟล์ตัวอย่าง · ข้อมูลอ้างอิง':'ทะเบียนดาวเทียม · ข้อมูลอ้างอิง'}]
  })
  return Response.json({points},{headers:{'Cache-Control':'public, max-age=60, s-maxage=300'}})
 }
