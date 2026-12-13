@@ -8,12 +8,12 @@ import Satellite from './Satellite'
 import {geolocationFailureCopy,shouldRetryGeolocation} from '@/lib/weather/geolocation'
 import dynamic from 'next/dynamic'
 import {useEffect,useState,useRef} from 'react'
-import {fieldVillage,fieldVillages as villages} from '@/lib/gis/field-villages'
-import {parsePatrolCoordinates,targetOf,villageName,type Target} from '@/lib/gis/patrol-location'
-
+import {villageContexts} from '@/lib/gis/area-context'
+import {parsePatrolCoordinates,locate,targetOf,villageName,type Target} from '@/lib/gis/patrol-location'
+import blocks from '../../public/geojson/block.json'
 
 const MapView=dynamic(()=>import('./PatrolMap'),{ssr:false,loading:()=><p>กำลังเปิดแผนที่…</p>})
-
+export const villages=villageContexts(blocks)
 type Row=Record<string,unknown>
 type Props={offline:boolean;board:Board;current?:Mission;update:(id?:string)=>Promise<void>;mode:string;switchMode:(m:string)=>void;selected:Target|null;pick:(t:Target)=>void;reports:()=>Promise<Row[]>;busy:boolean}
 export default function LocationPanel({offline,board,current,update,mode,switchMode,selected,pick,reports,busy}:Props){
@@ -27,7 +27,7 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  const [cached,setCached]=useState('')
  const seq=useRef(0)
  useEffect(()=>{seq.current++;setLoading(false)},[selected])
- const village=fieldVillage(selected)
+ const village=selected&&assessment(selected.lat,selected.lng).inside?locate(selected,villages):null
  useEffect(()=>{
   let done=false
   function restore(){
@@ -132,7 +132,7 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  <a href="/?layer=hotspot" target="_blank" rel="noreferrer" className="inline-block py-2 underline">ดูข้อมูลนอกเขตบนแผนที่สาธารณะ</a></div>}
  <div className="max-h-52 space-y-2 overflow-y-auto">
  {visible.map((t,j)=>{
-  const z=assessment(t.lat,t.lng),v=fieldVillage(t)
+  const z=assessment(t.lat,t.lng),v=z.inside?locate(t,villages):null
   const assigned=board.missions.filter(m=>m.event_key===eventKey(t)&&active(m)).length
   const distance=origin?Math.hypot((origin.lat-t.lat)*110.7,(origin.lng-t.lng)*105.7):null
   return <button type="button" key={j} disabled={busy} onClick={()=>choose(t)} className="block w-full rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm" style={{borderLeft:'5px solid '+(sat?z.color:'#2563eb')}}>
@@ -162,9 +162,10 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  {error&&<p role="alert" className="text-rose-800">{error}</p>}
  <p className="text-sm text-slate-700">{hint} · ระบบเติมชื่อหมู่บ้านตามขอบเขตให้เอง</p>
  <div className={'patrol-map'+(expanded?' expanded':'')}>
- <MapView hint={mode==='ลาดตระเวน'?'แตะแผนที่เพื่อปักหมุด':hint} point={selected} targets={visible} choose={choose}/>
+ <MapView villages={villages} selected={village?.id??''} point={selected} targets={visible} choose={choose}/>
+ <div className="pointer-events-none absolute left-1/2 top-4 z-[801] hidden -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-5 py-3 text-sm font-semibold shadow xl:block">{village?villageName(village):selected?'ตรวจสอบตำแหน่งนอกเขต':hint}</div>
  <button type="button" className="patrol-expand absolute left-2 top-24 z-[802] rounded-lg bg-white px-3 py-3 text-sm font-bold shadow" onClick={()=>expand(!expanded)}>{expanded?'กลับฟอร์ม':'เต็มจอ'}</button>
- {expanded&&error&&<p className="patrol-expand pointer-events-none absolute bottom-20 left-2 z-[801] max-w-[85%] rounded-lg bg-white p-2 text-sm">{error}</p>}
+ {expanded&&<p className="patrol-expand pointer-events-none absolute bottom-20 left-2 z-[801] max-w-[85%] rounded-lg bg-white p-2 text-sm">{error||(village?villageName(village):selected?'ตรวจสอบหมุดนอกเขต':hint)}</p>}
  </div>
  </section>
 }

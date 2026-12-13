@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import 'leaflet/dist/leaflet.css';
 import Swal from 'sweetalert2'; 
-import {fieldVillages as villageList,fieldVillage} from '@/lib/gis/field-villages';
+import { useMapEvents } from 'react-leaflet';
 import {
   createIncidentAiFormPatch,
   INCIDENT_RISK_TYPES,
@@ -21,7 +21,37 @@ const SEVERITY_OPTIONS = [
   { level: 5, label: 'วิกฤต', help: 'มีอันตรายทันที' }
 ];
 
-const FieldMap = dynamic(() => import('@/components/gis/FieldMap'), { ssr: false });
+const MapContainer = dynamic(() => import('react-leaflet').then(mod => mod.MapContainer), { ssr: false });
+const TileLayer = dynamic(() => import('react-leaflet').then(mod => mod.TileLayer), { ssr: false });
+const Marker = dynamic(() => import('react-leaflet').then(mod => mod.Marker), { ssr: false });
+const GeoJSON = dynamic(() => import('react-leaflet').then(mod => mod.GeoJSON), { ssr: false });
+
+// 🚀 ฟังก์ชันช่วย: เช็คว่าพิกัดตกอยู่ในขอบเขต Polygon หรือไม่
+const isPointInPolygon = (point: number[], polygon: number[][]) => {
+  let x = point[0], y = point[1];
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    let xi = polygon[i][0], yi = polygon[i][1];
+    let xj = polygon[j][0], yj = polygon[j][1];
+    let intersect = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+};
+
+const checkPointInFeature = (lng: number, lat: number, feature: any) => {
+  if (!feature.geometry || !feature.geometry.coordinates) return false;
+  const type = feature.geometry.type;
+  const coords = feature.geometry.coordinates;
+  if (type === 'Polygon') {
+    return isPointInPolygon([lng, lat], coords[0]);
+  } else if (type === 'MultiPolygon') {
+    for (let i = 0; i < coords.length; i++) {
+      if (isPointInPolygon([lng, lat], coords[i][0])) return true;
+    }
+  }
+  return false;
+};
 
 // 🌟 ฟังก์ชันสร้างรูปภาพและเรียกหน้าต่างแชร์ (Share Sheet)
 const downloadSlipImage = async (trackingCode: string, qrUrlStr: string) => {
@@ -207,7 +237,7 @@ export default function ReportPage() {
   const [submitAttempted, setSubmitAttempted] = useState(false);
   
   const [mapRef, setMapRef] = useState<any>(null);
-
+  const [geoBlock, setGeoBlock] = useState<any>(null);
 
   const [formData, setFormData] = useState({
     village_name: '',
@@ -244,13 +274,111 @@ export default function ReportPage() {
 
   useEffect(() => {
     setMounted(true);
+    const fetchBlockData = async () => {
+      try {
+        const ts = Date.now();
+        const res = await fetch(`/geojson/block.json?v=${ts}`);
+        if (res.ok) {
+          let data = await res.json();
+          if (Array.isArray(data)) data = { type: "FeatureCollection", features: data };
+          setGeoBlock(data);
+        }
+      } catch (e) { console.error("Error loading block.json", e); }
+    };
+    fetchBlockData();
   }, []);
 
+  const formatVillageName = (rawName: any) => {
+    if (!rawName) return 'พื้นที่หมู่บ้าน';
+    const safeName = String(rawName); 
+    let cName = safeName.replace(/^(บ้าน|บ\.|หมู่ที่\s*\d+|หมู่\s*\d+)/, '').replace(/\s+/g, '');
+    if (cName.includes('บ่อหลวง')) cName = 'บ้านบ่อหลวง';
+    else if (cName === 'ขุน' || cName.includes('บ้านขุน')) cName = 'บ้านขุน';
+    else cName = `บ้าน${cName}`;
+    return cName;
+  };
+
+  const villageList = useMemo(() => {
+    const vMap: Record<string, { sumLat: number, sumLng: number, count: number }> = {};
+    if (geoBlock && geoBlock.features) {
+      geoBlock.features.forEach((f: any) => {
+        const props = f.properties || {};
+        let rawName = props.own_villag || props.name_th || props.vil_name || props.name || props.zone_name || `หมู่ที่ ${props.zone_id || props.id || 'ไม่ระบุ'}`;
+        let cName = formatVillageName(rawName);
+        let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+        const extractCoords = (coords: any[]) => {
+          if (!coords) return;
+          if (typeof coords[0] === 'number') {
+            if (coords[1] < minLat) minLat = coords[1];
+            if (coords[1] > maxLat) maxLat = coords[1];
+            if (coords[0] < minLng) minLng = coords[0];
+            if (coords[0] > maxLng) maxLng = coords[0];
+          } else if (Array.isArray(coords)) { coords.forEach(extractCoords); }
+        };
+        extractCoords(f.geometry?.coordinates);
+        if (minLat !== Infinity) {
+          if (!vMap[cName]) vMap[cName] = { sumLat: 0, sumLng: 0, count: 0 };
+          vMap[cName].sumLat += (minLat + maxLat) / 2;
+          vMap[cName].sumLng += (minLng + maxLng) / 2;
+          vMap[cName].count += 1;
+        }
+      });
+    }
+    return Object.keys(vMap).map(name => ({ name, lat: vMap[name].sumLat / vMap[name].count, lng: vMap[name].sumLng / vMap[name].count }));
+  }, [geoBlock]);
+
   useEffect(() => {
-    if (isManualVillage) return;
-    const name = fieldVillage(position)?.name || '';
-    setFormData(previous => previous.village_name === name ? previous : {...previous, village_name: name});
-  }, [position, isManualVillage]);
+    if (villageList.length > 0 && !formData.village_name) {
+      setFormData(prev => ({ ...prev, village_name: villageList[0].name }));
+    }
+  }, [villageList, formData.village_name]);
+
+  // ✅ 2. อัปเดต useEffect ให้ตรวจสอบ isManualVillage
+  useEffect(() => {
+    if (position && geoBlock && geoBlock.features && !isManualVillage) {
+      let foundVillage = null;
+      for (const feature of geoBlock.features) {
+        if (checkPointInFeature(position.lng, position.lat, feature)) {
+          const props = feature.properties || {};
+          const rawName = props.own_villag || props.name_th || props.vil_name || props.name || props.zone_name || `หมู่ที่ ${props.zone_id || props.id || 'ไม่ระบุ'}`;
+          foundVillage = formatVillageName(rawName);
+          break;
+        }
+      }
+
+      if (foundVillage && foundVillage !== formData.village_name) {
+        setFormData(prev => ({ ...prev, village_name: foundVillage }));
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: 'info',
+          title: `📍 อัปเดตพื้นที่: ${foundVillage}`,
+          showConfirmButton: false,
+          timer: 2500
+        });
+      }
+    }
+  }, [position, geoBlock, isManualVillage, formData.village_name]);
+
+  const L = typeof window !== 'undefined' ? require('leaflet') : null;
+  const customIcon = L ? L.divIcon({
+    className: 'bg-transparent border-none',
+    html: `
+      <div class="relative flex flex-col items-center">
+        <div class="w-10 h-10 bg-rose-600 rounded-full border-2 border-white shadow-xl flex items-center justify-center z-10">
+          <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+        </div>
+        <div class="w-3 h-3 bg-black/40 rounded-full blur-[2px] -mt-2 z-0"></div>
+      </div>
+    `,
+    iconSize: [40, 48], iconAnchor: [20, 44],
+  }) : null;
+
+  const LocationMarker = () => {
+    // 💡 ให้การคลิกบนแผนที่ถือเป็นการใช้พิกัดจริง (ปลดล็อก Auto)
+    useMapEvents({ click(e: any) { setPosition(e.latlng); setGpsAccuracy(null); setIsManualVillage(false); } });
+    return position === null ? null : <Marker position={position} icon={customIcon}></Marker>;
+  };
 
   // ✅ 3. ปลดล็อคโหมด Auto เมื่อกดขอตำแหน่ง GPS ใหม่
   const handleGetLocation = () => {
@@ -591,11 +719,21 @@ export default function ReportPage() {
       
       {/* 🗺️ แผนที่ Google ดาวเทียม */}
       <div className="z-0 bg-slate-900 absolute inset-0 md:relative md:flex-1 md:order-2 w-full h-full flex-shrink-0">
-        <FieldMap point={position} mapRef={setMapRef} onPick={point => {
-          setPosition(point);
-          setGpsAccuracy(null);
-          setIsManualVillage(false);
-        }}/>
+        <MapContainer center={[18.1633, 98.3744]} zoom={13} maxZoom={20} className="w-full h-full cursor-crosshair" ref={setMapRef}>
+          <TileLayer url="https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}" maxZoom={20} attribution="&copy; Google Maps" />
+          {geoBlock && <GeoJSON data={geoBlock} style={{ color: '#fde047', weight: 2.5, fillOpacity: 0, dashArray: '5, 5' }} interactive={false} />}
+          <LocationMarker />
+        </MapContainer>
+        
+        {/* Floating Badge แนะนำให้ปักหมุด */}
+        {!position && (
+          <div className="absolute top-6 md:top-6 left-1/2 transform -translate-x-1/2 z-[400] pointer-events-none w-[90%] md:w-auto flex justify-center">
+            <div className="bg-white/90 backdrop-blur-md px-5 py-2.5 rounded-full shadow-lg border border-slate-100 flex items-center space-x-2 animate-bounce">
+              <svg className="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+              <span className="text-sm font-bold text-slate-700 tracking-wide">เลื่อนแผนที่เพื่อปักหมุด</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 📝 ฟอร์มแจ้งข้อมูล (Mobile Bottom Sheet / Desktop Sidebar) */}
@@ -834,8 +972,7 @@ export default function ReportPage() {
             <div>
               <label className="text-[13px] font-bold text-slate-700 mb-1.5 block">พื้นที่หมู่บ้านที่พบปัญหา</label>
               <select id="village-name" name="village_name" value={formData.village_name} onChange={handleVillageChange} aria-invalid={submitAttempted && !formData.village_name} className={`w-full border bg-white rounded-xl p-3.5 text-[13px] text-slate-700 shadow-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all ${submitAttempted && !formData.village_name ? 'border-rose-400' : 'border-transparent'}`}>
-                <option value="">เลือกหมู่บ้าน</option>
-                {villageList.map(v => <option key={v.id} value={v.name}>{v.name} หมู่ {String(v.feature.properties.moo)}</option>)}
+                {villageList.length > 0 ? villageList.map((v: any) => <option key={v.name} value={v.name}>{v.name}</option>) : <option value="">กำลังโหลดข้อมูล...</option>}
               </select>
               {submitAttempted && !formData.village_name && <p className="mt-1 text-[11px] font-bold text-rose-600" role="alert">กรุณาเลือกหมู่บ้าน</p>}
             </div>

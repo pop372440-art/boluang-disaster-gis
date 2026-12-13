@@ -7,9 +7,8 @@ import {MissionBoard,Voice,empty,missions,type Board} from './FieldTools'
 import {jobs,toForm,type LocalJob} from './storage'
 import {active,eventKey,permission,type Mission} from '@/lib/staff/missions'
 import Readiness,{jumpTo} from './Readiness'
-import LocationPanel from './LocationPanel'
-import {fieldVillage} from '@/lib/gis/field-villages'
-import {targetOf,utm,villageName,type Target} from '@/lib/gis/patrol-location'
+import LocationPanel,{villages} from './LocationPanel'
+import {targetOf,locate,utm,villageName,type Target} from '@/lib/gis/patrol-location'
 import Link from 'next/link'
 import Swal from 'sweetalert2'
 import {getBrowserSupabaseClient} from '@/lib/supabase/browser'
@@ -301,7 +300,7 @@ export default function PatrolPage(){
  const blocked=!!selected&&(permission(selected)!=='allow'||(!!key&&!current&&!(field&&offline)))
  function resume(m:Mission){setMode(m.source);pick(m.target);setResumeId(m.id);jumpTo('position-panel')}
  const inside=selected&&assessment(selected.lat,selected.lng).inside
- const village=fieldVillage(selected)
+ const village=inside&&locate(selected,villages)
  const defaults:Record<string,string|undefined>={...selected?.extra,...(inside?{tambon:'บ่อหลวง',district:'ฮอด',province:'เชียงใหม่',region:'ภาคเหนือ'}:{}),...(selected?utm(selected):{})}
  const suggested=village?villageName(village):defaults.forestArea||(!inside&&defaults.tambon)||''
  const area=areaOverride??suggested
