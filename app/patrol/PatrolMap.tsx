@@ -8,8 +8,8 @@ import type {VillageContext} from '@/lib/gis/area-context'
 import {villageName,type Point,type Target} from '@/lib/gis/patrol-location'
 import boundary from '../../public/geojson/boluang.json'
 
-type Props={villages:VillageContext[];selected:string;point:Point|null;targets:Target[];choose:(t:Target)=>void}
-function Layers({villages,selected,point,targets,choose}:Props){
+type Props={overview?:boolean;villages:VillageContext[];selected:string;point:Point|null;targets:Target[];choose:(t:Target)=>void}
+function Layers({overview,villages,selected,point,targets,choose}:Props){
  const [offline,setOffline]=useState(!navigator.onLine)
  useEffect(()=>{
   const change=()=>setOffline(!navigator.onLine)
@@ -21,6 +21,7 @@ function Layers({villages,selected,point,targets,choose}:Props){
  const clicked=useRef<Point|null>(null)
  const map=useMapEvents({
   click(e){
+   if(overview)return
    const {lat,lng}=e.latlng
    const event=e.originalEvent as PointerEvent
    clicked.current=event.pointerType==='touch'||(!event.pointerType&&!window.matchMedia('(any-pointer:fine)').matches)?null:{lat,lng}
@@ -37,13 +38,13 @@ function Layers({villages,selected,point,targets,choose}:Props){
  const last=clicked.current
  clicked.current=null
  if(point&&last&&Math.abs(point.lat-last.lat)<0.000001&&Math.abs(point.lng-last.lng)<0.000001)return
- if(point)map.setView([point.lat,point.lng],Math.max(14,map.getZoom()),{animate:false})
- else map.fitBounds(L.geoJSON(boundary as GeoJSON.GeoJsonObject).getBounds(),{padding:[12,12],animate:false})},[map,point])
+ if(point&&!overview)map.setView([point.lat,point.lng],Math.max(14,map.getZoom()),{animate:false})
+ else map.fitBounds(L.geoJSON(boundary as GeoJSON.GeoJsonObject).getBounds(),{padding:[12,12],animate:false})},[map,point,overview])
  return <>
  {offline?null:sat?<TileLayer key="sat" url="https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}" attribution="© Google Maps" maxZoom={20}/>:<TileLayer key="street" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap contributors" maxNativeZoom={19} maxZoom={20}/>}
  {visible&&villages.map(v=><GeoJSON key={v.id} interactive={false} data={v.feature as unknown as GeoJSON.Feature} style={{weight:selected===v.id?3:2.5,color:selected===v.id?'#ffb020':sat&&!offline?'#fde047':'#374151',dashArray:selected===v.id?'':'5 5',fillColor:selected===v.id?'#ff8c00':String(v.feature.properties.fill),fillOpacity:selected===v.id?0.16:offline?0.15:0}}/>)}
  {border&&<GeoJSON data={boundary as GeoJSON.GeoJsonObject} interactive={false} style={{color:sat&&!offline?'#fde047':'#165d86',weight:2,dashArray:'5 5',fill:false}}/>}
- {targets.map((t,i)=><CircleMarker key={i} center={[t.lat,t.lng]} radius={11} bubblingMouseEvents={false} pathOptions={{color:'white',weight:2,fillOpacity:1,fillColor:t.source==='ดาวเทียม'?assessment(t.lat,t.lng).color:'#2563eb'}} eventHandlers={{click:()=>choose(t)}}><Tooltip>{t.label}</Tooltip></CircleMarker>)}
+ {targets.map((t,i)=><CircleMarker key={i} center={[t.lat,t.lng]} radius={11} bubblingMouseEvents={false} pathOptions={{color:'white',weight:2,fillOpacity:1,fillColor:t.source==='ดาวเทียม'?assessment(t.lat,t.lng).color:'#2563eb'}} eventHandlers={overview?{}:{click:()=>choose(t)}}><Tooltip>{t.label}</Tooltip></CircleMarker>)}
  {point&&<CircleMarker center={[point.lat,point.lng]} radius={8} interactive={false} pathOptions={{color:'white',weight:3,fillColor:assessment(point.lat,point.lng).color,fillOpacity:1}}/>}
  <details ref={node=>{if(node)L.DomEvent.disableClickPropagation(node)}} className="absolute right-2 top-2 z-[800] text-sm font-semibold text-slate-900">
  <summary aria-label="เครื่องมือแผนที่" title="เครื่องมือแผนที่" className="ml-auto grid size-10 cursor-pointer list-none place-items-center rounded-lg bg-white shadow">

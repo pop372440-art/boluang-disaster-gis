@@ -1,5 +1,5 @@
 import type {Target} from '@/lib/gis/patrol-location'
-export type LocalJob={id:string;uid:string;values:Record<string,string>;photo?:Blob;target:Target|null;mission?:string;created:number;queued:boolean}
+export type LocalJob={id:string;uid:string;values:Record<string,string>;photo?:Blob;files?:File[];target:Target|null;mission?:string;created:number;queued:boolean}
 function db(){
  return new Promise<IDBDatabase>((ok,fail)=>{
   const r=indexedDB.open('boluang-patrol-v1',1)

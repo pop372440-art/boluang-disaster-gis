@@ -15,8 +15,17 @@ import blocks from '../../public/geojson/block.json'
 const MapView=dynamic(()=>import('./PatrolMap'),{ssr:false,loading:()=><p>กำลังเปิดแผนที่…</p>})
 export const villages=villageContexts(blocks)
 type Row=Record<string,unknown>
-type Props={offline:boolean;board:Board;current?:Mission;update:(id?:string)=>Promise<void>;mode:string;switchMode:(m:string)=>void;selected:Target|null;pick:(t:Target)=>void;reports:()=>Promise<Row[]>;busy:boolean}
-export default function LocationPanel({offline,board,current,update,mode,switchMode,selected,pick,reports,busy}:Props){
+type Props={overview:boolean;closeOverview:()=>void;offline:boolean;board:Board;current?:Mission;update:(id?:string)=>Promise<void>;mode:string;switchMode:(m:string)=>void;selected:Target|null;pick:(t:Target)=>void;reports:()=>Promise<Row[]>;busy:boolean}
+export default function LocationPanel({overview,closeOverview,offline,board,current,update,mode,switchMode,selected,pick,reports,busy}:Props){
+ const dialog=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{
+  if(!overview)return
+  const el=dialog.current!
+  el.showModal()
+  const prev=document.body.style.overflow
+  document.body.style.overflow='hidden'
+  return ()=>{el.close();document.body.style.overflow=prev}
+ },[overview])
  const [calls,setCalls]=useState<Target[]>([]),[hot,setHot]=useState<Target[]>([])
  const [reportStatus,setReportStatus]=useState('กำลังโหลด'),[satStatus,setSatStatus]=useState('กำลังโหลด')
  const [loading,setLoading]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0)
@@ -186,5 +195,16 @@ export default function LocationPanel({offline,board,current,update,mode,switchM
  <button type="button" className="patrol-expand absolute left-2 top-24 z-[802] rounded-lg bg-white px-3 py-3 text-sm font-bold shadow" onClick={()=>expand(!expanded)}>{expanded?'กลับฟอร์ม':'เต็มจอ'}</button>
  {expanded&&(error||!selected||!selectedBand?.inside)&&<p className="patrol-expand pointer-events-none absolute bottom-20 left-2 z-[801] max-w-[85%] rounded-lg bg-white p-2 text-sm">{error||(selected?'ตรวจสอบหมุดนอกเขต':hint)}</p>}
  </div>
+ {overview&&<dialog ref={dialog} aria-label="แผนที่ภาพรวมบ่อหลวง" onCancel={e=>{e.preventDefault();closeOverview()}}
+ className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none bg-white p-0">
+ <div className="flex h-full flex-col">
+ <div className="px-3 py-2 text-center text-sm font-semibold">ภาพรวมบ่อหลวง · ดูอย่างเดียว{offline?' · ออฟไลน์':''}
+ <p className="text-xs text-slate-600">จุดสีน้ำเงิน ประชาชนแจ้งเหตุ · จุดสีส้ม/แดง ดาวเทียม{selected?' · วงเล็ก จุดที่เลือก':''}</p></div>
+ <div className="relative isolate min-h-0 flex-1 [&_.leaflet-container]:h-full">
+ <MapView overview villages={villages} selected={village?.id??''} point={selected} targets={[...calls,...hot]} choose={()=>{}}/>
+ </div>
+ <div className="p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+ <button type="button" className="min-h-14 w-full rounded-xl bg-teal-700 text-lg font-bold text-white" onClick={closeOverview}>← กลับไปปฏิบัติภารกิจ</button>
+ </div></div></dialog>}
  </section>
 }
