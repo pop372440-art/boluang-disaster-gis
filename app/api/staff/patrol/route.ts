@@ -41,6 +41,8 @@ export async function POST(req:Request){
   const f=await req.formData()
   const get=(key:string)=>String(f.get(key)??'').trim()
   const leader=get('leader'), area=get('area'), result=get('result'), obstacles=get('obstacles')
+  const damage_rai=get('damage_rai')&&/ไฟป่า|เพลิง/.test(result)?Number(get('damage_rai')):null
+  if(damage_rai!==null&&!(damage_rai>=0&&damage_rai<=999999))return bad('ตรวจจำนวนไร่')
   const lat=Number(get('lat')),lng=Number(get('lng')),team_size=Number(get('team_size'))
   const date=new Date(get('time')+':00+07:00')
   if(!leader||!area||!result||leader.length>300||area.length>200||result.length>1200||obstacles.length>600||
@@ -76,7 +78,7 @@ export async function POST(req:Request){
    const match=recent.find(p=>(!mission_id||p.mission_id!==mission_id)&&nearby(lat,lng,p.lat,p.lng)<=100)
    if(match)return json({duplicate:{area:match.area,when:match.occurred_at,distance:nearby(lat,lng,match.lat,match.lng),result:device?'ตรวจสอบกับทีมก่อนส่ง':match.result.slice(0,100)}})
   }
-  const {error}=await client.from('fire_patrols').insert({id,mission_id,outcome:outcome(result),share_photo:get('share_photo')==='yes',field_data,auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
+  const {error}=await client.from('fire_patrols').insert({id,damage_rai,mission_id,outcome:outcome(result),share_photo:get('share_photo')==='yes',field_data,auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
   if(error&&error.code!=='23505')throw error
   const {data:p}=await client.from('fire_patrols').select(columns).eq('id',id).eq('created_by',user.id).eq('auto_send',true).single()
   if(!p)return json({ok:true,fire:'ตรวจสอบประวัติ',village:'ตรวจสอบประวัติ'})

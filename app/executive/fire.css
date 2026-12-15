@@ -1,0 +1,12 @@
+.firebrief{font-size:15px;line-height:1.65;color-scheme:light}
+.firebrief .box{background:white;border:1px solid #dae3ea;border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.firebrief :is(button,input:not([type=checkbox]),select),.firetabs button{background:white;color:#134e4a;border:1px solid #b8cccf;border-radius:8px;min-height:41px;padding:7px 11px;max-width:100%}
+.firebrief button:hover,.firetabs button[aria-pressed=true]{color:white;background:#115e59}
+.firebrief small{color:#475569;font-size:13px}
+@media print{
+ @page{size:A4 landscape;margin:10mm}
+ body:has(.firebrief) :is(nav,button,.firetabs,.leaflet-control-zoom){display:none!important}
+ .firebrief{font-size:12px;print-color-adjust:exact}
+ .firebrief .box{break-inside:avoid}
+ .firebrief .lggrid{display:grid;grid-template-columns:3fr 2fr}
+}

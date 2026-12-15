@@ -93,6 +93,7 @@ export default function PatrolPage(){
  const submission=useRef('')
  const camera=useRef<HTMLInputElement>(null),gallery=useRef<HTMLInputElement>(null)
  const [areaOverride,setAreaOverride]=useState<string|null>(null)
+ const [damage,setDamage]=useState('')
  const [result,setResult]=useState(''),[obstacles,setObstacles]=useState('')
  const [attempted,setAttempted]=useState(false)
  const [submitting,setSubmitting]=useState(false)
@@ -228,14 +229,14 @@ export default function PatrolPage(){
   setSelected(item.target?{...item.target,extra:{...item.target.extra,...extra}}:null)
   setAreaOverride(v.area||null);setResumeId(item.mission||'')
   setLeader(v.leader||'');setSize(v.team_size||'1');setTime(v.time||now())
-  setResult(v.result||'');setObstacles(v.obstacles||'')
+  setDamage(v.damage_rai||'');setResult(v.result||'');setObstacles(v.obstacles||'')
   setPrevious([]);setPreview(null);setPhotos(item.files??(item.photo?[new File([item.photo],'draft.jpg',{type:'image/jpeg'})]:[]))
   requestAnimationFrame(()=>jumpTo('patrol-form'))
  }
  function resetForm(form:HTMLFormElement){
   autosave.cancel();setEdited(false);setPreview(null)
   setAreaOverride(null);submission.current='';setDraftId('');setResumeId('')
-  setPrevious([]);setResult('');setObstacles('');setAttempted(false)
+  setPrevious([]);setDamage('');setResult('');setObstacles('');setAttempted(false)
   form.reset();setMode('ลาดตระเวน');setSelected(null);setVersion(n=>n+1);setPhotos([]);setLat('');setLng('');setTime(now())
   document.querySelector('.patrol-work')?.scrollTo({top:0});window.scrollTo({top:0})
  }
@@ -320,7 +321,7 @@ export default function PatrolPage(){
  const [overview,setOverview]=useState(false)
  const working=!!role&&role!=='viewer'
  const changed=!!(edited||selected||photos.length||result||obstacles||draftId)
- const autosave=useDraft(working?board.uid:'',changed,JSON.stringify([version,leader,size,time,area,result,obstacles,current?.id,mode]),photos,()=>{
+ const autosave=useDraft(working?board.uid:'',changed,JSON.stringify([version,leader,size,time,area,result,damage,obstacles,current?.id,mode]),photos,()=>{
   if(sending.current)throw Error('กำลังส่งรายงาน')
   const item=snapshot(document.getElementById('patrol-form') as HTMLFormElement,false)
   submission.current=item.id
@@ -421,6 +422,7 @@ export default function PatrolPage(){
  <Voice append={text=>setResult(r=>(r+' '+text).trim().slice(0,1200))}/>
  <label>ผลการตรวจ <span className="text-sm font-normal text-slate-600">{result.length}/1200</span><textarea name="result" value={result} onChange={e=>setResult(e.target.value)} maxLength={1200} required placeholder="แตะข้อความด้านบน หรือพิมพ์ผลการตรวจ"/></label>
  </details>
+ {/ไฟป่า|เพลิง/.test(result)&&<label>พื้นที่เสียหายโดยประมาณ (ไร่) <span className="font-normal">ยังไม่ทราบให้เว้นว่าง</span><input name="damage_rai" type="number" inputMode="decimal" step="0.01" min="0" max="999999" value={damage} onChange={e=>setDamage(e.target.value)}/></label>}
  <details key={'obstacles'+draftId} className="space-y-2">
  <summary className="cursor-pointer py-2 font-semibold text-teal-800">เพิ่มอุปสรรค (ถ้ามี)</summary>
  <div className="grid grid-cols-2 gap-2">{['ไม่มีอุปสรรค','พื้นที่ลาดชัน','เข้าถึงพื้นที่ไม่ได้','สัญญาณโทรศัพท์ไม่ดี','กำลังพลไม่เพียงพอ','อุปกรณ์ไม่เพียงพอ'].map((text,i)=><button key={text} type="button" className="field-choice" aria-pressed={obstacles.includes(text)} onClick={()=>setObstacles(v=>!i?text:v.includes(text)?v.split(' · ').filter(t=>t!==text).join(' · '):[v==='ไม่มีอุปสรรค'?'':v,text].filter(Boolean).join(' · ').slice(0,600))}>{text}</button>)}</div>
