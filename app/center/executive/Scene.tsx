@@ -4,12 +4,12 @@ import {confirmed,states,type Incident} from '@/lib/fire/model'
 import {villageName} from '@/lib/gis/patrol-location'
 import {zones,corner,type Cell,type Spot} from './analysis'
 import type {Weather} from './feed'
-import parks from './parks.json'
+import {type Forest,colour,visible,forestDetails} from './forests'
 
 export const layers={zone:'เขต 13 หมู่บ้าน',hot:'จุดความร้อน',burn:'รอยเผาไหม้',park:'เขตอนุรักษ์',reserve:'ป่าสงวน',citizen:'ประชาชนแจ้งเหตุ',patrol:'ภารกิจและลาดตระเวน',air:'PM2.5 และลม'}
 export type Flags=Record<keyof typeof layers,boolean>
-type Props={village:string,select:(key:string)=>void,rows:Incident[],counts:Record<string,number>,hot:Spot[],burn:Cell[],flags:Flags,sky?:Weather,base:string,reserve?:GeoJSON.FeatureCollection,focus?:string}
-export default function Scene({village,select,rows,counts,hot,burn,flags,sky,base,reserve,focus}:Props){
+type Props={village:string,select:(key:string)=>void,rows:Incident[],counts:Record<string,number>,hot:Spot[],burn:Cell[],flags:Flags,sky?:Weather,base:string,forests?:Forest[],focus?:string}
+export default function Scene({village,select,rows,counts,hot,burn,flags,sky,base,forests,focus}:Props){
  const el=useRef<HTMLDivElement>(null)
  const pick=useRef(select)
  useEffect(()=>{pick.current=select},[select])
@@ -23,33 +23,51 @@ export default function Scene({village,select,rows,counts,hot,burn,flags,sky,bas
    const road=base==='ถนน'
    L.tileLayer(road?'https://tile.openstreetmap.org/{z}/{x}/{y}.png':'https://server.arcgisonline.com/ArcGIS/rest/services/'+(base==='ดาวเทียม'?'World_Imagery':'World_Topo_Map')+'/MapServer/tile/{z}/{y}/{x}',{attribution:'© OpenStreetMap contributors'+(road?'':' · Esri'),maxZoom:18}).addTo(m)
    const bounds=L.latLngBounds([])
-   if(flags.park)for(const p of parks)L.geoJSON(p.geom as GeoJSON.Geometry,{style:{color:'#2e7d32',fillOpacity:.19,weight:2}}).bindTooltip(p.name+' · OSM').addTo(m)
-   if(flags.reserve&&reserve)L.geoJSON(reserve,{style:{color:'#7950a3',weight:2,fillOpacity:.14}}).bindTooltip('แนวป่าสงวน · ชั้นข้อมูลที่เปิด').addTo(m)
+   const shown=forests?.filter(f=>visible(f,flags))||[]
+   const title=village||'ตำบลบ่อหลวง'
+   for(const f of shown)L.geoJSON(f.geom,{interactive:false,style:{color:colour(f),weight:2,dashArray:f.kind==='reference'?'6 5':undefined,fillOpacity:f.kind==='reference'?0:.18}}).addTo(m)
+   function inspect(point:import('leaflet').LatLng,name?:string){
+    const box=forestDetails(shown,point.lat,point.lng,title)
+    if(!box.childElementCount){if(name)pick.current(name);return}
+    if(name){
+     const action=document.createElement('button')
+     action.textContent='ดูข้อมูล'+name
+     action.onclick=()=>pick.current(name)
+     box.prepend(action)
+    }
+    L.popup({maxHeight:240}).setLatLng(point).setContent(box).openOn(m)
+   }
+   m.on('click',e=>inspect(e.latlng))
    for(const z of zones){
     const name=villageName(z),active=name===village
-    const layer=L.geoJSON(z.feature as GeoJSON.Feature,{style:{color:road?'#115e59':'#fee66b',weight:active?3:1.4,fillOpacity:active?.18:counts[name]?.24:.035,fillColor:counts[name]?'#ea580c':'#0d9488'}})
+    const layer=L.geoJSON(z.feature as GeoJSON.Feature,{bubblingMouseEvents:false,style:{color:road?'#115e59':'#fee66b',weight:active?3:1.4,fillOpacity:active?.18:counts[name]?.24:.035,fillColor:counts[name]?'#ea580c':'#0d9488'}})
     if(!village||active)bounds.extend(layer.getBounds())
-    if(flags.zone)layer.bindTooltip(name+' · ยืนยัน '+(counts[name]||0)+' เหตุ').on('click',()=>pick.current(name)).addTo(m)
+    if(flags.zone)layer.bindTooltip(name+' · ยืนยัน '+(counts[name]||0)+' เหตุ').on('click',e=>inspect(e.latlng,name)).addTo(m)
    }
    const fit=()=>{if(bounds.isValid())m.fitBounds(bounds,{padding:[13,13],animate:false})}
    if(view.current?.area===village)m.setView(view.current.center,view.current.zoom)
    else fit()
    if(flags.burn)for(const c of burn){
     const i=c.index
-    L.polygon([corner(i,0,0),corner(i,0,1),corner(i,1,1),corner(i,1,0)],{weight:.5,color:'#a52647',fillOpacity:.55}).bindPopup(c.name+' · MODIS '+c.date+' · พื้นที่โดยประมาณ').addTo(m)
+    L.polygon([corner(i,0,0),corner(i,0,1),corner(i,1,1),corner(i,1,0)],{bubblingMouseEvents:false,weight:.5,color:'#a52647',fillOpacity:.55}).on('click',e=>{
+     const box=forestDetails(shown,e.latlng.lat,e.latlng.lng,title)
+     box.prepend(c.name+' · MODIS '+c.date+' · พื้นที่โดยประมาณ')
+     L.popup({maxHeight:240}).setLatLng(e.latlng).setContent(box).openOn(m)
+    }).addTo(m)
    }
    if(flags.hot)for(const p of hot){
     const label=document.createElement('div')
     label.textContent=p.satellite+' · '+new Date(p.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})+' · '+p.lat+', '+p.lng+' · รอตรวจภาคสนาม'
-    L.circleMarker([p.lat,p.lng],{color:'#942900',weight:1,fillColor:'#ffae21',fillOpacity:1,radius:5}).bindPopup(label).addTo(m)
+    if(forests)label.append(forestDetails(forests,p.lat,p.lng,title))
+    L.circleMarker([p.lat,p.lng],{bubblingMouseEvents:false,color:'#942900',weight:1,fillColor:'#ffae21',fillOpacity:1,radius:5}).bindPopup(label,{maxHeight:240}).addTo(m)
    }
    for(const r of rows){
     if(r.state==='clear')continue
     const source=r.inputs.filter(i=>flags.citizen&&i.kind==='ประชาชน'||flags.patrol&&['ภารกิจ','ลาดตระเวน'].includes(i.kind))
     const color=confirmed(r.state)?'#b91c1c':'#315bbb'
-    if(confirmed(r.state)&&r.shape)L.polygon(r.shape,{color}).addTo(m)
-    if(confirmed(r.state))L.circleMarker([r.lat,r.lng],{color,weight:3,radius:10}).bindTooltip(states[r.state]).on('click',()=>pick.current(r.keys[0])).addTo(m)
-    for(const p of source)L.circleMarker([p.lat,p.lng],{color:'#fff',fillColor:p.kind==='ประชาชน'?'#315bbb':'#007263',fillOpacity:1,weight:2,radius:7}).bindTooltip(p.kind+' · '+r.village+' · '+states[r.state]).on('click',()=>pick.current(r.keys[0])).addTo(m)
+    if(confirmed(r.state)&&r.shape)L.polygon(r.shape,{color,interactive:false}).addTo(m)
+    if(confirmed(r.state))L.circleMarker([r.lat,r.lng],{bubblingMouseEvents:false,color,weight:3,radius:10}).bindTooltip(states[r.state]).on('click',()=>pick.current(r.keys[0])).addTo(m)
+    for(const p of source)L.circleMarker([p.lat,p.lng],{bubblingMouseEvents:false,color:'#fff',fillColor:p.kind==='ประชาชน'?'#315bbb':'#007263',fillOpacity:1,weight:2,radius:7}).bindTooltip(p.kind+' · '+r.village+' · '+states[r.state]).on('click',()=>pick.current(r.keys[0])).addTo(m)
    }
    if(flags.air&&sky&&sky.dir!=null){
     const box=document.createElement('div')
@@ -68,6 +86,6 @@ export default function Scene({village,select,rows,counts,hot,burn,flags,sky,bas
    cleanup=()=>{const c=m.getCenter();view.current={area:village,center:[c.lat,c.lng],zoom:m.getZoom()};resize.disconnect();window.removeEventListener('beforeprint',adjust);window.removeEventListener('afterprint',adjust);m.remove()}
   })
   return ()=>{stop=true;cleanup()}
- },[village,rows,counts,hot,burn,flags,sky,base,reserve,focus])
+ },[village,rows,counts,hot,burn,flags,sky,base,forests,focus])
  return <div ref={el} className="scene" aria-label="แผนที่เฝ้าระวังตำบลบ่อหลวง"/>
 }

@@ -66,3 +66,14 @@
  .command .workspace .risklist button{font-size:10px!important}
  .command .workspace .sources{font-size:10px}
 }
+
+.workspace .forestInfo {border-top:1px solid #baceca;margin-top:8px;min-width:0}
+.workspace .forestInfo summary {cursor:pointer;padding:7px 0;color:#075e55;font-weight:600}
+.workspace .forestInfo a,.workspace .forestInfo button {color:#075e55;text-decoration:underline}
+.workspace .forestInfo table {font-size:12px;white-space:nowrap;width:100%}
+.workspace .forestInfo :is(td,th) {text-align:right;padding:6px 4px;border-bottom:1px solid #deeae8}
+.workspace .forestInfo :is(td,th):first-child {text-align:left}
+.workspace .forestInfo tr[aria-current=true] {background:#dcf6ee}
+.workspace .mapgrid aside {min-width:0}
+.workspace .leaflet-popup-content {font-size:13px;line-height:1.55}
+.workspace .leaflet-popup-content button {display:block;color:#075e55;text-decoration:underline;padding:8px 0}

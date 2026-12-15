@@ -5,6 +5,7 @@ import {day,prior,states} from '@/lib/fire/model'
 import {villageName} from '@/lib/gis/patrol-location'
 import {burn,edgeKm,repeated,distance,nameAt,uniqueSpots,zones} from './analysis'
 import {useFeed} from './feed'
+import {ForestPanel,useForests} from './forests'
 import PrintMap from './PrintMap'
 import Scene,{layers,type Flags} from './Scene'
 import settlements from './settlements.json'
@@ -12,14 +13,15 @@ import settlements from './settlements.json'
 function pref(key:string){try{return sessionStorage.getItem(key)}catch{return null}}
 const fmt=(d:string)=>new Date(d).toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok'})
 const num=(x:number|null)=>x===null?'ไม่มีข้อมูล':x.toLocaleString('th-TH')
-const defaults:Flags={hot:true,zone:true,burn:false,park:false,reserve:false,patrol:true,citizen:true,air:false}
+const defaults:Flags={hot:true,zone:true,burn:false,park:true,reserve:true,patrol:true,citizen:true,air:false}
 const parts=['สภาพอากาศล่าสุด','รอยเผาไหม้','หมู่บ้านเฝ้าระวัง','ภารกิจและหลักฐาน']
 const disabled='ต้องเข้าสู่ระบบเจ้าหน้าที่'
 export default function Command({data,village,select,dates,comparison}:PanelProps){
  const {now:n,last:p}=data,{from,to}=n
- const [advanced,A]=useState(()=>pref('execMode')==='1'),[large,L]=useState(false),[base,B]=useState(()=>pref('execBase')||'ถนน'),[flags,F]=useState<Flags>(()=>{try{return {...defaults,...JSON.parse(pref('execFlags')||'{}'),reserve:false}}catch{return defaults}})
+ const [advanced,A]=useState(()=>pref('execMode')==='1'),[large,L]=useState(false),[base,B]=useState(()=>pref('execBase')||'ถนน'),[flags,F]=useState<Flags>(()=>{try{return {...defaults,...JSON.parse(pref('execFlags')||'{}')}}catch{return defaults}})
  useEffect(()=>{try{sessionStorage.setItem('execFlags',JSON.stringify(flags));sessionStorage.setItem('execMode',advanced?'1':'0');sessionStorage.setItem('execBase',base)}catch{}},[flags,advanced,base])
- const [reserve,G]=useState<GeoJSON.FeatureCollection>(),[msg,M]=useState(''),[copy,C]=useState('')
+ const forests=useForests(village)
+ const [copy,C]=useState('')
  const [print,P]=useState(false),[include,I]=useState(parts)
  const {sky,error,archive}=useFeed(from,to)
  const isToday=from===day()&&to===day()
@@ -66,16 +68,6 @@ export default function Command({data,village,select,dates,comparison}:PanelProp
   window.addEventListener('keydown',esc)
   return ()=>window.removeEventListener('keydown',esc)
  },[])
- async function load(file:File){
-  try{
-   if(file.size>5000000)throw Error()
-   const g=JSON.parse(await file.text())
-   if(g.type!=='FeatureCollection'||!g.features?.length||!g.features.every((f:GeoJSON.Feature)=>f.type==='Feature'&&['Polygon','MultiPolygon'].includes(f.geometry?.type)))throw Error()
-   const test=(x:unknown):boolean=>Array.isArray(x)&&x.length>0&&(typeof x[0]==='number'?x.length>=2&&x[0]>96&&x[0]<107&&typeof x[1]==='number'&&x[1]>5&&x[1]<22:x.every(test))
-   if(!g.features.every((f:{geometry:{coordinates:unknown}})=>test(f.geometry.coordinates)))throw Error()
-   G(g);F({...flags,reserve:true});M('ไฟล์ในเครื่อง · ยังไม่รับรอง')
-  }catch{M('ต้องเป็น GeoJSON Polygon พิกัด WGS84 ประเทศไทย ไม่เกิน 5 MB')}
- }
  function report(){L(false);P(true);C('');requestAnimationFrame(()=>box.current?.scrollIntoView())}
  return <div ref={box} className={'workspace'+(print?' proof':'')+(large?' large':'')}>
  <div className="tools print:hidden">
@@ -93,15 +85,15 @@ export default function Command({data,village,select,dates,comparison}:PanelProp
  <div className="sheet">
  <div className="letter"><div className="seal"/><div><b>เทศบาลตำบลบ่อหลวง · สรุปสถานการณ์ไฟป่าและหมอกควัน</b><br/>{title} · {range} · จัดทำ {new Date(data.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} น.</div></div>
  <div className="mapgrid"><div>
- <PrintMap village={village} counts={counts} hot={spots} burn={scar.unique} flags={flagsLive} rows={data.rows} reserve={reserve}/>
- <Scene village={village} select={select} rows={data.rows} counts={counts} hot={spots} burn={scar.unique} flags={flagsLive} sky={sky} base={base} reserve={reserve} focus={String(large)+String(print)}/>
- <small className="legend">เลขบนฉบับพิมพ์ = หมู่ที่　ส้ม • จุดดาวเทียม　แดง • เหตุยืนยัน　{flagsLive.burn&&'แดงเข้ม ▦ รอยเผาไหม้　'}{flags.park&&'เขียว • อุทยาน　'}{flags.reserve&&'ม่วง • ป่าสงวน　'}{data.staff?'น้ำเงิน • ประชาชน　เขียวเข้ม • ทีมปฏิบัติ':'สาธารณะ · สรุปเหตุระดับหมู่บ้าน'}</small>
+ <PrintMap village={village} counts={counts} hot={spots} burn={scar.unique} flags={flagsLive} rows={data.rows} forests={forests.data?.features}/>
+ <Scene village={village} select={select} rows={data.rows} counts={counts} hot={spots} burn={scar.unique} flags={flagsLive} sky={sky} base={base} forests={forests.data?.features} focus={String(large)+String(print)}/>
+ <small className="legend">เลขบนฉบับพิมพ์ = หมู่ที่　ส้ม • จุดดาวเทียม　แดง • เหตุยืนยัน　{flagsLive.burn&&'แดงเข้ม ▦ รอยเผาไหม้　'}{flags.park&&'เขียว • ออบหลวง / เส้นประ • แม่โถ (อ้างอิง)　'}{flags.reserve&&'ม่วง • ป่าสงวน　'}{data.staff?'น้ำเงิน • ประชาชน　เขียวเข้ม • ทีมปฏิบัติ':'สาธารณะ · สรุปเหตุระดับหมู่บ้าน'}</small>
  </div>
  <aside>
- {advanced&&!print&&<div className="layerlist print:hidden">{(Object.keys(layers) as (keyof Flags)[]).map(k=>{
+ {!print&&<div className="layerlist print:hidden">{(Object.keys(layers) as (keyof Flags)[]).filter(k=>advanced||k==='park'||k==='reserve').map(k=>{
  const locked=!data.staff&&(k==='citizen'||k==='patrol')
- return <label key={k} title={locked?disabled:layers[k]}><input type="checkbox" checked={flagsLive[k]} disabled={locked||k==='reserve'&&!reserve} onChange={()=>F({...flags,[k]:!flags[k]})}/> {layers[k]}{locked?' · เจ้าหน้าที่':''}</label>})}
- <details><summary>เปิดแนวป่าสงวนจาก GeoJSON</summary><input type="file" accept=".json,.geojson" onChange={e=>{if(e.target.files?.[0])load(e.target.files[0])}}/><small>{msg||'ใช้ไฟล์หน่วยงานในเครื่อง ข้อมูลไม่ถูกส่งออก'}</small></details></div>}
+ return <label key={k} title={locked?disabled:layers[k]}><input type="checkbox" checked={flagsLive[k]} disabled={locked} onChange={()=>F({...flags,[k]:!flags[k]})}/> {layers[k]}{locked?' · เจ้าหน้าที่':''}</label>})}
+ </div>}
  <h2>ภาพรวม · {title}</h2>
  <p>ยืนยัน <b>{n.fires} เหตุ</b> · กำลังควบคุม {n.active} · รอตรวจ {n.pending}</p>
  <p>เสียหายรับรอง <b>{n.rai===null?'ยังไม่มียอด':n.rai+' ไร่'}</b> · ยังไม่ประเมิน {n.unknown} เหตุ</p>
@@ -111,13 +103,14 @@ export default function Command({data,village,select,dates,comparison}:PanelProp
  <h2>เทียบช่วงเดียวกันปีก่อน</h2>
  <p>{fmt(p.from)} – {fmt(p.to)} · {p.fires} เหตุ · {p.rai??'—'} ไร่<br/>{comparison}</p>
  {(!print||include.includes(parts[3]))&&<p>มีทีม {n.assigned}/{n.fires} เหตุ · หลักฐานครบ {n.complete}/{n.fires} เหตุ · ค้างเดิม {data.carry} รายการ</p>}
+ <ForestPanel state={forests} select={select}/>
  </aside></div>
  {(!print||include.includes(parts[2]))&&<div className="risk"><h2>ลำดับเฝ้าระวัง · {title}</h2>
  <div className="risklist">{risk.map(v=><button key={v.name} onClick={()=>select(v.name)} data-level={v.level}>
  <strong>{v.name}</strong> · {['ยังไม่มีรายการที่เข้าเกณฑ์','ติดตามรายงาน','ตรวจจุดความร้อน','ในระยะ ≤ 1 กม.','กำลังควบคุมไฟ'][v.level]}<br/>
  {v.fires} เหตุ · รอตรวจ {v.pending} · ดาวเทียม {ready?v.local:'—'} · {!ready||!isFinite(v.near)?'ระยะ —':(v.point?'จุดอ้างอิง ':'เขต ')+(v.near<=1?'≤ 1 กม.':v.near<=3?'1–3 กม.':'> 3 กม.')}
  {advanced&&!print&&<><br/>{v.downwind?'ตามลม · ':''}{v.point?.n||'วัดจากพื้นที่หมู่บ้าน'} · รอยซ้ำ {v.repeat} ช่องกริด</>}{data.staff&&' · ภารกิจค้าง '+v.unclosed}</button>)}</div></div>}
- <div className="sources">แหล่งข้อมูล · ทะเบียนเทศบาล · FIRMS / GISTDA เฉพาะในเขต · MODIS MCD64A1 V061 / ORNL DAAC ม.ค. 2567–ก.ย. 2569 พิกเซลประมาณ 500 ม. นับพื้นที่ไม่ซ้ำตามจุดกลาง · Open-Meteo / CAMS · © OpenStreetMap contributors (ODbL) แนวอุทยานอ้างอิง · ระยะโดยประมาณจากจุดอ้างอิง GIS เทศบาลหรือเขตหมู่บ้าน · ข้อมูลเบื้องต้น</div>
+ <div className="sources">แหล่งข้อมูล · ทะเบียนเทศบาล · FIRMS / GISTDA เฉพาะในเขต · MODIS MCD64A1 V061 / ORNL DAAC ม.ค. 2567–ก.ย. 2569 พิกเซลประมาณ 500 ม. นับพื้นที่ไม่ซ้ำตามจุดกลาง · Open-Meteo / CAMS · กรมทรัพยากรธรณี / GIS กรมประมง / แม่โถ © OpenStreetMap contributors (ODbL) อ้างอิง · ระยะโดยประมาณจากจุดอ้างอิง GIS เทศบาลหรือเขตหมู่บ้าน · ข้อมูลเบื้องต้น</div>
  </div>
  {advanced&&!print&&<div className="box print:hidden"><h2>รอยเผาไหม้เทียบฤดูไฟ ม.ค.–พ.ค. · {title}</h2>
  {[2024,2025,2026].map(year=>{
