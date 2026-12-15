@@ -6,6 +6,7 @@ import {villageName} from '@/lib/gis/patrol-location'
 import {burn,edgeKm,repeated,distance,nameAt,uniqueSpots,zones} from './analysis'
 import {useFeed} from './feed'
 import {ForestPanel,useForests} from './forests'
+import GapReview from './GapReview'
 import PrintMap from './PrintMap'
 import Scene,{layers,type Flags} from './Scene'
 import settlements from './settlements.json'
@@ -82,6 +83,7 @@ export default function Command({data,village,select,dates,comparison}:PanelProp
  <button onClick={()=>window.print()}>พิมพ์ / บันทึก PDF</button>
  <button onClick={async()=>{try{await navigator.clipboard.writeText(text);C('คัดลอกแล้ว')}catch{C('เลือกข้อความด้านล่างเพื่อคัดลอก')}}}>คัดลอกสรุปสำหรับ LINE</button><button onClick={()=>P(false)}>ปิดตัวอย่าง</button>
  {copy&&<span>{copy}</span>}{copy.startsWith('เลือก')&&<textarea readOnly value={text} onFocus={e=>e.target.select()}/>}</div>}
+ {!print&&!large&&<GapReview/>}
  <div className="sheet">
  <div className="letter"><div className="seal"/><div><b>เทศบาลตำบลบ่อหลวง · สรุปสถานการณ์ไฟป่าและหมอกควัน</b><br/>{title} · {range} · จัดทำ {new Date(data.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} น.</div></div>
  <div className="mapgrid"><div>

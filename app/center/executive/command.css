@@ -77,3 +77,10 @@
 .workspace .mapgrid aside {min-width:0}
 .workspace .leaflet-popup-content {font-size:13px;line-height:1.55}
 .workspace .leaflet-popup-content button {display:block;color:#075e55;text-decoration:underline;padding:8px 0}
+.command .gapReview{border:1px solid #c2d8d6;border-radius:9px;background:white;margin:8px 0;padding:12px;color:#153f41}
+.command .gapReview summary{font-weight:650;cursor:pointer;color:#115e59}
+.command .gapGrid{display:grid;gap:14px;margin-top:10px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.command .gapGrid select{max-width:100%;margin-bottom:8px}
+.command .gapGrid table{width:100%;text-align:center;background:#edf7f6;margin:8px 0}
+.command .gapGrid p{margin:7px 0}
+@media(max-width:760px){.command .gapGrid{grid-template-columns:minmax(0,1fr)}}
