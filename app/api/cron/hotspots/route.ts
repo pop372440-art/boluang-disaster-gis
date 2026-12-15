@@ -1,6 +1,7 @@
+import {after} from 'next/server'
 import {timingSafeEqual} from 'node:crypto'
 import {staffServerClient} from '@/lib/staff/security'
-import {columns,deliver,storeRows,zones} from '@/lib/hotspot/server'
+import {columns,deliver,notifyClaims,storeRows,zones} from '@/lib/hotspot/server'
 import {fromFeed,maxAge,record,type Observation} from '@/lib/hotspot/record'
 import {base} from '@/lib/hotspot/notify'
 export const maxDuration=60
@@ -10,6 +11,7 @@ export async function POST(req:Request){
  const db=staffServerClient()
  const {data:config}=await db.from('satellite_monitor').select('secret,active_since').single()
  if(!config||!timingSafeEqual(key,Buffer.from('Bearer '+config.secret)))return new Response(null,{status:401})
+ after(()=>notifyClaims(db))
  let state='unavailable',added=0
  try{
   const res=await fetch(base+'/api/environment/summary?monitor='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(30000)})

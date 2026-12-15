@@ -63,5 +63,11 @@ export function fromFeed(r:Record<string,unknown>){
 }
 export function feedTarget(p:Saved){
  const c=p.cells
- return {latitude:+c[3],longitude:+c[4],satellite:c[7],acquiredAt:p.observed_at,ID_Hotspot:c[0],forest_type:c[13],station_name:c[14],station_office:c[15],area_office:c[16],confidence:c[17],hotspot_type:c[18],area_name:c[12]}
+ return {incidentCode:incidentCode(p),latitude:+c[3],longitude:+c[4],satellite:c[7],acquiredAt:p.observed_at,ID_Hotspot:c[0],forest_type:c[13],station_name:c[14],station_office:c[15],area_office:c[16],confidence:c[17],hotspot_type:c[18],area_name:c[12]}
+}
+
+// The report UUID remains the canonical key. Use its prefix only for display.
+export function incidentCode(p:Pick<Saved,'id'|'observed_at'>){
+ const d=thaiTime(Date.parse(p.observed_at)).slice(0,10)
+ return 'BL-'+String(+d.slice(0,4)+543).slice(-2)+d.slice(5,7)+d.slice(8)+'-'+p.id.replaceAll('-','').slice(0,12).toUpperCase()
 }

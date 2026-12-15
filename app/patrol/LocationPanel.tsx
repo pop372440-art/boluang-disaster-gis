@@ -73,7 +73,7 @@ export default function LocationPanel({overview,closeOverview,offline,board,curr
    const fire=feed.status==='fulfilled'?feed.value?.fire:null
    const rows:Saved[]=registered.status==='fulfilled'?registered.value?.data||[]:[]
    const ready=fire?.state==='ready'&&Array.isArray(fire.hotspots)
-   const merged=points([...(ready?fire.hotspots:[]),...rows.filter(r=>r.eligible&&Date.now()-Date.parse(r.observed_at)<maxAge).map(feedTarget)],true)
+   const merged=points([...rows.filter(r=>r.eligible&&Date.now()-Date.parse(r.observed_at)<maxAge).map(feedTarget),...(ready?fire.hotspots:[])],true)
    const items=[...new Map(merged.map(t=>[eventKey(t)||t.label+t.lat+t.lng,t])).values()]
    if(!ready&&!items.length&&device()){restore();return}
    if(ready||items.length)remember('points',{hot:items,at:Date.now()})

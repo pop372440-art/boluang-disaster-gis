@@ -6,6 +6,7 @@ export function patrolText(p:Patrol,channel:keyof typeof groups){
  return [fire?'เรียน ผู้อำนวยการศูนย์':'รายงาน','ผลการลาดตระเวน • เทศบาลตำบลบ่อหลวง',
  new Date(p.occurred_at).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'})+' น.',
  ...(d.source?['ที่มา '+d.source]:[]),
+ ...(fire&&d.source==='ดาวเทียม'&&d.reference?.startsWith('BL-')?[d.reference]:[]),
  ['พื้นที่ '+p.area,d.tambon&&'ต.'+d.tambon,d.district&&'อ.'+d.district,d.province&&'จ.'+d.province].filter(Boolean).join(' '),
  ...([d.hotspot&&'จุดความร้อน '+d.hotspot,d.satellite,d.observed?.replace('T',' '),d.confidence,d.kind].filter(Boolean).join(' · ')||'').split('\n').filter(Boolean), 'กำลังพล '+p.team_size+' นาย',
  'ผลการตรวจ '+p.result,...(p.obstacles.trim()?['ปัญหาและอุปสรรค '+p.obstacles]:[]),

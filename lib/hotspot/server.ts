@@ -1,7 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {matchesGroup} from '../staff/patrol'
-import {mayNotify,type Observation,type Saved} from './record'
-import {message} from './notify'
+import {localRecord,mayNotify,type Observation,type Saved} from './record'
+import {message,accepted} from './notify'
 import {villageContexts} from '../gis/area-context'
 import blocks from '../../public/geojson/block.json'
 export const zones=villageContexts(blocks)
@@ -32,10 +32,43 @@ export async function deliver(db:SupabaseClient,rows:Saved[]){
   const {data}=await db.from('satellite_reports').update({last_attempt:new Date().toISOString()}).eq('id',p.id).is('sent_at',null)
    .or('last_attempt.is.null,last_attempt.lt.'+new Date(Date.now()-90000).toISOString()).select('id').maybeSingle()
   if(!data)return false
-  const res=await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Line-Retry-Key':p.id},body:JSON.stringify({to,messages:[message(p)]}),signal:AbortSignal.timeout(6500)})
+  const forest=await db.rpc('hotspot_forest_context',{report_id:p.id}).abortSignal(AbortSignal.timeout(2400)).then(r=>r.data??undefined,()=>undefined)
+  const res=await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Line-Retry-Key':p.id},body:JSON.stringify({to,messages:[message(p,forest)]}),signal:AbortSignal.timeout(6500)})
   if(!res.ok&&!(res.status===409&&res.headers.has('x-line-accepted-request-id')))return false
   const {error}=await db.from('satellite_reports').update({sent_at:new Date().toISOString()}).eq('id',p.id)
   return !error
  }))
  return results.filter(r=>r.status==='fulfilled'&&r.value).length
+}
+
+// A claim is queued in the same insert as the mission. A retry uses the mission UUID,
+// distinct from the satellite report UUID used for the original push.
+export async function notifyClaims(db:SupabaseClient,id?:string){
+ const token=process.env.LINE_CHANNEL_ACCESS_TOKEN
+ if(!token)return
+ let query=db.from('fire_missions').select('id,owner_id,event_key,created_at').eq('claim_line_pending',true)
+  .eq('source','ดาวเทียม').in('status',['accepted','checking','fighting']).gte('created_at',new Date(Date.now()-3600000).toISOString())
+ if(id)query=query.eq('id',id)
+ const {data}=await query.order('created_at').limit(10)
+ if(!data?.length)return
+ const headers={Authorization:'Bearer '+token}
+ const to=await fireGroup(db,headers)
+ if(!to)return
+ await Promise.allSettled(data.map(async m=>{
+  if(!m.event_key.startsWith('sat:'))return
+  const {data:p}=await db.from('satellite_reports').select(columns).eq('event_key',m.event_key.slice(4)).maybeSingle()
+  if(!p?.sent_at||!p.eligible||p.staff_watch||!localRecord(p))return
+  const [device,staff,volunteer]=await Promise.all([
+   db.from('patrol_devices').select('leader').eq('id',m.owner_id).maybeSingle(),
+   db.from('staff_profiles').select('display_name').eq('user_id',m.owner_id).maybeSingle(),
+   db.from('fire_volunteers').select('leader').eq('user_id',m.owner_id).maybeSingle()
+  ])
+  const leader=String(device.data?.leader||volunteer.data?.leader||staff.data?.display_name||'').trim()
+  const name=leader&&!/[@\r\n]|\d{8}/.test(leader)?leader.slice(0,80):'รหัส '+m.id.slice(0,8)
+  const res=await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',
+   headers:{...headers,'Content-Type':'application/json','X-Line-Retry-Key':m.id},
+   body:JSON.stringify({to,messages:[accepted(p,name,m.created_at)]}),signal:AbortSignal.timeout(6500)})
+  if(res.ok||res.status===409&&res.headers.has('x-line-accepted-request-id'))
+   await db.from('fire_missions').update({claim_line_pending:false,claim_line_sent_at:new Date().toISOString()}).eq('id',m.id).eq('claim_line_pending',true)
+ }))
 }

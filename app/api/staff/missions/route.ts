@@ -1,9 +1,10 @@
+import {after} from 'next/server'
 import {patrolAccess} from '@/lib/staff/device'
 import {staffErrorResponse} from '@/lib/staff/security'
 import {eventKey,permission} from '@/lib/staff/missions'
 import {targetOf,isTestReport,locate,villageName,type Target} from '@/lib/gis/patrol-location'
 import {feedTarget} from '@/lib/hotspot/record'
-import {zones,columns} from '@/lib/hotspot/server'
+import {zones,columns,notifyClaims} from '@/lib/hotspot/server'
 import {base} from '@/lib/hotspot/notify'
 import {assessment} from '@/lib/hotspot/boundary'
 import type {SupabaseClient} from '@supabase/supabase-js'
@@ -78,8 +79,9 @@ export async function POST(req:Request){
   if(mine)return ['done','clear'].includes(mine.status)?bad('ปิดภารกิจของคุณแล้ว'):reply({id:mine.id})
   if(others.length&&!join)return reply({confirm:true})
   const v=locate(t,zones)
-  const {data,error}=await client.from('fire_missions').insert({event_key:key,owner_id:user.id,target:t,lat:t.lat,lng:t.lng,source:t.source,area:v?villageName(v):'บ่อหลวง'}).select('id').single()
+  const {data,error}=await client.from('fire_missions').insert({claim_line_pending:key.startsWith('sat:'),event_key:key,owner_id:user.id,target:t,lat:t.lat,lng:t.lng,source:t.source,area:v?villageName(v):'บ่อหลวง'}).select('id').single()
   if(error)return bad('รับภารกิจไม่ได้ กรุณาโหลดรายการอีกครั้ง')
+  if(key.startsWith('sat:'))after(()=>notifyClaims(client,data.id))
   return reply(data)
  }catch(e){return staffErrorResponse(e)}
 }
