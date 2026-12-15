@@ -16,20 +16,22 @@ export async function GET(req:Request){
  next.setUTCMonth(next.getUTCMonth()+1)
  const ms=86400000,start=Math.floor(first/ms),end=Math.min(Math.floor(Date.now()/ms),next.getTime()/ms-1)
  const urls=[]
- for(let t=start;t<=end;t+=10){
+ // FIRMS Area API accepts one through five UTC days per request.
+ const windowDays=5
+ for(let t=start;t<=end;t+=windowDays){
   const date=new Date(t*ms).toISOString().slice(0,10)
-  const recent=(end===Math.floor(Date.now()/ms)||Date.now()-(t+10)*ms<150*ms)
+  const recent=(end===Math.floor(Date.now()/ms)||Date.now()-(t+windowDays)*ms<150*ms)
   const sensor=recent?'VIIRS_NOAA20_NRT':'VIIRS_NOAA20_SP'
-  urls.push({sensor,url:'https://firms.modaps.eosdis.nasa.gov/api/area/csv/'+encodeURIComponent(key)+'/'+sensor+'/98.26,17.96,98.50,18.30/'+Math.min(10,end-t+1)+'/'+date})
+  urls.push({sensor,url:'https://firms.modaps.eosdis.nasa.gov/api/area/csv/'+encodeURIComponent(key)+'/'+sensor+'/98.26,17.96,98.50,18.30/'+Math.min(windowDays,end-t+1)+'/'+date})
  }
  try{
   const sets=await Promise.all(urls.map(async({url})=>{
    const res=await fetch(url,{next:{revalidate:month===today.slice(0,7)?600:86400},signal:AbortSignal.timeout(18000)})
-   if(!res.ok)throw Error()
+   if(!res.ok)throw Error('upstream')
    const [line,...rows]=(await res.text()).trim().split(/\r?\n/)
    const header=line.toLowerCase().split(',')
    const [y,x,d,t]=['latitude','longitude','acq_date','acq_time'].map(k=>header.indexOf(k))
-   if(Math.min(y,x,d,t)<0)throw Error()
+   if(Math.min(y,x,d,t)<0)throw Error(/date|range|available/i.test(line)?'coverage':'schema')
    return rows.filter(Boolean).flatMap(row=>{
     const cells=row.split(','),lat=Number(cells[y]),lng=Number(cells[x]),time=cells[t].padStart(4,'0')
     const at=Date.parse(cells[d]+'T'+time.slice(0,2)+':'+time.slice(2)+':00Z')
@@ -39,5 +41,8 @@ export async function GET(req:Request){
    })
   }))
   return Response.json({points:sets.flat(),source:urls[0].sensor},{headers:{'Cache-Control':'public,s-maxage='+(month===today.slice(0,7)?600:86400)}})
- }catch{return Response.json({unavailable:true},{status:503})}
+ }catch(e){
+  const reason=e instanceof Error&&['upstream','coverage','schema'].includes(e.message)?e.message:'read'
+  return Response.json({unavailable:true,reason},{status:503})
+ }
 }
