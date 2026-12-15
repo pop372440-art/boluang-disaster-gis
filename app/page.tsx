@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import HotspotStatus from '@/components/gis/HotspotStatus'
 import HotspotDetail,{HotspotBands} from '@/components/gis/HotspotDetail'
 import {assessment} from '@/lib/hotspot/boundary'
 import LineIcon from '@/components/ui/LineIcon';
@@ -273,6 +274,7 @@ export default function BoLuangDashboard() {
   const [geoParcel, setGeoParcel] = useState<any>(null);
   const [geoLandslide, setGeoLandslide] = useState<any>(null); 
   const [hotspotData, setHotspotData] = useState<any>(null);
+  const [fireMeta,setFireMeta]=useState({fetchedAt:'',radius:50})
   const [hotspotSource,setHotspotSource]=useState('')
   const hotspotDialog=useRef<HTMLDialogElement>(null)
   const [openedHotspot,setOpenedHotspot]=useState<any>(null)
@@ -430,20 +432,29 @@ export default function BoLuangDashboard() {
 
   useEffect(() => {
     if (!hotspot) {
+      setHotspotSource('')
+      setFireMeta({fetchedAt:'',radius:50})
+      setApiStatus(prev=>({...prev,gistda:''}))
       setHotspotData(null);
       return;
     }
     let alive=true;
+    let fetching=false
     const fetchHotspot = async () => {
+      if(fetching)return
+      fetching=true
       try {
-        const response = await fetch('/api/environment/summary?latitude=18.1633&longitude=98.3744', { cache: 'no-store' });
+        const response = await fetch('/api/environment/summary?latitude=18.1633&longitude=98.3744', { cache: 'no-store',signal:AbortSignal.timeout(30000) });
         const data = await response.json().catch(() => null);
         if(!alive)return;
-        if (!response.ok || !data?.fire || data.fire.state!=='ready') {
+        if (!response.ok || data?.fire?.state!=='ready'||!Array.isArray(data.fire.hotspots)) {
+           setFireMeta({fetchedAt:'',radius:50})
+           setHotspotSource('')
            setApiStatus(prev => ({ ...prev, gistda: 'OFFLINE' }));
            setHotspotData(null);
            return;
         }
+        setFireMeta({fetchedAt:data.fetchedAt||'',radius:Number(data.fire.radiusKm)||50})
         const quality = String(data.fire.quality?.state || 'unknown').toUpperCase();
         setApiStatus(prev => ({ ...prev, gistda: quality }));
         setHotspotSource(data.fire.source||'')
@@ -459,18 +470,23 @@ export default function BoLuangDashboard() {
                properties: { ...item, title: 'จุดความร้อน (Hotspot)', source: data.fire.source }
              })).filter((feature: any) => feature.geometry.coordinates.every(Number.isFinite) && feature.geometry.coordinates[0] !== 0 && feature.geometry.coordinates[1] !== 0)
            };
+           if(data.fire.hotspots.length && !geoJsonData.features.length)throw Error()
            setHotspotData(geoJsonData);
         } else {
            setHotspotData(null);
         }
-      } catch (error) {
+      } catch {
+        if(!alive)return
+        setFireMeta({fetchedAt:'',radius:50})
+        setHotspotSource('')
         setApiStatus(prev => ({ ...prev, gistda: 'OFFLINE' }));
         setHotspotData(null);
-      }
+      } finally {fetching=false}
     };
+    window.addEventListener('online',fetchHotspot)
     fetchHotspot();
     const timer=window.setInterval(fetchHotspot,600000);
-    return ()=>{alive=false;window.clearInterval(timer)};
+    return ()=>{alive=false;window.removeEventListener("online",fetchHotspot);window.clearInterval(timer)};
   }, [hotspot]);
 
   useEffect(() => {
@@ -1804,6 +1820,7 @@ className="w-full h-full z-0"
                 </div>
                 <div className="space-y-1">
                   <CustomToggleBox label="จุดความร้อน/ไฟป่า" source={hotspotSource||"NASA FIRMS / GISTDA"} active={hotspot} onClick={() => setHotspot(!hotspot)} dotColor="#ea580c" apiStatus={apiStatus.gistda} />
+                  {hotspot&&<HotspotStatus quality={apiStatus.gistda} count={hotspotData?.features?.length} fetchedAt={fireMeta.fetchedAt} radius={fireMeta.radius}/>}
                   {hotspot&&hotspotData&&<div className="mb-3 rounded-lg bg-slate-50 p-2"><div className="mb-2 text-sm font-bold">ระยะจากแนวเขตตำบล · {hotspotData.features.length} จุด</div><HotspotBands points={hotspotData.features.map((f:any)=>f.properties)}/></div>}
                   <CustomToggleBox label="พื้นที่เสี่ยงดินถล่ม" source="ข้อมูลอ้างอิง: กรมทรัพยากรฯ" active={showLandslide} onClick={() => setShowLandslide(!showLandslide)} dotColor="#ef4444" />
                   <CustomToggleBox label="รอยเลื่อนแผ่นดินไหว" source="ข้อมูลอ้างอิง: กรมทรัพยากรธรณี" active={earthquakeLayer} onClick={() => setEarthquakeLayer(!earthquakeLayer)} dotColor="#c084fc" />
