@@ -6,7 +6,7 @@ import FireMap from './FireMap'
 import './fire.css'
 
 type Stats=ReturnType<typeof summary>&{from:string,to:string,covered:boolean,reference?:string}
-type Data={now:Stats,last:Stats,villages:(Stats&{name:string})[],rows:Incident[],backlog:Incident[],at:string,carry:number,edit:boolean,staff:boolean}
+export type Data={now:Stats,last:Stats,villages:(Stats&{name:string})[],rows:Incident[],backlog:Incident[],at:string,carry:number,edit:boolean,staff:boolean}
 const stamp=(t:string)=>new Date(t).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'short',timeStyle:'short'})
 const date=(d:string)=>new Date(d).toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok'})
 const range=(s:Stats)=>date(s.from)+' – '+date(s.to)
@@ -27,8 +27,20 @@ function compare(n:Stats,p:Stats){
  const delta=(x:number,y:number)=>x===y?'เท่าเดิม':(x>y?'เพิ่ม ':'ลด ')+Math.abs(x-y).toLocaleString('th-TH')+(y?' ('+Math.abs((x-y)*100/y).toFixed(1)+'%)':'')
  return 'เหตุ '+delta(n.fires,p.fires)+' · พื้นที่ '+(n.verified===n.fires&&p.verified===p.fires?delta(n.rai??0,p.rai??0):'รอประเมินครบ')
 }
-export default function FireBrief({admin=false}:{admin?:boolean}){
+export type PanelProps={data:Data,village:string,select:(s:string)=>void,dates:(a:string,b:string)=>void,comparison:string}
+export default function FireBrief({admin=false,panel:Panel}:{admin?:boolean,panel?:React.ComponentType<PanelProps>}){
  const [from,F]=useState(day()),[to,T]=useState(day()),[village,V]=useState(''),[data,D]=useState<Data>(),[err,E]=useState(''),[version,R]=useState(0),[chosen,C]=useState('')
+ useEffect(()=>{
+  if(!Panel)return
+  const p=new URLSearchParams(location.search)
+  if(p.get('from')&&p.get('to')){F(p.get('from')!);T(p.get('to')!);V(p.get('village')||'')}
+ },[Panel])
+ useEffect(()=>{
+  if(!Panel||!data||data.now.from!==from||data.now.to!==to)return
+  const url=new URL(location.href)
+  url.search=new URLSearchParams({from,to,village}).toString()
+  history.replaceState(history.state,'',url)
+ },[Panel,from,to,village,data])
  useEffect(()=>{
   const sub=getBrowserSupabaseClient()?.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){D(undefined);R(x=>x+1)}})
   return ()=>sub?.data.subscription.unsubscribe()
@@ -56,7 +68,7 @@ export default function FireBrief({admin=false}:{admin?:boolean}){
  return <section className="firebrief mx-auto max-w-7xl space-y-4 bg-slate-50 p-4 text-slate-900">
  <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-bold">สถานการณ์ไฟป่า · {village||'ตำบลบ่อหลวง'}</h1>
  {data&&<small>{range(data.now)} · อ่านทะเบียนเมื่อ {stamp(data.at)} น. · {data.staff?'เจ้าหน้าที่':'สรุปสาธารณะ'}</small>}</div>
- <div className="flex gap-2 print:hidden"><button onClick={refresh}>โหลดใหม่</button>{data&&<><button onClick={()=>window.print()}>พิมพ์ / PDF</button><button onClick={()=>excel(data)}>Excel</button></>}</div></header>
+ <div className="flex gap-2 print:hidden"><button onClick={refresh}>โหลดใหม่</button>{data&&<>{Panel?<button onClick={()=>document.getElementById('make-report')?.click()}>สร้างรายงาน A4 / PDF</button>:<button onClick={()=>window.print()}>พิมพ์ / PDF</button>}<button onClick={()=>excel(data)}>Excel</button></>}</div></header>
  <div className="flex flex-wrap gap-2 print:hidden">
  {['วันนี้','7 วัน','30 วัน','ฤดูไฟ ม.ค.–พ.ค.','ปีงบประมาณ'].map((s,i)=><button key={s} onClick={()=>{F(i===4?(year-(today.slice(5,7)<'10'?1:0))+'-10-01':i===3?year+'-01-01':day(Date.now()-[0,6,29][i]*86400000));T(i===3&&today>year+'-05-31'?year+'-05-31':today)}}>{s}</button>)}
  <input aria-label="เริ่ม" type="date" value={from} max={today} onChange={e=>F(e.target.value)}/><input aria-label="ถึง" type="date" value={to} max={today} onChange={e=>T(e.target.value)}/>
@@ -66,7 +78,7 @@ export default function FireBrief({admin=false}:{admin?:boolean}){
  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
  {[[ 'ไฟป่ายืนยัน',n.fires+' เหตุ','รอตรวจ '+n.pending+' รายการ'],['กำลังควบคุมไฟ',n.active+' เหตุ','มีทีมระบุ '+n.assigned+'/'+n.fires+' เหตุ'],['เสียหายรับรอง',n.rai===null?'ยังไม่มียอด':n.rai+' ไร่','ประมาณ '+(n.estimate??'—')+' ไร่ · ไม่ทราบ '+n.unknown+' เหตุ'],['หลักฐานครบ 6 ด้าน',n.fires?n.complete+'/'+n.fires+' เหตุ':'—','พื้นที่รับรอง '+n.verified+'/'+n.fires+' เหตุ']].map(([title,val,note])=><div className="box" key={title}>{title}<b className="block text-xl text-teal-800">{val}</b><small>{note}</small></div>)}</div>
  <p className="text-sm">นับตามวันที่เริ่มเหตุ เวลาไทย · จุดดาวเทียมและเบาะแสยังต้องตรวจสอบ · {to===today&&'งานค้างก่อนช่วงนี้ '+data.carry+' รายการ'} {!n.covered&&' · ข้อมูลยังไม่รับรองครบช่วง ยอดศูนย์อาจเกิดจากข้อมูลยังไม่เข้า'}</p>
- <div className="lggrid grid gap-4 lg:grid-cols-[3fr_2fr]"><div className="box"><b>พื้นที่เกิดเหตุ</b> · สีส้มแสดงหมู่บ้านที่มีเหตุยืนยัน
+ {Panel?<Panel data={data} village={village} select={s=>s?select(s):V('')} dates={(a,b)=>{F(a);T(b)}} comparison={compare(n,p)}/>:<div className="lggrid grid gap-4 lg:grid-cols-[3fr_2fr]"><div className="box"><b>พื้นที่เกิดเหตุ</b> · สีส้มแสดงหมู่บ้านที่มีเหตุยืนยัน
  <FireMap rows={data.rows} selection={village} counts={counts} select={select}/>
  <small>{data.staff?'จุดแดง ยืนยัน · จุดน้ำตาล รอตรวจ · กดจุดเพื่อดูหลักฐาน':'แสดงระดับหมู่บ้านเท่านั้น · เข้าระบบเจ้าหน้าที่เพื่อดูทีมและหลักฐาน'}</small></div>
  <div className="box"><h2 className="font-bold">เทียบช่วงเดียวกันปีก่อน</h2>
@@ -75,7 +87,7 @@ export default function FireBrief({admin=false}:{admin?:boolean}){
  <p className="bg-amber-50 p-2">{compare(n,p)}</p>
  <h2 className="my-3 font-bold">พื้นที่ที่มีรายงาน</h2>
  {data.villages.filter(v=>v.fires||v.pending).sort((a,b)=>b.fires-a.fires).map(v=><button key={v.name} className="block w-full text-left" onClick={()=>V(v.name)}>{v.name} · {v.fires} เหตุ · รอตรวจ {v.pending}</button>)}
- {!n.fires&&!n.pending&&'ยังไม่มีรายการในทะเบียน'}</div></div>
+ {!n.fires&&!n.pending&&'ยังไม่มีรายการในทะเบียน'}</div></div>}
  {!data.staff&&<a className="block font-bold text-teal-800 underline print:hidden" href="/admin">เข้าสู่ระบบเจ้าหน้าที่</a>}
  {data.staff&&<div id="cases" className="space-y-2"><h2 className="font-bold">เหตุและหลักฐาน · {data.rows.length} รายการ</h2>
  {[...data.rows,...data.backlog].map(r=><details className="box" key={r.keys[0]} open={chosen===r.keys[0]}><summary className="cursor-pointer">{data.backlog.includes(r)&&'ค้างเดิม · '}<b>{r.village} · {states[r.state]}</b> · {stamp(r.occurred_at)} · {r.team||'ยังไม่ระบุทีม'} · {r.rai??'—'} ไร่ {r.verified?'รับรอง':'ประมาณ'} · ครบ {6-r.missing.length}/6</summary>

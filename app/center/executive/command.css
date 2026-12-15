@@ -1,0 +1,68 @@
+.command .firebrief{max-width:1600px}
+.command .workspace{color:#193449;background:white;border:1px solid #d2e1e4;border-radius:14px;overflow:hidden}
+.command .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;border-bottom:1px solid #d2e1e4}
+.command .tools button[aria-pressed=true],.command #make-report,.command .firebrief header button:nth-child(2){background:#095d59;color:white}
+.command .mapgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,26%);gap:10px}
+.command .scene{height:clamp(490px,68vh,920px);z-index:0;background:#e5eff1}
+.command .scene .leaflet-control-zoom a{color:#123}
+.command .legend{display:block;padding:6px 12px}
+.command aside{padding:12px;max-height:calc(68vh + 40px);overflow:auto}
+.command aside p{padding:7px 0;border-bottom:1px solid #edf1f4}
+.command h2{font-size:16px;font-weight:bold;color:#075b57;margin:6px 0}
+.command .layerlist{display:grid;gap:5px;font-size:14px;padding:10px;background:#f1f7f8;border-radius:8px}
+.command .layerlist label{display:flex;gap:9px;align-items:center;min-height:28px}
+.command input[type=checkbox]{accent-color:#08756b;width:18px;height:18px;vertical-align:middle}
+.command .layerlist label:has(:disabled){color:#627080}
+.command .layerlist details{min-width:0}
+.command .airBadge{background:#fff;color:#13344a;border:1px solid #366e89;padding:5px;box-shadow:0 1px 5px #1223;border-radius:8px;text-align:center}
+.command .airBadge b{display:inline-block;margin-right:4px;font-size:20px;color:#037d88}
+.command .large{position:fixed;inset:0;z-index:9900;overflow:auto;border-radius:0}
+.command .large .scene{height:calc(100dvh - 110px)}
+.command .large aside{max-height:calc(100dvh - 90px)}
+.command .risk,.command .sources{padding:12px}
+.command .sources{font-size:12px;background:#f2f7fa;color:#41586c}
+.command .risklist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:7px}
+.command .risklist button{font-size:13px;text-align:left;border-left:4px solid #bed0d8}
+.command .risklist button[data-level="1"]{border-left-color:#3775ac}
+.command .risklist button[data-level="2"]{border-left-color:#d57918}
+.command .risklist button:is([data-level="3"],[data-level="4"]){border-left-color:#c82c2c}
+.command .letter{display:none}
+.command .proof .letter{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:2px solid #08756b}
+.command .seal{background:url('/Logogis3.png') center/contain no-repeat;width:52px;height:52px;flex-shrink:0;print-color-adjust:exact}
+.command .proof .tools{background:#eef7f7}
+.command .workspace summary{cursor:pointer}
+@media screen and (max-width:850px){
+.command .mapgrid{display:block}
+.command .scene{height:58dvh;min-height:355px}
+.command .large .scene{height:70dvh}
+.command .firebrief{padding:8px;font-size:14px}
+.command aside{max-height:none}
+.command .tools{gap:5px;padding:8px}
+.command .tools button,.command .firebrief header button{font-size:13px;padding:5px 8px}
+.command .layerlist{grid-template-columns:1fr 1fr}
+.command .layerlist details{grid-column:1/-1}
+.command .firebrief .box{padding:9px}
+}
+@media print{
+ @page{size:A4 landscape;margin:7mm}
+ body:has(.command:not([hidden])) :is(header,nav,.firetabs,.leaflet-control-zoom,.tools,.layerlist,.print\:hidden),.command .firebrief>:not(.workspace),.command .workspace>:not(.sheet){display:none!important}
+ .command,.command .firebrief,.command .workspace,.command .sheet{position:static!important;display:block;overflow:visible;margin:0!important;padding:0!important;min-height:0!important;border:none;background:white;width:280mm;line-height:1.35;font-size:10px}
+ .command .mapgrid{display:grid;grid-template-columns:161mm 115mm;gap:3mm}
+ .command .letter,.command .proof .letter{display:flex;gap:9px;align-items:center;font-size:12px;padding:3px}
+ .command .seal{width:38px;height:38px}
+ .command .workspace .scene{height:92mm;min-height:0}
+ .command .legend,.command small,.command .sources{font-size:9px;padding:2px}
+ .command aside{overflow:visible;padding:1mm;max-height:none}
+ .command aside p,.command .risk,.command h2{margin:0;padding:2px}
+ .command h2{font-size:11px}
+ .command .risklist{grid-template-columns:repeat(4,1fr);gap:3px}
+ body:has(.command) .command .risklist button{display:block!important;color:#122f40;background:white;min-height:0;font-size:9px;padding:2px;line-height:1.35}
+ .command .workspace .sources{margin-top:3px}
+}
+.command .printMap{display:none}
+@media print{
+ .command:not([hidden]) .scene{display:none!important}
+ .command .printMap{display:block;width:160mm;height:95mm}
+ .command .workspace .risklist button{font-size:10px!important}
+ .command .workspace .sources{font-size:10px}
+}
