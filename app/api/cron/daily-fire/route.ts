@@ -41,7 +41,9 @@ export async function POST(req:Request){
   const card=dailyCard(now,points.count===points.data?.length?points.data:null,teams.count===teams.data?.length?teams.data:null,air,healthy,stats,mean)
   if(preview){
    const check=await fetch('https://api.line.me/v2/bot/message/validate/push',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({messages:[card]}),signal:AbortSignal.timeout(6500)})
-   return Response.json({validated:check.ok,status:check.status,summary:card.altText,stats,mean,healthy,registered:points.count,missions:teams.count},{headers:{'Cache-Control':'no-store'}})
+   const profile=await fetch('https://api.line.me/v2/bot/info',{headers,cache:'no-store',signal:AbortSignal.timeout(4000)})
+    .then(async r=>{if(!r.ok)return null;const {basicId,displayName}=await r.json();return {basicId,displayName}}).catch(()=>null)
+   return Response.json({profile,validated:check.ok,status:check.status,summary:card.altText,stats,mean,healthy,registered:points.count,missions:teams.count},{headers:{'Cache-Control':'no-store'}})
   }
   const {error:write}=await db.from(table).upsert({report_day:key,card},{onConflict:'report_day',ignoreDuplicates:true})
   if(write)return reply('storage_error',503)
