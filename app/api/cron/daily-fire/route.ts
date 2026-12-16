@@ -15,7 +15,10 @@ export async function POST(req:Request){
  const now=Date.now()
  const {key,start,end,due}=windowFor(now)
  const preview=new URL(req.url).searchParams.get('preview')==='1'
- if(!due&&!preview)return reply('outside_window')
+ // Explicit same-day recovery uses the same database row and LINE retry key as cron.
+ const requested=req.headers.get('x-brief-day')
+ if(requested!==null&&(requested!==key||now<end))return reply('invalid_day',400)
+ if(!due&&!preview&&requested!==key)return reply('outside_window')
  const table='daily_fire_briefs'
  const {data:existing,error}=await db.from(table).select('accepted_at').eq('report_day',key).maybeSingle()
  if(error)return reply('storage_error',503)
