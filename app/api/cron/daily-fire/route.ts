@@ -1,3 +1,4 @@
+import {statistics,meanDust} from '@/lib/hotspot/brief-stats'
 import {timingSafeEqual} from 'node:crypto'
 import {staffServerClient} from '@/lib/staff/security'
 import {base} from '@/lib/hotspot/notify'
@@ -29,18 +30,18 @@ export async function POST(req:Request){
  const to=await fireGroup(db,headers)
  if(!to)return reply('group_unavailable',503)
  if(!existing||preview){
-  const [points,teams,air]=await Promise.all([
+  const [points,teams,air,stats,mean]=await Promise.all([
    db.from('satellite_reports').select('event_key,observed_at,cells,village,origin',{count:'exact'})
-    .eq('eligible',true).eq('staff_watch',false).gte('observed_at',new Date(start).toISOString()).lt('observed_at',new Date(end).toISOString()),
+    .eq('eligible',true).eq('staff_watch',false).gte('observed_at',new Date(start).toISOString()).lt('created_at',new Date(end).toISOString()).lt('observed_at',new Date(end).toISOString()),
    db.from('fire_missions').select('event_key,status',{count:'exact'}).eq('source','ดาวเทียม').gte('created_at',new Date(start).toISOString()),
    fetch(base+'/api/environment/summary',{cache:'no-store',signal:AbortSignal.timeout(18000)})
-    .then(async r=>r.ok?(await r.json()).airQuality?.current:undefined).catch(()=>undefined)
+    .then(async r=>r.ok?(await r.json()).airQuality?.current:undefined).catch(()=>undefined),statistics(end).catch(()=>undefined),meanDust(end).catch(()=>null)
   ])
   const healthy=monitor.state==='ready'&&now-Date.parse(monitor.checked_at)<25*60000&&Date.parse(monitor.active_since)<=start
-  const card=dailyCard(now,points.count===points.data?.length?points.data:null,teams.count===teams.data?.length?teams.data:null,air,healthy)
+  const card=dailyCard(now,points.count===points.data?.length?points.data:null,teams.count===teams.data?.length?teams.data:null,air,healthy,stats,mean)
   if(preview){
    const check=await fetch('https://api.line.me/v2/bot/message/validate/push',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({messages:[card]}),signal:AbortSignal.timeout(6500)})
-   return Response.json({validated:check.ok,status:check.status,summary:card.altText,healthy,registered:points.count,missions:teams.count},{headers:{'Cache-Control':'no-store'}})
+   return Response.json({validated:check.ok,status:check.status,summary:card.altText,stats,mean,healthy,registered:points.count,missions:teams.count},{headers:{'Cache-Control':'no-store'}})
   }
   const {error:write}=await db.from(table).upsert({report_day:key,card},{onConflict:'report_day',ignoreDuplicates:true})
   if(write)return reply('storage_error',503)

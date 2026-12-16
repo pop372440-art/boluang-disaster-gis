@@ -1,5 +1,7 @@
 import {localRecord,thaiTime} from './record.ts'
 import {parseSourceTimestamp} from '../environment/source-quality.ts'
+import {sender} from './brand.ts'
+import type {Stats} from './brief-stats.ts'
 import {base} from './notify.ts'
 
 export type DailyPoint={event_key:string,cells:string[],observed_at:string,village:string|null,origin:string}
@@ -15,12 +17,20 @@ export function windowFor(now:number){
 function text(value:string,color='#24364B',size='sm',bold=false){
  return {type:'text',text:value,color,size,weight:bold?'bold':'regular',wrap:true}
 }
-export function dailyCard(now:number,rows:DailyPoint[]|null,missions:MissionState[]|null,air:Air|undefined,healthy:boolean){
+export function dailyPoints(now:number,rows:DailyPoint[]|null){
  const {start,end}=windowFor(now)
  const points=Array.from(new Map((rows||[]).filter(p=>{
   const t=Date.parse(p.observed_at)
   return t>=start&&t<end&&localRecord(p)&&!/(mock|test|ทดสอบ)/i.test(p.origin+' '+p.cells[0])
  }).map(p=>[p.event_key,p])).values())
+ return points
+}
+export function level(value:number){
+ return value<=15?'ดีมาก':value<=25?'ดี':value<=37.5?'ปานกลาง':value<=75?'เริ่มมีผลกระทบต่อสุขภาพ':'มีผลกระทบต่อสุขภาพ'
+}
+export function dailyCard(now:number,rows:DailyPoint[]|null,missions:MissionState[]|null,air:Air|undefined,healthy:boolean,stats?:Stats,mean:number|null=null){
+ const {key,start,end}=windowFor(now)
+ const points=dailyPoints(now,rows)
  const areas=new Map<string,number>()
  let unassigned=0,active=0,closed=0
  for(const p of points){
@@ -37,25 +47,44 @@ export function dailyCard(now:number,rows:DailyPoint[]|null,missions:MissionStat
  const valid=at!==null&&at<=now&&now-at<=3*3600000&&typeof pm==='number'&&Number.isFinite(pm)&&pm>=0
  const dust=valid?pm.toFixed(1)+' µg/m³':'ไม่มีค่าล่าสุด'
  const count=rows&&(healthy||points.length)?points.length+' จุด':'ข้อมูลไม่ครบ'
- const sources=[...new Set(points.map(p=>p.origin))].join(' / ')
- const link=(label:string,path:string)=>({type:'button',height:'sm',style:'link',action:{type:'uri',label,uri:base+path}})
- return {type:'flex',altText:'บ่อหลวง · สรุปเช้า '+date(end)+' · จุดความร้อน '+count+' · PM2.5 '+dust,contents:{type:'bubble',
- header:{type:'box',layout:'vertical',backgroundColor:'#19344D',spacing:'sm',contents:[
- text('เรียน นายกเทศมนตรีตำบลบ่อหลวง','#FFFFFF','md',true),text('ผู้อำนวยการศูนย์ อปพร. เทศบาลตำบลบ่อหลวง','#F5D38B'),
- text('สรุปประจำวัน · '+date(end),'#FFFFFF','lg',true)]},
+ const fighting=missions?.some(m=>m.status==='fighting'&&points.some(p=>m.event_key==='sat:'+p.event_key))
+ const urgent=mean!==null&&mean>37.5
+ const note=!rows||!healthy?'ข้อมูลอาจไม่ครบ · ตรวจสอบทะเบียนดาวเทียม':fighting?'ติดตามชุดที่กำลังควบคุมเพลิง':!missions&&points.length?'ยังตรวจสถานะทีมไม่ได้':unassigned?'ติดตามการรับงาน '+unassigned+' จุดกับหัวหน้าชุด':active?'ติดตามผลตรวจพื้นที่ '+active+' จุด':points.length?'ทุกจุดมีรายงานปิดงานแล้ว':'ไม่พบจุดใหม่ในทะเบียนรอบนี้'
+ const navy='#17324D',green='#056052',red='#A52421',orange='#AE480B'
+ const col=(label:string,n:number,color:string)=>({type:'box',layout:'vertical',flex:1,contents:[
+  {...text(String(n),color,'xl',true),align:'center'},{...text(label,navy,'sm'),align:'center'}]})
+ const button=(label:string,path:string,color?:string)=>({type:'button',height:'sm',style:color?'primary':'link',color:color||navy,action:{type:'uri',label,uri:base+path}})
+ const val=(n:number|null)=>n===null?'ข้อมูลไม่ครบ':n+' จุด'
+ const trend=stats&&stats.month!==null&&stats.previous!==null?stats.month-stats.previous:null
+ const detail=missions&&points.length?' · ยังไม่มีทีมรับในระบบ '+unassigned+' · กำลังดำเนินการ '+active+' · ปิดงาน '+closed:''
+ const map=base+'/api/fire/map?day='+key
+ return {sender,type:'flex',altText:'บ่อหลวง · '+date(end)+' · จุดความร้อน '+count+' · PM2.5 '+dust+detail,contents:{type:'bubble',size:'mega',
+ header:{type:'box',layout:'vertical',backgroundColor:navy,spacing:'sm',contents:[
+ text('เรียน นายกเทศมนตรีตำบลบ่อหลวง','#FFFFFF','md',true),
+ text('ผู้อำนวยการศูนย์ อปพร. เทศบาลตำบลบ่อหลวง','#F5D38B'),
+ {type:'separator',color:'#D4AF61'},text('สรุปเช้า • '+date(end),'#FFFFFF','xl',true)]},
+ ...(points.length?{hero:{type:'image',url:map,size:'full',aspectRatio:'20:13',aspectMode:'cover',action:{type:'uri',uri:map}}}:{}),
  body:{type:'box',layout:'vertical',spacing:'md',contents:[
- text('จุดความร้อนในตำบล · 13 หมู่บ้าน','#19344D','md',true),
- text(date(start)+' 07.00 ถึงก่อน 07.00 น. '+date(end)),
- text(count,'#AC430D','xxl',true),
- ...(!rows||!healthy?[text('ทะเบียนหรือระบบติดตามไม่พร้อม ข้อมูลอาจไม่ครบ','#A03315')]:[]),
- ...top.slice(0,4).map(([name,n])=>text(name+'  ·  '+n+' จุด')),
+ ...(points.length?[text('ภาพฐาน EOX 2016 · Copernicus Sentinel ปรับแต่ง CC BY 4.0 · © OpenStreetMap','#586879','xs')]:[]),
+ text('📍 จุดความร้อนในเขตบ่อหลวง',navy,'md',true),
+ text(date(start)+' – '+date(end)+' • ตัดรอบ 07.00 น.'),
+ text(count,points.length?orange:healthy&&rows?green:navy,'3xl',true),
+ ...top.slice(0,4).map(([name,n])=>text(name+'  ·  '+n+' จุด',navy,'md')),
  ...(top.length>4?[text('พื้นที่อื่นรวม '+top.slice(4).reduce((s,r)=>s+r[1],0)+' จุด')]:[]),
- ...(points.length?[text(missions?'ยังไม่มีทีมรับในระบบ '+unassigned+' · กำลังดำเนินการ '+active+' · ปิดงาน '+closed+' จุด':'ยังตรวจสถานะทีมไม่ได้','#075E56','sm',true)]:[]),
- text('นับจุดในทะเบียนดาวเทียม อาจพบหลายจุดในเหตุเดียว ต้องตรวจยืนยันภาคสนาม','#536474','xs'),
- {type:'separator'},text('PM2.5 ณ จุดอ้างอิงตำบล','#19344D','md',true),
- text(dust,'#075E56','xl',true),
- text('แบบจำลอง Open-Meteo CAMS'+(valid?' · '+date(at)+' '+thaiTime(at).slice(11)+' น.':' · ข้อมูลขาดหรือล้าสมัย')),
- text('ค่าแบบจำลองรายชั่วโมง แยกจากค่าเฉลี่ย 24 ชั่วโมงของสถานีตรวจวัด','#536474','xs'),
- text('ทะเบียน '+(sources||'จุดความร้อนเทศบาล')+' · สรุป '+thaiTime(now).slice(11)+' น. ไทย','#536474','xs')]},
- footer:{type:'box',layout:'vertical',contents:[link('ศูนย์สถานการณ์','/center/executive'),link('ดูฝุ่นและอากาศ','/center/environment')]}}}
+ ...(points.length&&missions?[{type:'box',layout:'horizontal',paddingAll:'md',backgroundColor:'#F1F5F9',cornerRadius:'md',contents:[
+ col('รอรับ',unassigned,orange),col('ดำเนินการ',active,'#1D4E89'),col('ปิดงาน',closed,green)]}]:[]),
+ text(note,fighting?red:unassigned||!healthy?orange:green,'md',true),
+ ...(points.length?[text('จุดดาวเทียมต้องตรวจยืนยัน หลายจุดอาจเป็นเหตุเดียวกัน')]:[]),
+ {type:'separator'},text('🌫 PM2.5 • จุดอ้างอิงตำบล',navy,'md',true),
+ text(dust,navy,'xxl',true),
+ text('แบบจำลอง CAMS '+(valid?date(at)+' เวลา '+thaiTime(at).slice(11)+' น.':'ข้อมูลขาดหรือล้าสมัย')),
+ text(mean===null?'ข้อมูลเฉลี่ย 24 ชม. ไม่ครบ งดจัดระดับ':'เฉลี่ย 24 ชม. '+mean.toFixed(1)+' µg/m³ · '+level(mean),urgent?red:navy,'sm',true),
+ text('เทียบช่วงค่าฝุ่นของกรมควบคุมมลพิษจากแบบจำลอง ไม่ใช่ค่าตรวจวัดสถานี','#536474','xs'),
+ ...(urgent?[text('ติดตามประกาศคุณภาพอากาศก่อนจัดกิจกรรมกลางแจ้ง',red,'sm',true)]:[]),
+ ...(stats?[{type:'separator'},text('สถิติในเขต • NOAA-20 เท่านั้น',navy,'md',true),
+ text('เดือนนี้ '+val(stats.month)+' · ช่วงเดียวกันปีก่อน '+val(stats.previous)),
+ ...(trend===null?[]:[text(trend===0?'เท่าปีก่อน':(trend>0?'เพิ่มขึ้น ':'ลดลง ')+Math.abs(trend)+' จุด',navy,'sm',true)]),
+ text('ฤดูไฟ ม.ค.–พ.ค. '+(stats.year+543)+' สะสม '+val(stats.season))]:[]),
+ text('ทะเบียนดาวเทียมเทศบาล · NASA FIRMS · Open-Meteo CAMS · จัดทำ '+thaiTime(now).slice(11)+' น.','#536474','xs')]},
+ footer:{type:'box',layout:'vertical',spacing:'sm',contents:[...(points.length?[button('เปิดระบบลาดตระเวน','/patrol',green)]:[]),button('ศูนย์สถานการณ์ผู้บริหาร','/center/executive',navy),button('ตรวจสอบคุณภาพอากาศ','/center/environment')]}}}
 }

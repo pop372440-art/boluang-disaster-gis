@@ -1,3 +1,4 @@
+import {sender} from './brand.ts'
 import {incidentCode,thaiTime,satelliteName,localRecord,type Saved} from './record.ts'
 import references from '../../app/center/executive/settlements.json' with {type:'json'}
 export const base='https://boluang-disaster-gis.vercel.app'
@@ -16,7 +17,7 @@ export function message(p:Saved,forests?:Forest[],now=Date.now()){
  const forest=forests?.length?forests.map(f=>(f.kind==='reference'?'แนวอ้างอิง OSM · รอตรวจสอบ ':'')+f.name+' · ประสาน '+f.agency):[forests?'ไม่พบแนวป่าในชั้นข้อมูลที่มี':'รอตรวจสอบข้อมูลป่า']
  const maps='https://www.google.com/maps?q='+Number(c[3])+','+Number(c[4])
  const code=incidentCode(p)
- return {type:'flex',altText:'จุดความร้อนรอตรวจสอบ · '+area(p)+' · '+code,contents:{type:'bubble',
+ return {sender,type:'flex',altText:'จุดความร้อนรอตรวจสอบ · '+area(p)+' · '+code,contents:{type:'bubble',
  header:{type:'box',layout:'vertical',backgroundColor:'#9A3412',contents:[{...line('เรียน ผู้อำนวยการศูนย์',true),color:'#FFFFFF'},{...line('จุดความร้อนรอตรวจสอบ · '+code),color:'#FFFFFF'}]},
  hero:{type:'image',url:base+'/api/fire/map?id='+p.id,size:'full',aspectRatio:'20:13',aspectMode:'cover',action:action('เปิดแผนที่',maps)},
  body:{type:'box',layout:'vertical',spacing:'sm',contents:[
@@ -30,5 +31,5 @@ export function message(p:Saved,forests?:Forest[],now=Date.now()){
  footer:{type:'box',layout:'vertical',spacing:'sm',contents:[['เปิดและรับภารกิจ',base+'/patrol?hotspot='+p.id],['เปิด Google Maps',maps],['ดาวน์โหลด Excel',url+'xlsx'],['ดาวน์โหลด KML',url+'kml']].map(([label,uri],i)=>({type:'button',height:i<2?'md':'sm',style:i===0?'primary':i===1?'secondary':'link',action:action(label,uri)}))}}}
 }
 export function accepted(p:Saved,team:string,at:string){
- return {type:'text',text:['รับภารกิจตรวจสอบแล้ว · '+incidentCode(p),area(p),'ชุดปฏิบัติการ '+team,'รับเมื่อ '+clock(Date.parse(at))+' น. (ไทย)','รอผลตรวจภาคสนาม',base+'/patrol?hotspot='+p.id].join('\n')}
+ return {sender,type:'text',text:['รับภารกิจตรวจสอบแล้ว · '+incidentCode(p),area(p),'ชุดปฏิบัติการ '+team,'รับเมื่อ '+clock(Date.parse(at))+' น. (ไทย)','รอผลตรวจภาคสนาม',base+'/patrol?hotspot='+p.id].join('\n')}
 }
