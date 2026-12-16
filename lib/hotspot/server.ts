@@ -12,7 +12,7 @@ export async function storeRows(db:SupabaseClient,rows:Observation[],origin:stri
  if(error)throw error
  return data as Saved[]
 }
-async function fireGroup(db:SupabaseClient,headers:Record<string,string>){
+export async function fireGroup(db:SupabaseClient,headers:Record<string,string>){
  const {data}=await db.from('line_group_destinations').select('line_target_id').eq('active',true).eq('target_type','group')
  const found=await Promise.all((data??[]).map(async ({line_target_id:id})=>{
   const response=await fetch('https://api.line.me/v2/bot/group/'+encodeURIComponent(id)+'/summary',{headers,cache:'no-store',signal:AbortSignal.timeout(4500)}).catch(()=>null)
