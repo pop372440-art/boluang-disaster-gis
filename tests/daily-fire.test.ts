@@ -26,3 +26,15 @@ test('quiet day omits pins and team controls, high modeled mean shows advisory',
  assert.match(JSON.stringify(card),/เริ่มมีผลกระทบต่อสุขภาพ.*ลดลง 2 จุด/)
  assert.doesNotMatch(JSON.stringify(card),/เปิดระบบลาดตระเวน/)
 })
+test('compact PM panel labels only the 24h model average and links to air details',()=>{
+ const brief=(mean:number|null)=>dailyCard(now,[],[],{pm2_5:88,time:'2026-12-16T06:00'},true,undefined,mean)
+ const output=JSON.stringify(brief(9.8))
+ assert.match(output,/💨.*ฝุ่น PM2.5.*88.0 µg.*06:00.*เฉลี่ย 24 ชม.*9.8.*ดีมาก/)
+ assert.match(output,/center\/environment/)
+ assert.doesNotMatch(output,/sender|TEST|ไม่พบจุดใหม่|มีผลกระทบ/)
+ for(const n of [null,NaN,-1]){
+  const partial=JSON.stringify(brief(n))
+  assert.match(partial,/เฉลี่ย 24 ชม. ข้อมูลไม่ครบ/)
+  assert.doesNotMatch(partial,/ดีมาก|มีผลกระทบ|NaN/)
+ }
+})
