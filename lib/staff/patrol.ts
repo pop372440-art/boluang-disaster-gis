@@ -1,4 +1,3 @@
-import {sender} from '../hotspot/brand.ts'
 export type Patrol = {mission_id?:string;field_data?:FieldData;auto_send?:boolean;id:string;leader:string;team_size:number;area:string;lat:number;lng:number;occurred_at:string;result:string;obstacles:string;fire_sent:string|null;village_sent:string|null}
 export const groups={fire:'สิงห์ไฟบ่อหลวง',village:'กน.ผญบ.ตำบลบ่อหลวง'}
 export function patrolText(p:Patrol,channel:keyof typeof groups){
@@ -48,7 +47,7 @@ export function patrolCard(p:Patrol,channel:keyof typeof groups){
  const [heading,title,...body]=lines
  const fire=channel==='fire'
  const color=fire?'#00695C':'#175482'
- return {sender,type:'flex',altText:heading+' • '+title+' • '+p.area,contents:{
+ return {type:'flex',altText:heading+' • '+title+' • '+p.area,contents:{
   type:'bubble',
   header:{type:'box',layout:'vertical',backgroundColor:color,contents:[
    {type:'text',text:heading,color:'#FFFFFF',weight:'bold',wrap:true},
