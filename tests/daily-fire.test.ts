@@ -29,7 +29,7 @@ test('quiet day omits pins and team controls, high modeled mean shows advisory',
 test('compact PM panel labels only the 24h model average and links to air details',()=>{
  const brief=(mean:number|null)=>dailyCard(now,[],[],{pm2_5:88,time:'2026-12-16T06:00'},true,undefined,mean)
  const output=JSON.stringify(brief(9.8))
- assert.match(output,/💨.*ฝุ่น PM2.5.*88.0 µg.*06:00.*เฉลี่ย 24 ชม.*9.8.*ดีมาก/)
+ assert.match(output,/kind=fire.*kind=air.*ฝุ่น PM2.5.*88.0 µg.*06:00.*เฉลี่ย 24 ชม.*9.8.*ดีมาก/)
  assert.match(output,/center\/environment/)
  assert.doesNotMatch(output,/sender|TEST|ไม่พบจุดใหม่|มีผลกระทบ/)
  for(const n of [null,NaN,-1]){
@@ -37,4 +37,20 @@ test('compact PM panel labels only the 24h model average and links to air detail
   assert.match(partial,/เฉลี่ย 24 ชม. ข้อมูลไม่ครบ/)
   assert.doesNotMatch(partial,/ดีมาก|มีผลกระทบ|NaN/)
  }
+})
+test('daily brief uses distinct PNG symbols with readable labels instead of device emoji',async()=>{
+ const {GET}=await import('../app/api/fire/symbol/route.ts')
+ const body=JSON.stringify(dailyCard(now,[],[],undefined,true).contents.body)
+ assert.doesNotMatch(body,/📍|💨/)
+ for(const kind of ['fire','air']){
+  const url='https://boluang-disaster-gis.vercel.app/api/fire/symbol?kind='+kind
+  assert.ok(body.includes(url))
+  const response=await GET(new Request(url))
+  assert.equal(response.headers.get('Content-Type'),'image/png')
+  const bytes=new DataView(await response.arrayBuffer())
+  assert.equal(bytes.getUint32(0),0x89504e47)
+  assert.equal(bytes.getUint32(16),144)
+  assert.equal(bytes.getUint32(20),144)
+ }
+ assert.equal((await GET(new Request('https://example.com/?kind=invalid'))).status,404)
 })

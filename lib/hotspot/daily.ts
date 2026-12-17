@@ -58,11 +58,14 @@ export function dailyCard(now:number,rows:DailyPoint[]|null,missions:MissionStat
  const trend=stats&&stats.month!==null&&stats.previous!==null?stats.month-stats.previous:null
  const detail=missions&&points.length?' · ยังไม่มีทีมรับในระบบ '+unassigned+' · กำลังดำเนินการ '+active+' · ปิดงาน '+closed:''
  const band=mean===null?'#526374':mean<=15?'#075985':mean<=25?green:mean<=37.5?'#805400':mean<=75?orange:red
+ const symbol=(kind:'fire'|'air')=>({
+  type:'image',url:base+'/api/fire/symbol?kind='+kind,flex:0,size:'36px',aspectRatio:'1:1',aspectMode:'fit'
+ })
  const airPanel={type:'box',layout:'vertical',backgroundColor:'#EAF6FA',cornerRadius:'lg',paddingAll:'lg',spacing:'sm',
   action:{type:'uri',uri:base+'/center/environment'},contents:[
    {type:'box',layout:'horizontal',alignItems:'center',spacing:'sm',contents:[
-    {...text('💨',navy,'xxl'),flex:0},text('ฝุ่น PM2.5',navy,'xl',true),
-    {...text('ดูรายละเอียด ›','#075985','sm',true),flex:0}]},
+    symbol('air'),text('ฝุ่น PM2.5',navy,'xl',true),
+    {...text('ดูเพิ่ม ›','#075985','sm',true),flex:0}]},
    text(dust,'#083D56',valid?'3xl':'lg',true),
    text('แบบจำลอง CAMS · '+(valid?thaiTime(at).slice(11)+' น.':'รอข้อมูลล่าสุด'),'#41566B','sm'),
    {type:'box',layout:'vertical',cornerRadius:'md',backgroundColor:band,paddingAll:'md',contents:[
@@ -79,7 +82,7 @@ export function dailyCard(now:number,rows:DailyPoint[]|null,missions:MissionStat
  body:{type:'box',layout:'vertical',spacing:'md',contents:[
  ...(points.length?[text('ภาพฐาน EOX 2016 · Copernicus Sentinel ปรับแต่ง CC BY 4.0 · © OpenStreetMap','#586879','xs')]:[]),
  {type:'box',layout:'horizontal',alignItems:'center',spacing:'sm',contents:[
-  text('📍 จุดความร้อนในเขต',navy,'md',true),
+  symbol('fire'),text('จุดความร้อนในเขต',navy,'md',true),
   {...text(count,points.length?orange:healthy&&rows?green:navy,rows&&(healthy||points.length)?'xxl':'sm',true),flex:0}]},
  text('บ่อหลวง · 24 ชม. ถึง 07.00 น.','#526374','sm'),
  ...top.slice(0,4).map(([name,n])=>text(name+'  ·  '+n+' จุด',navy,'md')),
