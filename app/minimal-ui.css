@@ -125,14 +125,16 @@
 @media (max-width: 767px) {
   .bl-map-header > div:first-child { gap: 8px; }
   .bl-map-header h1 { font-size: 1rem; }
-  .bl-map-header p { max-width: 140px; font-size: .875rem; }
+  .bl-map-header p { font-size: .75rem; line-height: 1.35; text-wrap: balance; }
   .bl-map-header .bl-toolbar-button { flex-shrink: 0; }
 }
 @media (max-width: 419px) {
+  .bl-map-header button[aria-label="ชั้นข้อมูล"] span { display: none; }
   .bl-area-presets > button:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 359px) {
   .bl-area-context > .grid.grid-cols-2:not(.bl-area-presets) { grid-template-columns: 1fr; }
   .bl-map-header > div:first-child > img { width: 32px; height: 32px; }
-  .bl-map-header p { display: none; }
+  .bl-map-header { padding-inline: 6px; gap: 4px; }
+  .bl-map-header > div:first-child { gap: 5px; }
 }

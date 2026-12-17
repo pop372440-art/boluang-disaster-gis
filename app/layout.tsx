@@ -16,19 +16,22 @@ const notoSansThai = Noto_Sans_Thai({
 });
 
 // 🌟 ตั้งค่า SEO และ Social Sharing (OG Image) + เก็บค่า PWA เดิมไว้
+const gisTitle = 'บ่อหลวง GIS | ระบบสารสนเทศเพื่อการบริหารจัดการสาธารณภัย'
+const gisDescription = 'เทศบาลตำบลบ่อหลวง อำเภอฮอด จังหวัดเชียงใหม่ · ติดตามไฟป่า หมอกควัน ฝุ่น PM2.5 ฝน และน้ำท่วม พร้อมแจ้งเหตุสาธารณภัย'
+
 export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   metadataBase: new URL('https://boluang-disaster-gis.vercel.app'),
-  title: 'Bo Luang Environmental Intelligence & Early Warning',
-  description: 'ระบบติดตาม พยากรณ์ และสนับสนุนการตัดสินใจด้านสภาพอากาศ ฝุ่น PM2.5 ไฟป่า และภัยพิบัติ สำหรับตำบลบ่อหลวง',
+  title: gisTitle,
+  description: gisDescription,
   keywords: ['บ่อหลวง', 'แจ้งเหตุ', 'ไฟป่า', 'น้ำท่วม', 'PM2.5', 'Smart City', 'เชียงใหม่', 'GIS'],
-  appleWebApp: { title: 'BL GIS', statusBarStyle: 'black-translucent' },
+  appleWebApp: { title: 'บ่อหลวง GIS', statusBarStyle: 'black-translucent' },
   icons: { apple: '/android-chrome-192x192.png' },
   openGraph: {
-    title: 'Bo Luang Disaster GIS - ระบบแจ้งเหตุสาธารณภัย',
-    description: 'ระบบเฝ้าระวังและรับแจ้งเหตุสาธารณภัย เทศบาลตำบลบ่อหลวง จ.เชียงใหม่',
+    title: gisTitle,
+    description: gisDescription,
     url: 'https://boluang-disaster-gis.vercel.app',
-    siteName: 'Bo Luang Disaster GIS',
+    siteName: 'บ่อหลวง GIS',
     images: [
       {
         url: '/og-image.jpg', // อย่าลืมเอารูปไปใส่ในโฟลเดอร์ public นะครับ
@@ -42,8 +45,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Bo Luang Disaster GIS',
-    description: 'ระบบเฝ้าระวังและรับแจ้งเหตุสาธารณภัย เทศบาลตำบลบ่อหลวง จ.เชียงใหม่',
+    title: gisTitle,
+    description: gisDescription,
     images: ['/og-image.jpg'],
   },
 };

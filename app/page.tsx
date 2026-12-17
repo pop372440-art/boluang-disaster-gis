@@ -1630,7 +1630,7 @@ className="w-full h-full z-0"
           <img src="/Logogis3.png" alt="เทศบาลตำบลบ่อหลวง" className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-contain" />
           <div className="min-w-0">
             <h1 className="text-base font-semibold text-slate-900 sm:text-base">บ่อหลวง GIS</h1>
-            <p className="truncate text-sm text-slate-500">ศูนย์บัญชาการไฟป่า หมอกควัน และฝุ่นละออง</p>
+            <p className="text-sm text-slate-600">ระบบสารสนเทศเพื่อการบริหารจัดการสาธารณภัย</p>
           </div>
         </div>
         <div className="hidden items-center gap-4 text-sm text-slate-600 xl:flex">
@@ -1641,7 +1641,7 @@ className="w-full h-full z-0"
           <button type="button" onClick={() => togglePanel('left')} aria-label="ชั้นอากาศและน้ำ" aria-expanded={isLeftPanelOpen} aria-controls="gis-environment-panel" className="bl-toolbar-button">
             <LineIcon name="weather" /><span className="hidden sm:inline">อากาศและน้ำ</span>
           </button>
-          <button type="button" onClick={() => togglePanel('right')} aria-expanded={isRightPanelOpen} aria-controls="gis-layer-panel" className="bl-toolbar-button">
+          <button type="button" onClick={() => togglePanel('right')} aria-label="ชั้นข้อมูล" aria-expanded={isRightPanelOpen} aria-controls="gis-layer-panel" className="bl-toolbar-button">
             <LineIcon name="layers" /><span>ชั้นข้อมูล</span>
           </button>
           <button type="button" aria-label="ติดตั้งแอป" onClick={() => { if (isInstallable && deferredPrompt) handleInstallClick(); else setShowQrModal(true); }} className="bl-toolbar-button hidden md:inline-flex">

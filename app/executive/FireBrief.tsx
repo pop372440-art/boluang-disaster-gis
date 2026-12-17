@@ -66,7 +66,7 @@ export default function FireBrief({admin=false,panel:Panel}:{admin?:boolean,pane
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([new Uint8Array(bytes)]));a.download='BoLuang-'+from+'-'+to+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
  }
  return <section className="firebrief mx-auto max-w-7xl space-y-4 bg-slate-50 p-4 text-slate-900">
- <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-bold">สถานการณ์ไฟป่า · {village||'ตำบลบ่อหลวง'}</h1>
+ <header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold text-teal-800">ศูนย์บัญชาการไฟป่า หมอกควัน และฝุ่นละออง</p><h1 className="text-xl font-bold">สถานการณ์ไฟป่า · {village||'ตำบลบ่อหลวง'}</h1>
  {data&&<small>{range(data.now)} · อ่านทะเบียนเมื่อ {stamp(data.at)} น. · {data.staff?'เจ้าหน้าที่':'สรุปสาธารณะ'}</small>}</div>
  <div className="flex gap-2 print:hidden"><button onClick={refresh}>โหลดใหม่</button>{data&&<>{Panel?<button onClick={()=>document.getElementById('make-report')?.click()}>สร้างรายงาน A4 / PDF</button>:<button onClick={()=>window.print()}>พิมพ์ / PDF</button>}<button onClick={()=>excel(data)}>Excel</button></>}</div></header>
  <div className="flex flex-wrap gap-2 print:hidden">
