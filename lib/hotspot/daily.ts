@@ -3,7 +3,7 @@ import {parseSourceTimestamp} from '../environment/source-quality.ts'
 import type {Stats} from './brief-stats.ts'
 import {base} from './notify.ts'
 
-export type DailyPoint={event_key:string,cells:string[],observed_at:string,village:string|null,origin:string}
+export type DailyPoint={id?:string,event_key:string,cells:string[],observed_at:string,village:string|null,origin:string}
 export type MissionState={event_key:string,status:string}
 export type Air={time?:string,pm2_5?:number|null}
 const day=86400000
@@ -73,18 +73,26 @@ export function dailyCard(now:number,rows:DailyPoint[]|null,missions:MissionStat
     ...(mean===null?[]:[text(level(mean),'#FFFFFF','lg',true)])]},
    ...(urgent?[text('ติดตามประกาศคุณภาพอากาศก่อนจัดกิจกรรมกลางแจ้ง',red,'sm',true)]:[])
   ]}
+ const report='/api/fire/brief?day='+key
+ const gis='/?layer=hotspot'
+ const single=points.length===1?points[0]:undefined
+ const actions=points.length?[
+  button('รับภารกิจ',single?.id?'/patrol?hotspot='+single.id:report+'&format=patrol',green),
+  button(single?'เปิด Google Maps':'เลือกจุดใน Google Maps',report+'&format=maps'),
+  {type:'box',layout:'horizontal',contents:[button('โหลด Excel',report+'&format=xlsx'),button('โหลด KML',report+'&format=kml')]}
+ ]:[button('เปิดแผนที่ GIS',gis)]
  const map=base+'/api/fire/map?day='+key
  return {type:'flex',altText:'บ่อหลวง · '+date(end)+' · จุดความร้อน '+count+' · PM2.5 '+dust+detail,contents:{type:'bubble',size:'mega',
  header:{type:'box',layout:'vertical',backgroundColor:navy,paddingAll:'lg',spacing:'xs',contents:[
  text('เรียน นายกเทศมนตรีตำบลบ่อหลวง','#F5D38B','sm',true),
  text('สรุปเช้า · '+date(end),'#FFFFFF','xl',true)]},
- ...(points.length?{hero:{type:'image',url:map,size:'full',aspectRatio:'20:13',aspectMode:'cover',action:{type:'uri',uri:map}}}:{}),
+ hero:{type:'image',url:map,size:'full',aspectRatio:'20:13',aspectMode:'cover',action:{type:'uri',uri:map}},
  body:{type:'box',layout:'vertical',spacing:'md',contents:[
- ...(points.length?[text('ภาพฐาน EOX 2016 · Copernicus Sentinel ปรับแต่ง CC BY 4.0 · © OpenStreetMap','#586879','xs')]:[]),
+ text('EOX 2016 · Copernicus Sentinel ปรับแต่ง CC BY 4.0 · © OpenStreetMap','#586879','xxs'),
  {type:'box',layout:'horizontal',alignItems:'center',spacing:'sm',contents:[
   symbol('fire'),text('จุดความร้อนในเขต',navy,'md',true),
   {...text(count,points.length?orange:healthy&&rows?green:navy,rows&&(healthy||points.length)?'xxl':'sm',true),flex:0}]},
- text('บ่อหลวง · 24 ชม. ถึง 07.00 น.','#526374','sm'),
+ text(rows&&healthy&&!points.length?'ไม่พบจุดความร้อน · 24 ชม. ถึง 07.00 น.':'บ่อหลวง · 24 ชม. ถึง 07.00 น.',rows&&healthy&&!points.length?green:'#526374','sm'),
  ...top.slice(0,4).map(([name,n])=>text(name+'  ·  '+n+' จุด',navy,'md')),
  ...(top.length>4?[text('พื้นที่อื่นรวม '+top.slice(4).reduce((s,r)=>s+r[1],0)+' จุด')]:[]),
  ...(points.length&&missions?[{type:'box',layout:'horizontal',paddingAll:'md',backgroundColor:'#F1F5F9',cornerRadius:'md',contents:[
@@ -94,5 +102,5 @@ export function dailyCard(now:number,rows:DailyPoint[]|null,missions:MissionStat
  airPanel,
  ...(stats?[text('NOAA-20 เดือนนี้ '+val(stats.month)+(trend===null?'':trend===0?' · เท่าปีก่อน':' · '+(trend>0?'เพิ่มขึ้น ':'ลดลง ')+Math.abs(trend)+' จุด')+'\nช่วงเดียวกันปีก่อน '+val(stats.previous),navy,'sm')]:[]),
  text('NASA FIRMS · Open-Meteo CAMS','#536474','xs')]},
- footer:{type:'box',layout:'vertical',spacing:'sm',paddingTop:'none',contents:[...(points.length?[button('เปิดระบบลาดตระเวน','/patrol',green)]:[]),button('ศูนย์สถานการณ์ผู้บริหาร','/center/executive',navy)]}}}
+ footer:{type:'box',layout:'vertical',spacing:'sm',paddingTop:'none',contents:[...actions,button('ศูนย์สถานการณ์ผู้บริหาร','/center/executive',navy)]}}}
 }

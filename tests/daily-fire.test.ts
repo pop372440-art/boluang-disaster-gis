@@ -22,7 +22,9 @@ test('stale PM and unavailable registry cannot masquerade as zero',()=>{
 })
 test('quiet day omits pins and team controls, high modeled mean shows advisory',()=>{
  const card=dailyCard(now,[],[],undefined,true,{month:2,previous:4,season:9,year:2026},38)
- assert.ok(!card.contents.hero)
+ assert.ok(card.contents.hero.url.endsWith('day=2026-12-16'))
+ assert.match(JSON.stringify(card),/ไม่พบจุดความร้อน.*เปิดแผนที่ GIS/)
+ assert.doesNotMatch(JSON.stringify(card),/format=|รับภารกิจ/)
  assert.match(JSON.stringify(card),/เริ่มมีผลกระทบต่อสุขภาพ.*ลดลง 2 จุด/)
  assert.doesNotMatch(JSON.stringify(card),/เปิดระบบลาดตระเวน/)
 })
@@ -53,4 +55,22 @@ test('daily brief uses distinct PNG symbols with readable labels instead of devi
   assert.equal(bytes.getUint32(20),144)
  }
  assert.equal((await GET(new Request('https://example.com/?kind=invalid'))).status,404)
+})
+test('daily map persists when incomplete, with no false all-clear',()=>{
+ const card=dailyCard(now,null,null,undefined,false)
+ assert.ok(card.contents.hero.url)
+ assert.doesNotMatch(JSON.stringify(card),/ไม่พบจุดความร้อน|0 จุด/)
+})
+test('multiple points link to the daily list and both grouped downloads',async()=>{
+ const p={event_key:'a',cells:['A','2026-12-15','15:00','18.22623','98.32635','','','N20','','','','','A&B'],observed_at:new Date(now-3600000).toISOString(),village:null,origin:'NASA'}
+ const rows=[p,{...p,event_key:'b',cells:p.cells.map((v,i)=>i===0?'B':v)}]
+ const footer=JSON.stringify(dailyCard(now,rows,[],undefined,true).contents.footer)
+ for(const f of ['xlsx','kml','maps','patrol'])assert.ok(footer.includes('day=2026-12-16&format='+f))
+ const {dailyKml,workbook}=await import('../lib/hotspot/files.ts')
+ const {unzipSync,strFromU8}=await import('fflate')
+ const kml=dailyKml(rows.map(r=>r.cells))
+ assert.equal(kml.match(/<\/Placemark>/g)?.length,2)
+ assert.match(kml,/A&amp;B/)
+ const sheet=unzipSync(workbook(p.cells,[rows[1].cells]))
+ assert.equal(strFromU8(sheet['xl/worksheets/sheet1.xml']).match(/<row /g)?.length,3)
 })

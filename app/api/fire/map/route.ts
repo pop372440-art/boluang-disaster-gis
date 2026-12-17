@@ -1,4 +1,4 @@
-import {dailyPoints,windowFor} from '@/lib/hotspot/daily'
+import {cutoff,reportPoints} from '@/lib/hotspot/day-report'
 import sharp from 'sharp'
 import {staffServerClient} from '@/lib/staff/security'
 import {localRecord} from '@/lib/hotspot/record'
@@ -12,21 +12,28 @@ export async function GET(req:Request){
  const id=params.get('id'),day=params.get('day')
  const db=staffServerClient()
  const positions:number[][]=[]
- if(day){
-  const end=Date.parse(day+'T07:00:00+07:00')
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(end)||end>Date.now()||windowFor(end).key!==day)return new Response(null,{status:400})
-  const {data,count}=await db.from('satellite_reports').select('event_key,observed_at,cells,village,origin',{count:'exact'})
-   .eq('eligible',true).eq('staff_watch',false).gte('observed_at',new Date(end-86400000).toISOString()).lt('observed_at',new Date(end).toISOString()).lt('created_at',new Date(end).toISOString())
-  if(!data||data.length!==count)return new Response(null,{status:503})
-  for(const p of dailyPoints(end,data))positions.push([x(+p.cells[4]),y(+p.cells[3])])
-  if(!positions.length)return new Response(null,{status:404})
+ let missing=false
+ if(day!==null){
+  const end=cutoff(day)
+  if(!end)return new Response(null,{status:400})
+  const data=await reportPoints(end).catch(()=>null)
+  missing=data===null
+  for(const p of data??[])positions.push([x(+p.cells[4]),y(+p.cells[3])])
  }else{
  if(!id||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))return new Response(null,{status:400})
  const {data:p}=await db.from('satellite_reports').select('cells').eq('id',id).eq('eligible',true).eq('staff_watch',false).maybeSingle()
  if(!p||!localRecord(p))return new Response(null,{status:404})
  positions.push([x(+p.cells[4]),y(+p.cells[3])])
  }
- const xs=positions.map(a=>a[0]),ys=positions.map(a=>a[1])
+ // The daily overview includes all village polygons even on quiet days.
+ const frame=positions.slice()
+ function include(coords:unknown){
+  if(!Array.isArray(coords))return
+  if(typeof coords[0]==='number')frame.push([x(coords[0]),y(coords[1])])
+  else coords.forEach(include)
+ }
+ if(day)for(const f of [...boundary.features,...blocks.features])include(f.geometry.coordinates)
+ const xs=frame.map(a=>a[0]),ys=frame.map(a=>a[1])
  const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2,width=640,height=416
  const scale=Math.max(16,(Math.max(...xs)-Math.min(...xs))/560,(Math.max(...ys)-Math.min(...ys))/320)
  const markers=positions.map(([a,b])=>'<circle cx="'+(320+(a-cx)/scale)+'" cy="'+(208+(cy-b)/scale)+'" r="10" fill="#ED5805" stroke="white" stroke-width="3"/>').join('')
@@ -50,9 +57,10 @@ export async function GET(req:Request){
  const reserve=forest.filter((f:{kind:string})=>f.kind==='reserve').map((f:{geom:{coordinates:unknown}})=>path(f.geom.coordinates)).join('')
  const edge=boundary.features.map(f=>path(f.geometry.coordinates)).join('')
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="416"><g fill="none">'+
-  '<path d="'+reserve+'" stroke="#da97ff" stroke-width="4"/><path d="'+villages+'" stroke="#ffe650" stroke-width="3" stroke-dasharray="9 5"/><path d="'+edge+'" stroke="#3cddff" stroke-width="3"/></g>'+
+  '<path d="'+reserve+'" stroke="#da97ff" stroke-width="'+(day?1.5:4)+'"/><path d="'+villages+'" stroke="#ffe650" stroke-width="'+(day?2:3)+'" stroke-dasharray="9 5"/><path d="'+edge+'" stroke="#3cddff" stroke-width="3"/></g>'+
+  (missing?'<rect x="14" y="14" width="44" height="44" rx="12" fill="#944000"/><path d="M36 23v16m0 4v5" stroke="white" stroke-width="5"/>':'')+
   (day?markers:'<path d="M320 208 Q295 178 295 162 A25 25 0 1 1 345 162 Q345 178 320 208" fill="#d7132e" stroke="white" stroke-width="4"/><circle cx="320" cy="162" r="9" fill="white"/><circle cx="320" cy="208" r="5" fill="#d7132e" stroke="white" stroke-width="2"/>')+'</svg>'
  const img=photo?sharp(photo):sharp({create:{width,height,channels:3,background:'#244658'}})
  const bytes=await img.composite([{input:Buffer.from(svg)}]).jpeg({quality:88}).toBuffer()
- return new Response(new Uint8Array(bytes),{headers:{'Content-Type':'image/jpeg','Cache-Control':'public,s-maxage='+(photo?86400:60),'X-Map-Base':photo?'EOX-2016':'boundary'}})
+ return new Response(new Uint8Array(bytes),{headers:{'Content-Type':'image/jpeg','Cache-Control':missing?'no-store':'public,s-maxage='+(photo?86400:60),'X-Map-Points':missing?'unknown':String(positions.length),'X-Map-Base':photo?'EOX-2016':'boundary'}})
 }

@@ -1,14 +1,21 @@
 import {zipSync,strToU8,unzipSync,strFromU8} from 'fflate'
 import {headers} from './record.ts'
 const esc=(v:string)=>v.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-export function kml(c:string[]){
- return '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><name>'+esc([c[0],c[7],c[12]].join(' '))+'</name><description>'+esc(c[1]+' '+c[2]+' เวลาไทย · จุดความร้อน รอตรวจสอบ')+'</description><Point><coordinates>'+Number(c[4])+','+Number(c[3])+',0</coordinates></Point></Placemark></kml>'
+const kmlStart='<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2">'
+function placemark(c:string[]){
+ return '<Placemark><name>'+esc([c[0],c[7],c[12]].join(' '))+'</name><description>'+esc(c[1]+' '+c[2]+' เวลาไทย · จุดความร้อน รอตรวจสอบ')+'</description><Point><coordinates>'+Number(c[4])+','+Number(c[3])+',0</coordinates></Point></Placemark>'
 }
-export function workbook(c:string[]){
+export function kml(c:string[]){
+ return kmlStart+placemark(c)+'</kml>'
+}
+export function dailyKml(records:string[][]){
+ return kmlStart+'<Document>'+records.map(placemark).join('')+'</Document></kml>'
+}
+export function workbook(c:string[],rest:string[][]=[]){
  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
  const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
  const link=(type:string,target:string)=>strToU8(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/${type}" Target="${target}"/></Relationships>`)
- const rows=[headers,c].map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{
+ const rows=[headers,c,...rest].map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{
   const cell='<c r="'+String.fromCharCode(65+j)+(i+1)+'"'
   return i&&j>=3&&j<=6&&v?cell+'><v>'+Number(v)+'</v></c>':cell+' t="inlineStr"><is><t>'+esc(v)+'</t></is></c>'
  }).join('')+'</row>').join('')
