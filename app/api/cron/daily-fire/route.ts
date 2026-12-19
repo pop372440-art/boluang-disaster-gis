@@ -1,3 +1,4 @@
+import {bulletin} from '@/lib/hotspot/bulletin'
 import {statistics,meanDust} from '@/lib/hotspot/brief-stats'
 import {timingSafeEqual} from 'node:crypto'
 import {staffServerClient} from '@/lib/staff/security'
@@ -21,7 +22,7 @@ export async function POST(req:Request){
  if(requested!==null&&(requested!==key||now<end))return reply('invalid_day',400)
  if(!due&&!preview&&requested!==key)return reply('outside_window')
  const table='daily_fire_briefs'
- const {data:existing,error}=await db.from(table).select('accepted_at').eq('report_day',key).maybeSingle()
+ const {data:existing,error}=await db.from(table).select('accepted_at,card').eq('report_day',key).maybeSingle()
  if(error)return reply('storage_error',503)
  if(existing?.accepted_at&&!preview)return reply('already_accepted')
  const token=process.env.LINE_CHANNEL_ACCESS_TOKEN
@@ -40,10 +41,13 @@ export async function POST(req:Request){
   const healthy=monitor.state==='ready'&&now-Date.parse(monitor.checked_at)<25*60000&&Date.parse(monitor.active_since)<=start
   const card=dailyCard(now,points.count===points.data?.length?points.data:null,teams.count===teams.data?.length?teams.data:null,air,healthy,stats,mean)
   if(preview){
-   const check=await fetch('https://api.line.me/v2/bot/message/validate/push',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({messages:[card]}),signal:AbortSignal.timeout(6500)})
+   const check=await fetch('https://api.line.me/v2/bot/message/validate/push',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({messages:bulletin(key,existing?.card??card).messages}),signal:AbortSignal.timeout(6500)})
    const profile=await fetch('https://api.line.me/v2/bot/info',{headers,cache:'no-store',signal:AbortSignal.timeout(4000)})
     .then(async r=>{if(!r.ok)return null;const {basicId,displayName}=await r.json();return {basicId,displayName}}).catch(()=>null)
-   return Response.json({profile,validated:check.ok,status:check.status,summary:card.altText,stats,mean,healthy,registered:points.count,missions:teams.count},{headers:{'Cache-Control':'no-store'}})
+   const quota=async(path:string)=>fetch('https://api.line.me/v2/bot/message/quota'+path,{headers,cache:'no-store',signal:AbortSignal.timeout(4500)})
+    .then(async r=>r.ok?r.json():null).catch(()=>null)
+   const [limit,used]=await Promise.all([quota(''),quota('/consumption')])
+   return Response.json({limit:limit?.value,used:used?.totalUsage,profile,validated:check.ok,status:check.status,summary:(existing?.card??card).altText,stats,mean,healthy,registered:points.count,missions:teams.count},{headers:{'Cache-Control':'no-store'}})
   }
   const {error:write}=await db.from(table).upsert({report_day:key,card},{onConflict:'report_day',ignoreDuplicates:true})
   if(write)return reply('storage_error',503)
@@ -55,9 +59,11 @@ export async function POST(req:Request){
  if(!job)return reply('already_claimed')
  const res=await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',
   headers:{...headers,'Content-Type':'application/json','X-Line-Retry-Key':job.retry_key},
-  body:JSON.stringify({to,messages:[job.card]}),signal:AbortSignal.timeout(8500)}).catch(()=>null)
+  body:JSON.stringify({to,messages:bulletin(key,job.card).messages}),signal:AbortSignal.timeout(8500)}).catch(()=>null)
  const ok=res?.ok||(res?.status===409&&res.headers.has('x-line-accepted-request-id'))
+ const reason=res?.status===429?await res.json().then(body=>/monthly limit/i.test(body.message)?'monthly_limit':'rate_or_quota').catch(()=>'unknown'):undefined
  const result=ok?'accepted':'retry_'+(res?.status||'timeout')
  const {error:save}=await db.from(table).update({result,accepted_at:ok?new Date().toISOString():null}).eq('report_day',key).is('accepted_at',null)
+ if(reason&&!save)return reply(result+'_'+reason,503)
  return reply(save?'storage_error':result,ok&&!save?200:503)
 }
