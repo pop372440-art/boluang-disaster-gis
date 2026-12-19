@@ -19,6 +19,7 @@ const parts=['สภาพอากาศล่าสุด','รอยเผา
 const disabled='ต้องเข้าสู่ระบบเจ้าหน้าที่'
 export default function Command({data,village,select,dates,comparison}:PanelProps){
  const {now:n,last:p}=data,{from,to}=n
+ const [mapReset,resetMap]=useState(0)
  const [advanced,A]=useState(()=>pref('execMode')==='1'),[large,L]=useState(false),[base,B]=useState(()=>pref('execBase')||'ถนน'),[flags,F]=useState<Flags>(()=>{try{return {...defaults,...JSON.parse(pref('execFlags')||'{}')}}catch{return defaults}})
  useEffect(()=>{try{sessionStorage.setItem('execFlags',JSON.stringify(flags));sessionStorage.setItem('execMode',advanced?'1':'0');sessionStorage.setItem('execBase',base)}catch{}},[flags,advanced,base])
  const forests=useForests(village)
@@ -74,7 +75,7 @@ export default function Command({data,village,select,dates,comparison}:PanelProp
  <div className="tools print:hidden">
  <button aria-pressed={!advanced} onClick={()=>A(false)}>ผู้บริหาร</button><button aria-pressed={advanced} onClick={()=>A(true)}>วิเคราะห์</button>
  <select value={base} aria-label="แผนที่พื้นหลัง" onChange={e=>B(e.target.value)}>{['ถนน','ภูมิประเทศ','ดาวเทียม'].map(b=><option key={b}>{b}</option>)}</select>
- {village&&<button onClick={()=>select('')}>กลับทั้งตำบล</button>}
+ <button onClick={()=>{if(village)select('');F(prev=>({...prev,zone:true}));resetMap(n=>n+1)}}>กลับทั้งตำบล</button>
  <button onClick={()=>{P(false);L(!large)}}>{large?'ย่อแผนที่':'เต็มจอ'}</button>
  <button id="make-report" onClick={report}>รายงานหน้าเดียว</button>
  {advanced&&[2024,2025,2026].map(y=><button key={y} onClick={()=>{dates(y+'-01-01',y+'-05-31')}}>ฤดูไฟ {y+543}</button>)}
@@ -88,11 +89,11 @@ export default function Command({data,village,select,dates,comparison}:PanelProp
  <div className="letter"><div className="seal"/><div><b>เทศบาลตำบลบ่อหลวง · สรุปสถานการณ์ไฟป่าและหมอกควัน</b><br/>{title} · {range} · จัดทำ {new Date(data.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} น.</div></div>
  <div className="mapgrid"><div>
  <PrintMap village={village} counts={counts} hot={spots} burn={scar.unique} flags={flagsLive} rows={data.rows} forests={forests.data?.features}/>
- <Scene village={village} select={select} rows={data.rows} counts={counts} hot={spots} burn={scar.unique} flags={flagsLive} sky={sky} base={base} forests={forests.data?.features} focus={String(large)+String(print)}/>
- <small className="legend">เลขบนฉบับพิมพ์ = หมู่ที่　ส้ม • จุดดาวเทียม　แดง • เหตุยืนยัน　{flagsLive.burn&&'แดงเข้ม ▦ รอยเผาไหม้　'}{flags.park&&'เขียว • ออบหลวง / เส้นประ • แม่โถ (อ้างอิง)　'}{flags.reserve&&'ม่วง • ป่าสงวน　'}{data.staff?'น้ำเงิน • ประชาชน　เขียวเข้ม • ทีมปฏิบัติ':'สาธารณะ · สรุปเหตุระดับหมู่บ้าน'}</small>
+ <Scene key={mapReset} village={village} select={select} rows={data.rows} counts={counts} hot={spots} burn={scar.unique} flags={flagsLive} sky={sky} base={base} forests={forests.data?.features} focus={String(large)+String(print)}/>
+ <small className="legend"><span className="print:hidden" style={{color:"#0369a1"}}>เส้นสีฟ้า • เขตตำบลบ่อหลวง　</span>เลขบนฉบับพิมพ์ = หมู่ที่　ส้ม • จุดดาวเทียม　แดง • เหตุยืนยัน　{flagsLive.burn&&'แดงเข้ม ▦ รอยเผาไหม้　'}{flags.park&&'เขียว • ออบหลวง / เส้นประ • แม่โถ (อ้างอิง)　'}{flags.reserve&&'ม่วง • ป่าสงวน　'}{data.staff?'น้ำเงิน • ประชาชน　เขียวเข้ม • ทีมปฏิบัติ':'สาธารณะ · สรุปเหตุระดับหมู่บ้าน'}</small>
  </div>
  <aside>
- {!print&&<div className="layerlist print:hidden">{(Object.keys(layers) as (keyof Flags)[]).filter(k=>advanced||k==='park'||k==='reserve').map(k=>{
+ {!print&&<div className="layerlist print:hidden">{(Object.keys(layers) as (keyof Flags)[]).filter(k=>advanced||k==='zone'||k==='park'||k==='reserve').map(k=>{
  const locked=!data.staff&&(k==='citizen'||k==='patrol')
  return <label key={k} title={locked?disabled:layers[k]}><input type="checkbox" checked={flagsLive[k]} disabled={locked} onChange={()=>F({...flags,[k]:!flags[k]})}/> {layers[k]}{locked?' · เจ้าหน้าที่':''}</label>})}
  </div>}

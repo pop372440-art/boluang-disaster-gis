@@ -3,6 +3,7 @@ import {useEffect,useRef} from 'react'
 import {confirmed,states,type Incident} from '@/lib/fire/model'
 import {villageName} from '@/lib/gis/patrol-location'
 import {zones,corner,type Cell,type Spot} from './analysis'
+import boundary from '../../../public/geojson/boluang.json' with {type:'json'}
 import type {Weather} from './feed'
 import {type Forest,colour,visible,forestDetails} from './forests'
 
@@ -22,7 +23,17 @@ export default function Scene({village,select,rows,counts,hot,burn,flags,sky,bas
    L.control.attribution({prefix:false}).addTo(m)
    const road=base==='ถนน'
    L.tileLayer(road?'https://tile.openstreetmap.org/{z}/{x}/{y}.png':'https://server.arcgisonline.com/ArcGIS/rest/services/'+(base==='ดาวเทียม'?'World_Imagery':'World_Topo_Map')+'/MapServer/tile/{z}/{y}/{x}',{attribution:'© OpenStreetMap contributors'+(road?'':' · Esri'),maxZoom:18}).addTo(m)
-   const bounds=L.latLngBounds([])
+   // Keep the administrative outline independent of incident and village filters.
+   const pane=m.createPane('tambon')
+   pane.style.zIndex='410'
+   pane.style.pointerEvents='none'
+   const renderer=L.svg({pane:'tambon'})
+   const outline=(color:string,weight:number)=>L.geoJSON(boundary as GeoJSON.FeatureCollection,{
+    interactive:false,style:{renderer,fill:false,color,weight}
+   }).addTo(m)
+   outline('#ffffff',5)
+   const district=outline('#0369a1',3).getBounds()
+   const selected=L.latLngBounds([])
    const shown=forests?.filter(f=>visible(f,flags))||[]
    const title=village||'ตำบลบ่อหลวง'
    for(const f of shown)L.geoJSON(f.geom,{interactive:false,style:{color:colour(f),weight:2,dashArray:f.kind==='reference'?'6 5':undefined,fillOpacity:f.kind==='reference'?0:.18}}).addTo(m)
@@ -41,9 +52,10 @@ export default function Scene({village,select,rows,counts,hot,burn,flags,sky,bas
    for(const z of zones){
     const name=villageName(z),active=name===village
     const layer=L.geoJSON(z.feature as GeoJSON.Feature,{bubblingMouseEvents:false,style:{color:road?'#115e59':'#fee66b',weight:active?3:1.4,fillOpacity:active?.18:counts[name]?.24:.035,fillColor:counts[name]?'#ea580c':'#0d9488'}})
-    if(!village||active)bounds.extend(layer.getBounds())
+    if(active)selected.extend(layer.getBounds())
     if(flags.zone)layer.bindTooltip(name+' · ยืนยัน '+(counts[name]||0)+' เหตุ').on('click',e=>inspect(e.latlng,name)).addTo(m)
    }
+   const bounds=selected.isValid()?selected:district
    const fit=()=>{if(bounds.isValid())m.fitBounds(bounds,{padding:[13,13],animate:false})}
    if(view.current?.area===village)m.setView(view.current.center,view.current.zoom)
    else fit()
@@ -79,7 +91,14 @@ export default function Scene({village,select,rows,counts,hot,burn,flags,sky,bas
     box.prepend(arrow)
     L.marker([18.1633,98.3744],{icon:L.divIcon({className:'',html:box,iconSize:[176,36]})}).bindPopup('Open-Meteo · แบบจำลอง ณ จุดอ้างอิงตำบล ลูกศรชี้ทิศที่ลมพัดไป').addTo(m)
    }
-   const resize=new ResizeObserver(()=>{m.invalidateSize({animate:false});if(!view.current||view.current.area!==village)fit()})
+   let size=m.getSize()
+   const resize=new ResizeObserver(()=>{
+    if(stop||!el.current?.clientWidth||!el.current.clientHeight)return
+    m.invalidateSize({animate:false})
+    const next=m.getSize()
+    if(!next.equals(size))fit()
+    size=next
+   })
    resize.observe(el.current)
    function adjust(){m.invalidateSize({animate:false});fit()}
    window.addEventListener('beforeprint',adjust);window.addEventListener('afterprint',adjust)
