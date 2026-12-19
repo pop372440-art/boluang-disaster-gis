@@ -27,7 +27,7 @@ export function bulletin(day:string,card:Card){
  const text=['เรียน นายกเทศมนตรีตำบลบ่อหลวง','ผู้อำนวยการศูนย์ อปพร. เทศบาลตำบลบ่อหลวง',
  'สรุปเช้า '+title+' รอบ 07.00 น.','จุดความร้อนในเขต '+count,...areas.slice(0,3),status,
  'PM2.5 เฉลี่ย 24 ชม. '+(mean?mean+' µg/m³ (แบบจำลอง CAMS)':'ข้อมูลไม่ครบ'),'จึงเรียนมาเพื่อโปรดทราบ'].join('\n')
- const url=base+'/api/fire/infographic?day='+day
+ const url=base+'/api/fire/infographic?day='+day+'&v=2'
  return {title,start:date(windowFor(end).start),count,areas,dust,time,mean,month,last,status,
  messages:[{type:'text',text},{type:'image',originalContentUrl:url,previewImageUrl:url+'&size=small'},card]}
 }

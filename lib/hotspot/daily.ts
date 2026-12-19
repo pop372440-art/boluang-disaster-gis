@@ -79,7 +79,8 @@ export function dailyCard(now:number,rows:DailyPoint[]|null,missions:MissionStat
  const actions=points.length?[
   button('รับภารกิจ',single?.id?'/patrol?hotspot='+single.id:report+'&format=patrol',green),
   button(single?'เปิด Google Maps':'เลือกจุดใน Google Maps',report+'&format=maps'),
-  {type:'box',layout:'horizontal',contents:[button('โหลด Excel',report+'&format=xlsx'),button('โหลด KML',report+'&format=kml')]}
+  {type:'box',layout:'horizontal',contents:[button('โหลด Excel',report+'&format=xlsx'),button('โหลด KML',report+'&format=kml')]},
+  button('เปิดแผนที่ GIS',gis)
  ]:[button('เปิดแผนที่ GIS',gis)]
  const map=base+'/api/fire/map?day='+key
  return {type:'flex',altText:'บ่อหลวง · '+date(end)+' · จุดความร้อน '+count+' · PM2.5 '+dust+detail,contents:{type:'bubble',size:'mega',

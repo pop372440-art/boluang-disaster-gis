@@ -1,3 +1,4 @@
+import {satelliteName} from './record.ts'
 import sharp from 'sharp'
 import path from 'node:path'
 import {villageContexts,containsPoint} from '../gis/area-context.ts'
@@ -28,7 +29,7 @@ const pic=(x:number,y:number,w:number,h:number,buf:Buffer)=>s+='<image x="'+x+'"
 const logo=await sharp(path.join(process.cwd(),'public/Logogis3.png')).resize(200,200).composite([{input:Buffer.from('<svg width="200" height="200"><circle cx="100" cy="100" r="98" fill="white"/></svg>'),blend:'dest-in'}]).png().toBuffer()
 const svg=(x:number,y:number)=>Buffer.from('<svg width="'+x+'" height="'+y+'" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'+s+'</svg>')
 function flame(x:number,y:number){s+='<g transform="translate('+x+' '+y+')"><circle r="27" fill="#f45820" stroke="white" stroke-width="4"/><path fill="white" d="M-4 -18 Q-1 -12 -9 -5 C-23 13 1 23 11 11 Q19 3 8 -9 L6 -2 Q5 -12 -4 -18"/><path fill="#ffab24" d="M0 0 Q-11 12 0 14 Q10 12 0 0"/></g>'}
-box(0,0,1200,1570,'#f1f6f0')
+box(0,0,1200,1752,'#f1f6f0')
 box(0,0,1200,205,navy);pic(37,27,104,104,logo)
 txt(162,66,'เทศบาลตำบลบ่อหลวง  •  อำเภอฮอด  จังหวัดเชียงใหม่',30,gold)
 txt(160,128,'สถานการณ์จุดความร้อนและฝุ่น PM2.5',51,white)
@@ -84,8 +85,24 @@ for(const [i,j] of pts)dist=Math.min(dist,(i-u)**2+(j-q)**2)
 if(dist>best){best=dist;pos=[u,q]}}
 marks.push([...pos,n]);}
 
-for(const [x,y,n] of marks)txt(x,y+8,n,25,white,700,'middle')
 const matched=points&&info.count===points.length+' จุด'
+const pins=matched?points.map(p=>xy([+p.cells[4],+p.cells[3]])):[]
+// Offset the labels in the narrow central villages, leaving the coordinates untouched.
+const shifts:Record<number,number[]>={1:[-7,-6],2:[-21,-1],3:[1,7],4:[-9,1],5:[-28,16],6:[34,16],7:[-34,-2],8:[5,-31],9:[-4,-2],10:[-10,-1],11:[-1,-10]}
+for(const [x,y,n] of marks){
+ const v=zones.find(z=>Number(z.feature.properties.moo)===n)!
+ const [dx,dy]=shifts[n]??[0,0]
+ const label=n+' '+v.name.replace(/^บ้าน/,'')
+ const cx=x+dx
+ const candidates=[0,-30,30,-52,52].map(offset=>y+dy+offset).filter(q=>
+  containsPoint([(cx-839)/(.95*k)+a+w/(2*.95),b-h/2-(q-679)/k],v.feature.geometry))
+ const cy=candidates.find(q=>pins.every(([px,py])=>Math.abs(px-cx)>label.length*6+16||Math.abs(py-q)>32))??candidates[0]??y
+ const color=points?.some(p=>p.village?.endsWith('หมู่ '+n))?'#793e14':'#073b31'
+ s+='<g stroke="'+color+'" stroke-width="6" stroke-linejoin="round">'
+ txt(cx,cy+8,label,21,white,700,'middle')
+ s+='</g>'
+ txt(cx,cy+8,label,21,white,700,'middle')
+}
 if(matched)for(const p of points){
  const [x,y]=xy([+p.cells[4],+p.cells[3]])
  s+='<g transform="translate('+x+' '+y+') scale(.72)">'
@@ -107,7 +124,19 @@ for(const [x,label,num] of [[612,info.time?'เวลา '+info.time+' น.':'�
  if(num)txt(x,1392,'µg/m³',30,'#06445d',700,'middle')
 }
 txt(45,1475,'รอบข้อมูล '+info.start+' 07.00 น. ถึงก่อน '+info.title+' 07.00 น.  •  เวลาไทย',25,grey)
-box(0,1500,1200,92,navy)
-txt(600,1558,'โดย ศูนย์อำนวยการเฉพาะกิจป้องกันและควบคุมไฟป่าและฝุ่นละออง ตำบลบ่อหลวง',27,white,700,'middle')
-return sharp(svg(1200,1592)).resize(small?600:1200).jpeg({quality:small?82:93}).toBuffer()
+const sources=new Set<string>(),sensors=new Set<string>()
+for(const p of matched?points:[]){
+ const sensor=satelliteName(p.cells[7]||'')
+ const known=['NOAA-20','NOAA-21','Suomi NPP'].includes(sensor)?sensor:''
+ sources.add(/FIRMS/i.test(p.origin)?'NASA FIRMS':/GISTDA/i.test(p.origin)?'GISTDA':'ทะเบียนดาวเทียมเทศบาล')
+ if(known)sensors.add(known)
+}
+box(44,1501,1112,2,'#c9d9d1')
+txt(45,1542,'แหล่งข้อมูล',26)
+txt(218,1542,'จุดความร้อนในรอบนี้  •  '+([...sources,...sensors].join(' / ')||'ทะเบียนดาวเทียมเทศบาลตำบลบ่อหลวง'),21,grey)
+txt(218,1580,'ยอดสะสม  •  NASA FIRMS VIIRS (NOAA-20)     |     PM2.5  •  แบบจำลอง Open-Meteo CAMS',21,grey)
+txt(218,1618,'แนวเขตอ้างอิง  •  บ่อหลวง GIS เทศบาลตำบลบ่อหลวง',21,grey)
+box(0,1660,1200,92,navy)
+txt(600,1718,'โดย ศูนย์อำนวยการเฉพาะกิจป้องกันและควบคุมไฟป่าและฝุ่นละออง ตำบลบ่อหลวง',27,white,700,'middle')
+return sharp(svg(1200,1752)).resize(small?600:1200).jpeg({quality:small?82:93}).toBuffer()
 }

@@ -30,3 +30,12 @@ test('month ranking respects boundary, cutoff and stored total',()=>{
  assert.deepEqual(rankings(points,now,1),[['บ้านแม่หืด หมู่ 13',1]])
  assert.deepEqual(rankings(points,now,2),[])
 })
+test('local detections retain GIS, PM, executive and operational actions, outside points stay excluded',()=>{
+ const p={event_key:'a',cells:['','','','18.22623','98.32635'],observed_at:new Date(now-3600000).toISOString(),village:'บ้านแม่หืด',origin:'NASA FIRMS'}
+ const outside={...p,event_key:'outside',cells:['','','','18.15261','98.20786']}
+ for(const rows of [[],[outside],[p],[p,{...p,event_key:'b'}]]){
+  const card=JSON.stringify(dailyCard(now,rows,[],undefined,true))
+  for(const target of ['/?layer=hotspot','/center/executive','/center/environment'])assert.ok(card.includes(target))
+  for(const format of ['maps','patrol','xlsx','kml'])assert.equal(card.includes('&format='+format),rows.includes(p))
+ }
+})
