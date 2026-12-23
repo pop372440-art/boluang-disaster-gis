@@ -60,6 +60,7 @@ export default function PatrolPage(){
  const [offline,setOffline]=useState(false),[syncNote,setSyncNote]=useState('')
  const [resumeId,setResumeId]=useState(''),[draftId,setDraftId]=useState('')
  const syncing=useRef(false)
+ const [samples,setSamples]=useState<Patrol[]>([])
  const [list,setList]=useState<Patrol[]>([]),[role,setRole]=useState(''),[msg,setMsg]=useState('กำลังตรวจสอบสิทธิ์…')
  const [offset,setOffset]=useState(0),[count,setCount]=useState(0),[busy,setBusy]=useState(false)
  const [lat,setLat]=useState(''),[lng,setLng]=useState(''),[time,setTime]=useState('')
@@ -354,12 +355,12 @@ export default function PatrolPage(){
  return <main className={'min-h-screen bg-slate-50 text-slate-900 '+(role&&role!=='viewer'?'patrol-work':'')}>
  {working?<PatrolMenu offline={offline} field={field} count={local.length} busy={busy} status={autosave.status} overview={openMap} leave={leave}/>:<header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 p-5">
  <Link href="/" className="font-bold text-teal-800">← แผนที่บ่อหลวง</Link>
- {role?<Link className={btn} href={adminLink}>ระบบเจ้าหน้าที่</Link>:null}</div></header>}
+<a href="/patrol/training" target="_blank" rel="noopener noreferrer" className={btn}>ฝึกอบรม</a> {role?<Link className={btn} href={adminLink}>ระบบเจ้าหน้าที่</Link>:null}</div></header>}
  <div className="mx-auto max-w-6xl space-y-4 px-3 pt-4 pb-32 md:px-5">
  {working&&!changed&&latestDraft&&<button type="button" className="w-full rounded-xl border border-teal-300 bg-teal-50 p-3 text-left font-semibold text-teal-900" onClick={()=>restore(latestDraft)}>ทำต่อจากร่างล่าสุด · {latestDraft.values.area||'ยังไม่เลือกจุด'} · {latestDraft.values.time}</button>}
  {role&&role!=='viewer'?<div className="flex flex-wrap items-center justify-between gap-2">
  <div><p className="text-sm font-semibold text-teal-800">เทศบาลตำบลบ่อหลวง · 13 หมู่บ้าน</p><h1 className="text-xl font-bold">ลาดตระเวนไฟป่า หมอกควัน และฝุ่นละออง</h1></div>
- <a href="#history" className="text-sm font-semibold text-teal-800 underline">ประวัติภารกิจ ({count})</a></div>:<section className="rounded-2xl bg-teal-900 p-6 text-white">
+ <a href="/patrol/training" target="_blank" rel="noopener noreferrer" className={btn}>ฝึกอบรม</a><button type="button" onClick={()=>jumpTo("history")} className="text-sm font-semibold text-teal-800 underline">ประวัติภารกิจ ({count})</button></div>:<section className="rounded-2xl bg-teal-900 p-6 text-white">
  <p className="text-sm font-semibold text-teal-100">เทศบาลตำบลบ่อหลวง · ศูนย์บัญชาการเหตุการณ์อำเภอฮอด (ส่วนหน้า)</p>
  <h1 className="my-2 text-2xl font-bold md:text-3xl">ลาดตระเวนไฟป่า หมอกควัน และฝุ่นละออง</h1>
  <p>สำหรับทีมอาสาดับไฟป่า 13 หมู่บ้าน</p></section>}
@@ -369,7 +370,7 @@ export default function PatrolPage(){
  {field&&offline&&!!key&&!current&&<p className="rounded bg-amber-50 p-3">ยังไม่ได้รับงานที่ศูนย์ · เมื่อออนไลน์ระบบจะตรวจสิทธิ์รับงานก่อนส่งรายงาน</p>}
   {role&&role!=='viewer'&&<Readiness blocked={blocked} offline={offline} busy={busy} photo={!!preview} revision={[version,leader,size,area,!!result.trim(),time].join(':')}/>}
  {role&&<div className="space-y-4">
- {role!=='viewer'&&<div className="min-w-0"><LocationPanel overview={overview} closeOverview={closeMap} offline={offline} board={board} current={current} update={update} mode={mode} switchMode={value=>{setMode(value);clearPoint()}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
+ {role!=='viewer'&&<div className="min-w-0"><LocationPanel records={list} overview={overview} closeOverview={closeMap} offline={offline} board={board} current={current} update={update} mode={mode} switchMode={value=>{setMode(value);clearPoint()}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
  {role&&<MissionBoard board={board} resume={resume} reload={()=>void update().catch(notice)}/>}
  {role&&role!=='viewer'&&<><section id="local-jobs" className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-sm">
  <div className="flex items-center justify-between"><strong>{offline?'ออฟไลน์ · เก็บบนเครื่อง':'รายการในเครื่อง'} ({local.length})</strong><button type="button" className="min-h-10 font-bold text-teal-800 underline" disabled={busy||!board.uid} onClick={draft}>เก็บร่างพร้อมภาพ</button></div>
@@ -436,7 +437,7 @@ export default function PatrolPage(){
  <p>{offline?'เมื่อออนไลน์และเปิดหน้านี้ ระบบจะส่งภาพและรายงานถึง':'รายงานพร้อมภาพส่งทันทีถึง'} {groups.fire} และ {groups.village} เฉพาะกลุ่มสิงห์ไฟจะได้รับลิงก์พิกัด</p>
  <p>หลีกเลี่ยงใบหน้า เบอร์โทร และข้อมูลส่วนบุคคลในภาพและข้อความ <Link href="/privacy" target="_blank" className="underline">นโยบายความเป็นส่วนตัว</Link></p></div>
  </form>}
- <section id="history" className="min-w-0 space-y-3 lg:col-span-2"><h2 className="text-xl font-bold">ประวัติภารกิจ · {count} รายการ</h2>
+ <details id="history" className="min-w-0 space-y-3 lg:col-span-2"><summary className="cursor-pointer rounded-xl border border-slate-200 bg-white p-4 font-bold">ประวัติภารกิจ · {count} รายการ</summary>
  {!count&&<p>ยังไม่มีการบันทึกภารกิจ</p>}
  {list.map(p=><article key={p.id} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5 wrap-anywhere">
  <p className="text-sm font-semibold text-teal-800">เลขภารกิจ {p.id.slice(0,12).toUpperCase()}</p><h3 className="text-lg font-bold">{p.area}</h3>
@@ -447,6 +448,11 @@ export default function PatrolPage(){
  <button className={btn} onClick={async()=>{try{const d=await api('GET',undefined,'?photo='+p.id);await Swal.fire({imageUrl:'data:image/jpeg;base64,'+d.photo,imageAlt:'ภาพภารกิจ',confirmButtonText:'ปิด'})}catch(e){await notice(e)}}}>ดูรูปภาพ</button></div>
  {(['fire','village'] as const).map(k=><p key={k} className="text-sm">{groups[k]} · {(k==='fire'?p.fire_sent:p.village_sent)?'LINE รับแล้ว':p.auto_send?'ยังไม่ยืนยันการส่ง':'รายงานเดิม'}</p>)}
  {p.auto_send&&(!p.fire_sent||!p.village_sent)&&(role==='approver'||role==='admin')&&<button className={btn} disabled={busy} onClick={()=>retry(p)}>ลองส่งกลุ่มที่ค้างอีกครั้ง</button>}</article>)}
- <div className="flex gap-3">{offset>0&&<button className={btn} onClick={()=>load(offset-10)}>ก่อนหน้า</button>}{offset+10<count&&<button className={btn} onClick={()=>load(offset+10)}>ถัดไป</button>}</div></section></div>}
+ <div className="flex gap-3">{offset>0&&<button className={btn} onClick={()=>load(offset-10)}>ก่อนหน้า</button>}{offset+10<count&&<button className={btn} onClick={()=>load(offset+10)}>ถัดไป</button>}</div>
+ {(role==='admin'||role==='approver')&&<details onToggle={async e=>{
+ if(e.currentTarget.open)try{setSamples((await api('GET',undefined,'?mode=samples')).data)}catch(err){await notice(err)}
+ }}><summary className="cursor-pointer p-3 text-amber-900">ข้อมูลทดสอบเดิม · อ่านอย่างเดียว</summary>
+ {samples.map(p=><p key={p.id}>{p.area} · {p.id.slice(0,12)} · {p.result}</p>)}</details>}
+ </details></div>}
  </div></main>
 }

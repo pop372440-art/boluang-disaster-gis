@@ -1,3 +1,5 @@
+const samples=['41bb9f9a-98c1-4c16-8900-6a7e134f9a3a','ad0b9fc4-0c94-4dd2-8e90-69052fc1ce7b']
+const excluded='('+samples.join(',')+')'
 import {patrolAccess} from '@/lib/staff/device'
 import {nearby,outcome} from '@/lib/staff/missions'
 import {assessment} from '@/lib/hotspot/boundary'
@@ -29,6 +31,10 @@ export async function GET(req:Request){
   }
   const offset=Math.max(0,Number(params.get('offset'))||0)
   const query=client.from('fire_patrols').select('id,mission_id,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent',{count:'exact'}).order('occurred_at',{ascending:false}).order('id').range(offset,offset+9)
+  if(params.get('mode')==='samples'){
+   if(device||!['approver','admin'].includes(role))return bad('ไม่มีสิทธิ์')
+   query.in('id',samples)
+  }else query.not('id','in',excluded)
   if(device)query.eq('created_by',user.id)
   const {data,error,count}=await query
   if(error)throw error
@@ -62,6 +68,7 @@ export async function POST(req:Request){
   const id=get('submission')
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return bad('กรุณาโหลดหน้าใหม่')
   if(get('account')&&get('account')!==user.id)return bad('บัญชีไม่ตรงกับผู้บันทึก')
+  if(samples.includes(id.toLowerCase()))return bad('ข้อมูลฝึกอบรม')
   const previous=await client.from('fire_patrols').select(columns).eq('id',id).eq('created_by',user.id).maybeSingle()
   if(previous.error)throw previous.error
   if(previous.data)return json({ok:true,...await dispatch(client,user.id,previous.data)})
@@ -73,7 +80,7 @@ export async function POST(req:Request){
    if(m.target?.extra?.reference)field_data.reference=m.target.extra.reference
   }else if(field_data.source==='ประชาชนแจ้งเหตุ'||(field_data.source==='ดาวเทียม'&&(!assessment(lat,lng).inside||get('event'))))return bad('กรุณารับภารกิจก่อนส่ง')
   if(get('confirmed')!=='yes'){
-   const {data:recent,error:err}=await client.from('fire_patrols').select('id,mission_id,area,lat,lng,occurred_at,result').gte('occurred_at',new Date(+date-1800000).toISOString()).lte('occurred_at',new Date(+date+1800000).toISOString()).gte('lat',lat-0.001).lte('lat',lat+0.001).order('occurred_at',{ascending:false})
+   const {data:recent,error:err}=await client.from('fire_patrols').select('id,mission_id,area,lat,lng,occurred_at,result').not('id','in',excluded).gte('occurred_at',new Date(+date-1800000).toISOString()).lte('occurred_at',new Date(+date+1800000).toISOString()).gte('lat',lat-0.001).lte('lat',lat+0.001).order('occurred_at',{ascending:false})
    if(err)throw err
    const match=recent.find(p=>(!mission_id||p.mission_id!==mission_id)&&nearby(lat,lng,p.lat,p.lng)<=100)
    if(match)return json({duplicate:{area:match.area,when:match.occurred_at,distance:nearby(lat,lng,match.lat,match.lng),result:device?'ตรวจสอบกับทีมก่อนส่ง':match.result.slice(0,100)}})
@@ -90,6 +97,7 @@ type Client=Awaited<ReturnType<typeof authenticateStaff>>['client']
 type RecordRow=Patrol & {share_photo:boolean;fire_key:string;village_key:string}
 const columns='id,share_photo,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent,fire_key,village_key'
 async function dispatch(client:Client,actor:string,p:RecordRow){
+ if(samples.includes(p.id.toLowerCase()))throw Error("ข้อมูลฝึกอบรม")
  const result={fire:p.fire_sent?'รับแล้ว':'ยังไม่ยืนยัน',village:p.village_sent?'รับแล้ว':'ยังไม่ยืนยัน'}
  if(p.field_data?.source==='ดาวเทียม'&&!assessment(p.lat,p.lng).inside)return {fire:'นอกเขต · งดส่ง',village:'นอกเขต · งดส่ง'}
  if(p.fire_sent&&p.village_sent)return result
@@ -129,6 +137,7 @@ export async function PATCH(req:Request){
  try{
   const {client,user}=await authenticateStaff(req,{minimumRole:'approver'})
   const {id}=await req.json()
+  if(typeof id!=='string'||samples.includes(id.toLowerCase()))return bad('ข้อมูลฝึกอบรม')
   const {data:p}=await client.from('fire_patrols').select(columns).eq('id',id).eq('auto_send',true).single()
   if(!p)return bad('ไม่พบรายการส่งอัตโนมัติ')
   return json(await dispatch(client,user.id,p))

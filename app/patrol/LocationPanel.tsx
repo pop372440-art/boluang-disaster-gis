@@ -1,4 +1,5 @@
 'use client'
+import type {Patrol} from '@/lib/staff/patrol'
 import {assessment} from '@/lib/hotspot/boundary'
 import {eventKey,active,type Mission} from '@/lib/staff/missions'
 import {Claim,type Board} from './FieldTools'
@@ -15,8 +16,8 @@ import blocks from '../../public/geojson/block.json'
 const MapView=dynamic(()=>import('./PatrolMap'),{ssr:false,loading:()=><p>กำลังเปิดแผนที่…</p>})
 export const villages=villageContexts(blocks)
 type Row=Record<string,unknown>
-type Props={overview:boolean;closeOverview:()=>void;offline:boolean;board:Board;current?:Mission;update:(id?:string)=>Promise<void>;mode:string;switchMode:(m:string)=>void;selected:Target|null;pick:(t:Target)=>void;reports:()=>Promise<Row[]>;busy:boolean}
-export default function LocationPanel({overview,closeOverview,offline,board,current,update,mode,switchMode,selected,pick,reports,busy}:Props){
+type Props={records?:Patrol[];overview:boolean;closeOverview:()=>void;offline:boolean;board:Board;current?:Mission;update:(id?:string)=>Promise<void>;mode:string;switchMode:(m:string)=>void;selected:Target|null;pick:(t:Target)=>void;reports:()=>Promise<Row[]>;busy:boolean}
+export default function LocationPanel({records,overview,closeOverview,offline,board,current,update,mode,switchMode,selected,pick,reports,busy}:Props){
  const dialog=useRef<HTMLDialogElement>(null)
  useEffect(()=>{
   if(!overview)return
@@ -188,7 +189,7 @@ export default function LocationPanel({overview,closeOverview,offline,board,curr
  {error&&<p role="alert" className="text-rose-800">{error}</p>}
  <p className="text-sm text-slate-700">{hint} · ระบบเติมชื่อหมู่บ้านตามขอบเขตให้เอง</p>
  <div className={'patrol-map'+(expanded?' expanded':'')}>
- <MapView villages={villages} selected={village?.id??''} point={selected} targets={visible} choose={choose}/>
+ <MapView records={records} villages={villages} selected={village?.id??''} point={selected} targets={visible} choose={choose}/>
  {!selected&&<div className="pointer-events-none absolute left-1/2 top-4 z-[801] hidden -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white/95 px-5 py-2.5 text-sm font-bold text-slate-700 shadow xl:flex">
  <svg aria-hidden="true" className="size-5 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z"/><circle cx="12" cy="10" r="3"/></svg>
  เลื่อนแผนที่เพื่อปักหมุด</div>}
@@ -201,7 +202,7 @@ export default function LocationPanel({overview,closeOverview,offline,board,curr
  <div className="px-3 py-2 text-center text-sm font-semibold">ภาพรวมบ่อหลวง · ดูอย่างเดียว{offline?' · ออฟไลน์':''}
  <p className="text-xs text-slate-600">จุดสีน้ำเงิน ประชาชนแจ้งเหตุ · จุดสีส้ม/แดง ดาวเทียม{selected?' · วงเล็ก จุดที่เลือก':''}</p></div>
  <div className="relative isolate min-h-0 flex-1 [&_.leaflet-container]:h-full">
- <MapView overview villages={villages} selected={village?.id??''} point={selected} targets={[...calls,...hot]} choose={()=>{}}/>
+ <MapView records={records} overview villages={villages} selected={village?.id??''} point={selected} targets={[...calls,...hot]} choose={()=>{}}/>
  </div>
  <div className="p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
  <button type="button" className="min-h-14 w-full rounded-xl bg-teal-700 text-lg font-bold text-white" onClick={closeOverview}>← กลับไปปฏิบัติภารกิจ</button>
