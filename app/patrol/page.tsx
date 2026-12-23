@@ -26,7 +26,7 @@ const loadReports=async()=> (await api('GET',undefined,'?mode=targets')).targets
 const notice=(e:unknown)=>Swal.fire({icon:'error',title:'ตรวจสอบรายการ',text:e instanceof Error?e.message:'กรุณาลองอีกครั้ง'})
 const btn='inline-flex min-h-11 items-center justify-center rounded-xl border border-teal-700 px-4 py-2 font-semibold text-teal-900 hover:bg-teal-50 disabled:opacity-60'
 const now=()=>new Date(Date.now()+7*3600000).toISOString().slice(0,16)
-async function compose(files:File[]){
+async function compose(files:File[],max=1440,quality=0.88){
  const canvas=document.createElement('canvas')
  const ctx=canvas.getContext('2d')
  if(!ctx)throw Error('อุปกรณ์นี้ไม่รองรับการรวมภาพ')
@@ -34,7 +34,7 @@ async function compose(files:File[]){
   const img=await createImageBitmap(file)
   try{
    if(!i){
-    const ratio=Math.min(1,1440/Math.max(img.width,img.height))
+    const ratio=Math.min(1,max/Math.max(img.width,img.height))
     canvas.width=files.length===1?Math.round(img.width*ratio):1440
     canvas.height=files.length===1?Math.round(img.height*ratio):1440
     ctx.fillStyle='#f1f5f9'
@@ -51,7 +51,7 @@ async function compose(files:File[]){
    ctx.drawImage(img,left+(width-w)/2,y+(height-h)/2,w,h)
   }finally{img.close()}
  }
- return new Promise<Blob>((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(Error('ย่อภาพไม่ได้')),'image/jpeg',0.88))
+ return new Promise<Blob>((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(Error('ย่อภาพไม่ได้')),'image/jpeg',quality))
 }
 export default function PatrolPage(){
  const [field,setField]=useState(false)
@@ -127,7 +127,7 @@ export default function PatrolPage(){
  }
  async function feedback(d:{fire:string;village:string},id:string){
   const ok=d.fire==='รับแล้ว'&&d.village==='รับแล้ว'
-  await Swal.fire({title:ok?'บันทึกแล้ว · LINE รับครบ 2 กลุ่ม':'บันทึกแล้ว · ตรวจสถานะ LINE',icon:ok?'success':'warning',text:'เลขภารกิจ '+id.slice(0,12).toUpperCase()+'\n'+groups.fire+' — '+d.fire+'\n'+groups.village+' — '+d.village,customClass:{htmlContainer:'whitespace-pre-line'},confirmButtonText:'ปิด'})
+  await Swal.fire({title:ok?'บันทึกแล้ว · LINE รับครบ 2 กลุ่ม':'บันทึกแล้ว · ตรวจสถานะ LINE',icon:ok?'success':'warning',text:'บันทึกฐานข้อมูลแล้ว ไม่ต้องส่งซ้ำ\nGoogle Drive — ยังไม่ยืนยันการสำรอง\nเลขภารกิจ '+id.slice(0,12).toUpperCase()+'\n'+groups.fire+' — '+d.fire+'\n'+groups.village+' — '+d.village,customClass:{htmlContainer:'whitespace-pre-line'},confirmButtonText:'ปิด'})
  }
  async function update(id?:string){
   const fresh:Board=await missions()
@@ -153,6 +153,15 @@ export default function PatrolPage(){
  },[role])
  async function submitJob(job:LocalJob){
   const form=toForm(job)
+  if(job.files && job.files.length>1){
+   const budget=Math.min(690000,Math.floor((4050000-(job.photo?.size??0))/job.files.length))
+   for(const file of job.files){
+    let image=await compose([file],1440,0.84)
+    for(const size of [1200,960,720,480])if(image.size>budget)image=await compose([file],size,0.74)
+    if(image.size>budget)throw Error('ภาพรวมมีขนาดใหญ่เกินไป กรุณาลดจำนวนภาพ')
+    form.append('evidence',image,'image.jpg')
+   }
+  }
   if(device()&&job.values.event&&!job.mission){
    const body={action:'claim',key:job.values.event}
    let claim=await missions(body)
@@ -206,7 +215,7 @@ export default function PatrolPage(){
   const values:Record<string,string>={}
   new FormData(form).forEach((v,k)=>{if(typeof v==='string')values[k]=v})
   values.mission=current?.id||'';values.event=selected?eventKey(selected):'';values.share_photo='yes'
-  return {uid:board.uid,id:submission.current||draftId||crypto.randomUUID(),target:selected,mission:current?.id,values,...(queued?{photo:preview?.blob}:{files:photos}),queued,created:Date.now()}
+  return {uid:board.uid,id:submission.current||draftId||crypto.randomUUID(),target:selected,mission:current?.id,values,...(queued?{photo:preview?.blob,files:photos}:{files:photos}),queued,created:Date.now()}
  }
  async function draft(){
   try{
@@ -446,6 +455,7 @@ export default function PatrolPage(){
  <p>ผลการตรวจ · {p.result}</p>{p.obstacles&&<p>อุปสรรค · {p.obstacles}</p>}
  <div className="flex flex-wrap gap-3"><a className={btn} href={'https://www.google.com/maps?q='+p.lat+','+p.lng} target="_blank" rel="noreferrer">ดูพิกัด</a>
  <button className={btn} onClick={async()=>{try{const d=await api('GET',undefined,'?photo='+p.id);await Swal.fire({imageUrl:'data:image/jpeg;base64,'+d.photo,imageAlt:'ภาพภารกิจ',confirmButtonText:'ปิด'})}catch(e){await notice(e)}}}>ดูรูปภาพ</button></div>
+ <p className="text-sm text-slate-700">Google Drive · ยังไม่ยืนยันการสำรอง</p>
  {(['fire','village'] as const).map(k=><p key={k} className="text-sm">{groups[k]} · {(k==='fire'?p.fire_sent:p.village_sent)?'LINE รับแล้ว':p.auto_send?'ยังไม่ยืนยันการส่ง':'รายงานเดิม'}</p>)}
  {p.auto_send&&(!p.fire_sent||!p.village_sent)&&(role==='approver'||role==='admin')&&<button className={btn} disabled={busy} onClick={()=>retry(p)}>ลองส่งกลุ่มที่ค้างอีกครั้ง</button>}</article>)}
  <div className="flex gap-3">{offset>0&&<button className={btn} onClick={()=>load(offset-10)}>ก่อนหน้า</button>}{offset+10<count&&<button className={btn} onClick={()=>load(offset+10)}>ถัดไป</button>}</div>
