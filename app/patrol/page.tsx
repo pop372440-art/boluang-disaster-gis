@@ -56,6 +56,8 @@ async function compose(files:File[],max=1440,quality=0.88){
 export default function PatrolPage(){
  const [field,setField]=useState(false)
  const [board,setBoard]=useState<Board>(empty),[local,setLocal]=useState<LocalJob[]>([])
+ const [teamMoo,setMoo]=useState(1),[members,setMembers]=useState<{id:string;label:string}[]>([]),[picked,setPicked]=useState<string[]>([])
+ const [begin,setBegin]=useState(''),[finish,setFinish]=useState(''),[rosterNote,setRosterNote]=useState('')
  const [leader,setLeader]=useState(''),[size,setSize]=useState('1')
  const [offline,setOffline]=useState(false),[syncNote,setSyncNote]=useState('')
  const [resumeId,setResumeId]=useState(''),[draftId,setDraftId]=useState('')
@@ -238,12 +240,14 @@ export default function PatrolPage(){
   const extra=Object.fromEntries(Object.keys(fields).slice(2).filter(k=>v[k]).map(k=>[k,v[k]]))
   setSelected(item.target?{...item.target,extra:{...item.target.extra,...extra}}:null)
   setAreaOverride(v.area||null);setResumeId(item.mission||'')
+  setPicked(v.rosterIds?v.rosterIds.split(','):[]);setMoo(Number(v.teamMoo)||device()?.moo||1);setBegin(v.shiftStart||'');setFinish(v.shiftEnd||'')
   setLeader(v.leader||'');setSize(v.team_size||'1');setTime(v.time||now())
   setDamage(v.damage_rai||'');setResult(v.result||'');setObstacles(v.obstacles||'')
   setPrevious([]);setPreview(null);setPhotos(item.files??(item.photo?[new File([item.photo],'draft.jpg',{type:'image/jpeg'})]:[]))
   requestAnimationFrame(()=>jumpTo('patrol-form'))
  }
  function resetForm(form:HTMLFormElement){
+  setPicked([]);setBegin('');setFinish('');setSize('1')
   autosave.cancel();setEdited(false);setPreview(null)
   setAreaOverride(null);submission.current='';setDraftId('');setResumeId('')
   setPrevious([]);setDamage('');setResult('');setObstacles('');setAttempted(false)
@@ -264,6 +268,7 @@ export default function PatrolPage(){
    // Drain draft writes before replacing this ID with a confirmed offline job.
    autosave.cancel()
    await autosave.pending.current
+   if(picked.length&&(!begin||!finish||begin>=finish||finish>now()))throw Error('ตรวจเวลาเริ่มและสิ้นสุด ต้องไม่เกินเวลาปัจจุบัน')
    const item=snapshot(form,true)
    submission.current=item.id
    let d
@@ -330,8 +335,15 @@ export default function PatrolPage(){
  const [edited,setEdited]=useState(false)
  const [overview,setOverview]=useState(false)
  const working=!!role&&role!=='viewer'
+ useEffect(()=>{
+  if(!working)return
+  let live=true
+  setMembers([]);setRosterNote('กำลังโหลดรายชื่อ…')
+  api('GET',undefined,'?roster='+teamMoo).then(d=>{if(live){setMoo(d.moo);setMembers(d.rows);setRosterNote(d.rows.length?'':'ยังไม่มีทะเบียน กรอกจำนวนคนได้')}}).catch(()=>{if(live)setRosterNote('โหลดทะเบียนไม่ได้ ใช้จำนวนคนหรือลองใหม่เมื่อออนไลน์')})
+  return ()=>{live=false}
+ },[working,teamMoo])
  const changed=!!(edited||selected||photos.length||result||obstacles||draftId)
- const autosave=useDraft(working?board.uid:'',changed,JSON.stringify([version,leader,size,time,area,result,damage,obstacles,current?.id,mode]),photos,()=>{
+ const autosave=useDraft(working?board.uid:'',changed,JSON.stringify([version,teamMoo,picked,begin,finish,leader,size,time,area,result,damage,obstacles,current?.id,mode]),photos,()=>{
   if(sending.current)throw Error('กำลังส่งรายงาน')
   const item=snapshot(document.getElementById('patrol-form') as HTMLFormElement,false)
   submission.current=item.id
@@ -399,7 +411,17 @@ export default function PatrolPage(){
  {attempted&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-amber-950">โปรดตรวจช่องที่ยังไม่ครบก่อนส่ง</p>}
  <label>ผู้รายงาน<input list="volunteers" name="leader" maxLength={300} required value={leader} placeholder="กรอกครั้งแรก · ระบบจะจำชื่อหลังบันทึก" onChange={e=>setLeader(e.target.value)}/></label>
  <datalist id="volunteers">{board.names.map((n,i)=><option key={i} value={n}/>)}</datalist>
- <div className="flex items-center justify-between gap-3"><strong>กำลังพล (นาย)</strong><div className="flex w-44 items-center gap-2"><button className={btn} type="button" aria-label="ลดกำลังพล" onClick={()=>setSize(String(Math.max(1,+size-1)))}>−</button><input aria-label="จำนวนกำลังพล" className="text-center" type="number" name="team_size" min="1" max="9999" value={size} onChange={e=>setSize(e.target.value)} required/><button className={btn} type="button" aria-label="เพิ่มกำลังพล" onClick={()=>setSize(String(Math.min(9999,+size+1)))}>+</button></div></div>
+ <div className="space-y-2 rounded-xl bg-teal-50 p-3">
+ <strong>ผู้ร่วมปฏิบัติงาน · หมู่ {teamMoo}</strong>
+ {!device()&&<select aria-label="หมู่ของชุดปฏิบัติการ" value={teamMoo} disabled={!!picked.length} onChange={e=>setMoo(+e.target.value)}>{Array.from({length:13},(_,i)=><option key={i} value={i+1}>หมู่ {i+1}</option>)}</select>}
+ <input type="hidden" name="teamMoo" value={teamMoo}/><input type="hidden" name="rosterIds" value={picked.join(',')}/>
+ <p>{rosterNote||'เลือกทุกคนที่ร่วมงาน รวมผู้รายงานถ้าลงพื้นที่'}</p>
+ <div className="max-h-56 overflow-auto">{members.map(m=><label key={m.id} className="flex min-h-11 items-center gap-3"><input style={{width:20,height:20}} type="checkbox" checked={picked.includes(m.id)} onChange={e=>{const ids=e.target.checked?[...picked,m.id]:picked.filter(x=>x!==m.id);setPicked(ids);setSize(String(ids.length||1))}}/>{m.label}</label>)}</div>
+ {!!picked.length&&<><strong>เลือก {picked.length} นาย</strong> <button type="button" className="underline" onClick={()=>{setPicked([]);setSize('1')}}>ล้างรายชื่อที่เลือก</button>
+ <label>เริ่มปฏิบัติงาน (ไทย)<input type="datetime-local" name="shiftStart" value={begin} onChange={e=>setBegin(e.target.value)}/></label>
+ <label>สิ้นสุด (ไทย)<input type="datetime-local" name="shiftEnd" value={finish} onChange={e=>setFinish(e.target.value)}/></label></>}
+ </div>
+ {picked.length?<input type="hidden" name="team_size" value={picked.length}/>:( <div className="flex items-center justify-between gap-3"><strong>กำลังพล (นาย)</strong><div className="flex w-44 items-center gap-2"><button className={btn} type="button" aria-label="ลดกำลังพล" onClick={()=>setSize(String(Math.max(1,+size-1)))}>−</button><input aria-label="จำนวนกำลังพล" className="text-center" type="number" name="team_size" min="1" max="9999" value={size} onChange={e=>setSize(e.target.value)} required/><button className={btn} type="button" aria-label="เพิ่มกำลังพล" onClick={()=>setSize(String(Math.min(9999,+size+1)))}>+</button></div></div>)}
  <label>วันและเวลาปฏิบัติงาน (เวลาไทย)<input type="datetime-local" name="time" value={time} onChange={e=>setTime(e.target.value)} required/></label>
 
 
