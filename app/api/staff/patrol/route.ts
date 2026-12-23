@@ -85,7 +85,17 @@ export async function POST(req:Request){
    const match=recent.find(p=>(!mission_id||p.mission_id!==mission_id)&&nearby(lat,lng,p.lat,p.lng)<=100)
    if(match)return json({duplicate:{area:match.area,when:match.occurred_at,distance:nearby(lat,lng,match.lat,match.lng),result:device?'ตรวจสอบกับทีมก่อนส่ง':match.result.slice(0,100)}})
   }
-  const {error}=await client.from('fire_patrols').insert({id,damage_rai,mission_id,outcome:outcome(result),share_photo:get('share_photo')==='yes',field_data,auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
+  const parts=f.getAll("evidence")
+  if(parts.length>5)return bad("แนบได้ไม่เกิน 5 ภาพ")
+  const images:string[]=[]
+  for(const part of parts){
+   if(!(part instanceof File)||part.size>700000)return bad("ภาพแยกใหญ่เกินไป")
+   try{const image=sharp(Buffer.from(await part.arrayBuffer()),{limitInputPixels:36000000})
+    if((await image.metadata()).format!=="jpeg")return bad("ภาพแยกต้องเป็น JPEG")
+    images.push((await image.rotate().resize(1440,1440,{fit:"inside",withoutEnlargement:true}).jpeg({quality:85}).toBuffer()).toString("base64"))
+   }catch{return bad("อ่านภาพแยกไม่ได้")}
+  }
+  const {error}=await client.from('fire_patrols').insert({id,damage_rai,mission_id,outcome:outcome(result),share_photo:get('share_photo')==='yes',field_data:{...field_data,_backup_images:images},auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
   if(error&&error.code!=='23505')throw error
   const {data:p}=await client.from('fire_patrols').select(columns).eq('id',id).eq('created_by',user.id).eq('auto_send',true).single()
   if(!p)return json({ok:true,fire:'ตรวจสอบประวัติ',village:'ตรวจสอบประวัติ'})
