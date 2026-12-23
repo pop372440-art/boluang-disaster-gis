@@ -13,7 +13,7 @@ async function fonts(){
   await sharp({text:{text:name==='NotoSans'?'A':'ก',fontfile,font:'Noto Sans Thai, Noto Sans Bold 30'}}).png().toBuffer()
  }
 }
-export async function infographic(info:ReturnType<typeof bulletin>,points:DailyPoint[]|null,small=false,ranks:[string,number][]=[] ){
+export async function infographic(info:ReturnType<typeof bulletin>,points:DailyPoint[]|null,small=false,ranks:[string,number][]=[],extra?:string[] ){
 await fonts()
 const escape=(t:string|number)=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const zones=villageContexts(blocks),ring=district.features[0].geometry.coordinates[0]
@@ -29,7 +29,7 @@ const pic=(x:number,y:number,w:number,h:number,buf:Buffer)=>s+='<image x="'+x+'"
 const logo=await sharp(path.join(process.cwd(),'public/Logogis3.png')).resize(200,200).composite([{input:Buffer.from('<svg width="200" height="200"><circle cx="100" cy="100" r="98" fill="white"/></svg>'),blend:'dest-in'}]).png().toBuffer()
 const svg=(x:number,y:number)=>Buffer.from('<svg width="'+x+'" height="'+y+'" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'+s+'</svg>')
 function flame(x:number,y:number){s+='<g transform="translate('+x+' '+y+')"><circle r="27" fill="#f45820" stroke="white" stroke-width="4"/><path fill="white" d="M-4 -18 Q-1 -12 -9 -5 C-23 13 1 23 11 11 Q19 3 8 -9 L6 -2 Q5 -12 -4 -18"/><path fill="#ffab24" d="M0 0 Q-11 12 0 14 Q10 12 0 0"/></g>'}
-box(0,0,1200,1752,'#f1f6f0')
+box(0,0,1200,extra?1934:1752,'#f1f6f0')
 box(0,0,1200,205,navy);pic(37,27,104,104,logo)
 txt(162,66,'เทศบาลตำบลบ่อหลวง  •  อำเภอฮอด  จังหวัดเชียงใหม่',30,gold)
 txt(160,128,'สถานการณ์จุดความร้อนและฝุ่น PM2.5',51,white)
@@ -123,6 +123,15 @@ for(const [x,label,num] of [[612,info.time?'เวลา '+info.time+' น.':'�
  txt(x,1346,num??'ไม่มีข้อมูล',num?70:36,'#00577a',700,'middle')
  if(num)txt(x,1392,'µg/m³',30,'#06445d',700,'middle')
 }
+if(extra){
+ box(34,1455,1132,132,white,20)
+ ;['อุณหภูมิ','ความชื้น','ความเร็วลม','รายงาน Patrol'].forEach((label,i)=>{
+ const x=186+276*i
+ txt(x,1503,label,26,grey,700,'middle')
+ txt(x,1556,extra[i],32,navy,700,'middle')
+ })
+ s+='<g transform="translate(0 182)">'
+}
 txt(45,1475,'รอบข้อมูล '+info.start+' 07.00 น. ถึงก่อน '+info.title+' 07.00 น.  •  เวลาไทย',25,grey)
 const sources=new Set<string>(),sensors=new Set<string>()
 for(const p of matched?points:[]){
@@ -135,8 +144,9 @@ box(44,1501,1112,2,'#c9d9d1')
 txt(45,1542,'แหล่งข้อมูล',26)
 txt(218,1542,'จุดความร้อนในรอบนี้  •  '+([...sources,...sensors].join(' / ')||'ทะเบียนดาวเทียมเทศบาลตำบลบ่อหลวง'),21,grey)
 txt(218,1580,'ยอดสะสม  •  NASA FIRMS VIIRS (NOAA-20)     |     PM2.5  •  แบบจำลอง Open-Meteo CAMS',21,grey)
-txt(218,1618,'แนวเขตอ้างอิง  •  บ่อหลวง GIS เทศบาลตำบลบ่อหลวง',21,grey)
+txt(218,1618,extra?'แนวเขต บ่อหลวง GIS   |   อากาศ 07.00 น. Open-Meteo   |   รายงานภาคสนาม Patrol':'แนวเขตอ้างอิง  •  บ่อหลวง GIS เทศบาลตำบลบ่อหลวง',21,grey)
 box(0,1660,1200,92,navy)
 txt(600,1718,'โดย ศูนย์อำนวยการเฉพาะกิจป้องกันและควบคุมไฟป่าและฝุ่นละออง ตำบลบ่อหลวง',27,white,700,'middle')
-return sharp(svg(1200,1752)).resize(small?600:1200).jpeg({quality:small?82:93}).toBuffer()
+if(extra)s+='</g>'
+return sharp(svg(1200,extra?1934:1752)).resize(small?600:1200).jpeg({quality:small?82:93}).toBuffer()
 }

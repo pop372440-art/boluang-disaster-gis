@@ -31,6 +31,7 @@ const PRIMARY_NAV = [
   { href: '/center', label: 'ศูนย์สถานการณ์', icon: 'chart' },
   { href: '/report', label: 'แจ้งเหตุ', icon: 'report' },
   { href: '/dashboard', label: 'สถิติการแจ้งเหตุ', icon: 'chart' },
+  { href: '/daily-report', label: 'รายงานประจำวัน', icon: 'chart' },
   { href: '/open-data', label: 'ข้อมูลเปิด', icon: 'download' },
 ] as const;
 
