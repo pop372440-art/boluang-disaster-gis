@@ -1,20 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { CSSProperties } from 'react';
 import Link from 'next/link';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import './dashboard.css';
 import {
   countBy,
   filterIncidents,
@@ -48,29 +36,21 @@ const EMPTY_FILTERS: DashboardFilters = {
   status: '',
 };
 
-const PIE_COLORS = ['#38bdf8', '#f97316', '#10b981', '#a78bfa', '#f43f5e', '#facc15'];
-
-const TOOLTIP_CONTENT_STYLE: CSSProperties = {
-  backgroundColor: '#020617',
-  border: '1px solid #38bdf8',
-  borderRadius: 12,
-  boxShadow: '0 12px 30px rgba(2, 6, 23, 0.55)',
-  color: '#f8fafc',
-  fontWeight: 700,
-  padding: '10px 12px',
-};
-
-const TOOLTIP_ITEM_STYLE: CSSProperties = {
-  color: '#f8fafc',
-  fontWeight: 700,
-};
-
-const TOOLTIP_WRAPPER_STYLE: CSSProperties = {
-  outline: 'none',
-  pointerEvents: 'none',
-  zIndex: 20,
-};
-
+const colors=['#087e78','#4164ac','#d8872c','#8d63b7','#c45665','#658699'];
+const paths={
+ map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16m6-14v16',
+ refresh:'M20 10a8 8 0 1 0-1 7 M20 4v6h-6',
+ reports:'M5 3h14v18H5z M9 8h6m-6 4h6m-6 4h3',
+ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2',
+ check:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M8 12l3 3 5-6',
+ rate:'M3 20h18M6 16v-4m6 4V8m6 8V4'
+}
+function Icon({name}:{name:keyof typeof paths}){
+ return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>
+}
+function thaiDay(offset:number){
+ return new Date(Date.now()+7*3600000-offset*86400000).toISOString().slice(0,10)
+}
 const dateTimeFormatter = new Intl.DateTimeFormat('th-TH', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -86,17 +66,8 @@ function uniqueSorted(values: string[]) {
   return Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, 'th'));
 }
 
-function statusPresentation(status: string) {
-  if (isResolvedStatus(status)) {
-    return { label: 'เสร็จสิ้น', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' };
-  }
-  if (status.includes('กำลัง') || status.includes('ระหว่าง')) {
-    return { label: 'กำลังดำเนินการ', className: 'border-orange-200 bg-orange-50 text-orange-700' };
-  }
-  return { label: status, className: 'border-sky-200 bg-sky-50 text-sky-700' };
-}
-
 export default function PublicDashboard() {
+  const [page,setPage]=useState(0);
   const [incidents, setIncidents] = useState<PublicIncident[]>([]);
   const [metadata, setMetadata] = useState<DashboardMetadata | null>(null);
   const [filters, setFilters] = useState<DashboardFilters>(EMPTY_FILTERS);
@@ -145,6 +116,7 @@ export default function PublicDashboard() {
   const hasFilters = Object.values(filters).some(Boolean);
 
   const updateFilter = (field: keyof DashboardFilters, value: string) => {
+    setPage(0);
     setFilters(current => ({ ...current, [field]: value }));
   };
 
@@ -157,143 +129,55 @@ export default function PublicDashboard() {
     );
   }
 
-  return (
-    <div className="bl-ui min-h-screen bg-white text-slate-900">
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white px-4 py-4 md:px-8">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl text-xl" aria-hidden="true">▥</div>
-            <div>
-              <h1 className="text-xl font-bold tracking-wide md:text-2xl">Public Dashboard</h1>
-              <p className="text-sm text-sky-700 md:text-base">สรุปข้อมูลการรับแจ้งเหตุสาธารณะ ตำบลบ่อหลวง</p>
-            </div>
-          </div>
-          <Link href="/" className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-base font-bold transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400">
-            ← กลับหน้าแผนที่หลัก
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-[1600px] space-y-7 px-4 py-7 md:px-10">
-        <section className="rounded-xl border border-sky-200 bg-sky-50 p-5" aria-labelledby="data-context-title">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 id="data-context-title" className="font-bold text-sky-700">สถานะและที่มาของข้อมูล</h2>
-              <p className="mt-1 text-base leading-6 text-slate-700">
-                อัปเดตจากฐานข้อมูลทุกประมาณ 60 วินาที ไม่ใช่ระบบสั่งการหรือ dispatch สด
-                ข้อมูลมาจากแบบฟอร์มประชาชนและสถานะที่เจ้าหน้าที่บันทึก
-              </p>
-              <p className="mt-2 text-sm leading-5 text-slate-600">
-                AI อาจช่วยเสนอประเภทภัยหรือข้อความในขั้นตอนแจ้งเหตุ แต่ระบบยังไม่ได้เก็บแหล่งที่มาระดับรายการ
-                รายการในหน้านี้จึงไม่ถูกระบุว่าเป็นผลวิเคราะห์โดย AI
-              </p>
-            </div>
-            <div className="text-left text-sm text-slate-700 md:text-right" aria-live="polite">
-              <p>ดึงข้อมูลล่าสุด: <strong className="text-slate-900">{formatDateTime(metadata?.generatedAt ?? null)}</strong></p>
-              <p className="mt-1">เหตุล่าสุดในชุดข้อมูล: {formatDateTime(metadata?.newestIncidentAt ?? null)}</p>
-              <button
-                type="button"
-                onClick={() => void loadDashboard(true)}
-                disabled={refreshing}
-                className="mt-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 font-bold text-sky-700 transition hover:bg-sky-50 disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
-              >
-                {refreshing ? 'กำลังอัปเดต…' : 'อัปเดตข้อมูล'}
-              </button>
-            </div>
-          </div>
-          {metadata?.truncated ? (
-            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700" role="note">
-              ชุดข้อมูลถึงขีดจำกัด {metadata.rowLimit.toLocaleString('th-TH')} รายการ สถิติในหน้านี้ครอบคลุมรายการล่าสุดเท่านั้น
-            </p>
-          ) : null}
-          {error ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-base text-red-700" role="alert">
-              <span>{error} ข้อมูลเดิมที่โหลดสำเร็จจะยังคงแสดงอยู่</span>
-              <button type="button" onClick={() => void loadDashboard(true)} className="rounded-md bg-red-50 px-3 py-1.5 font-bold hover:bg-red-700">ลองใหม่</button>
-            </div>
-          ) : null}
-        </section>
-
-        <section className="rounded-xl border border-slate-200 bg-white p-5" aria-labelledby="filters-title">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 id="filters-title" className="text-lg font-bold">ตัวกรองข้อมูล</h2>
-              <p className="text-base text-slate-600">สถิติ กราฟ และตารางด้านล่างจะเปลี่ยนตามตัวกรองเดียวกัน</p>
-            </div>
-            <button type="button" onClick={() => setFilters(EMPTY_FILTERS)} disabled={!hasFilters} className="rounded-lg border border-slate-200 px-3 py-2 text-base font-bold text-slate-800 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400">ล้างตัวกรอง</button>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <label className="text-base font-semibold text-slate-700">ตั้งแต่วันที่
-              <input type="date" value={filters.dateFrom} max={filters.dateTo || undefined} onChange={event => updateFilter('dateFrom', event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900 focus:border-sky-200 focus:outline-none" />
-            </label>
-            <label className="text-base font-semibold text-slate-700">ถึงวันที่
-              <input type="date" value={filters.dateTo} min={filters.dateFrom || undefined} onChange={event => updateFilter('dateTo', event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900 focus:border-sky-200 focus:outline-none" />
-            </label>
-            <label className="text-base font-semibold text-slate-700">หมู่บ้าน
-              <select value={filters.village} onChange={event => updateFilter('village', event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900 focus:border-sky-200 focus:outline-none">
-                <option value="">ทุกหมู่บ้าน</option>{villages.map(value => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </label>
-            <label className="text-base font-semibold text-slate-700">ประเภทเหตุ
-              <select value={filters.riskType} onChange={event => updateFilter('riskType', event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900 focus:border-sky-200 focus:outline-none">
-                <option value="">ทุกประเภท</option>{riskTypes.map(value => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </label>
-            <label className="text-base font-semibold text-slate-700">สถานะ
-              <select value={filters.status} onChange={event => updateFilter('status', event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-slate-900 focus:border-sky-200 focus:outline-none">
-                <option value="">ทุกสถานะ</option>{statuses.map(value => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </label>
-          </div>
-        </section>
-
-        <section className="grid gap-5 md:grid-cols-4" aria-label="สถิติสรุปตามตัวกรอง">
-          <article className="rounded-xl border border-slate-200 bg-white p-6 md:col-span-2">
-            <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-600">เหตุในช่วงที่เลือก</h2>
-            <p className="mt-3 text-6xl font-semibold">{filtered.length.toLocaleString('th-TH')} <span className="text-xl font-normal text-slate-600">รายการ</span></p>
-            <p className="mt-3 text-base text-slate-600">จากข้อมูลทั้งหมด {incidents.length.toLocaleString('th-TH')} รายการที่ API คืนให้หน้า Dashboard</p>
-          </article>
-          <article className="rounded-xl border border-orange-200 bg-white p-6"><h2 className="text-base font-bold text-orange-700">กำลังดำเนินการ</h2><p className="mt-3 text-5xl font-semibold text-orange-700">{(filtered.length - resolved).toLocaleString('th-TH')}</p></article>
-          <article className="rounded-xl border border-emerald-200 bg-white p-6"><h2 className="text-base font-bold text-emerald-700">เสร็จสิ้น</h2><p className="mt-3 text-5xl font-semibold text-emerald-700">{resolved.toLocaleString('th-TH')}</p></article>
-        </section>
-
-        <section className="grid gap-5 lg:grid-cols-2" aria-label="กราฟสรุปสถานการณ์">
-          <article className="rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="text-lg font-bold">สัดส่วนประเภทเหตุ</h2>
-            <div className="h-[330px]" role="img" aria-label={riskData.length ? `กราฟประเภทเหตุ ${riskData.map(item => `${item.name} ${item.value} รายการ`).join(', ')}` : 'ไม่พบข้อมูลประเภทเหตุ'}>
-              {riskData.length ? <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={riskData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={68} outerRadius={108} paddingAngle={3} stroke="none">{riskData.map((item, index) => <Cell key={item.name} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}</Pie><Tooltip cursor={false} contentStyle={TOOLTIP_CONTENT_STYLE} itemStyle={TOOLTIP_ITEM_STYLE} labelStyle={{ display: 'none' }} wrapperStyle={TOOLTIP_WRAPPER_STYLE} formatter={(value, name) => [`${Number(value).toLocaleString('th-TH')} รายการ`, name]} /></PieChart></ResponsiveContainer> : <p className="flex h-full items-center justify-center text-slate-600">ไม่พบข้อมูลตามตัวกรอง</p>}
-            </div>
-            <ul className="grid gap-2 text-base sm:grid-cols-2" aria-label="ข้อมูลประเภทเหตุแบบข้อความ">
-              {riskData.map((item, index) => <li key={item.name} className="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2"><span><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} aria-hidden="true" />{item.name}</span><strong>{item.value.toLocaleString('th-TH')}</strong></li>)}
-            </ul>
-          </article>
-          <article className="rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="text-lg font-bold">5 พื้นที่ที่มีการแจ้งเหตุสูงสุด</h2>
-            <p className="mt-1 text-sm text-slate-600">เป็นจำนวนรายงาน ไม่ใช่ค่าความเสี่ยงเชิงพยากรณ์</p>
-            <div className="h-[330px]" role="img" aria-label={villageData.length ? `กราฟพื้นที่ ${villageData.map(item => `${item.name} ${item.value} รายการ`).join(', ')}` : 'ไม่พบข้อมูลพื้นที่'}>
-              {villageData.length ? <ResponsiveContainer width="100%" height="100%"><BarChart data={villageData} margin={{ top: 24, right: 8, left: -12, bottom: 10 }}><CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} /><XAxis dataKey="name" stroke="#cbd5e1" fontSize={11} tickLine={false} axisLine={false} /><YAxis allowDecimals={false} stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} /><Tooltip cursor={{ fill: '#334155', opacity: 0.35 }} contentStyle={TOOLTIP_CONTENT_STYLE} itemStyle={TOOLTIP_ITEM_STYLE} labelStyle={{ color: '#bae6fd', fontWeight: 700 }} wrapperStyle={TOOLTIP_WRAPPER_STYLE} formatter={value => `${Number(value).toLocaleString('th-TH')} รายการ`} /><Bar dataKey="value" name="จำนวนแจ้งเหตุ" fill="#38bdf8" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer> : <p className="flex h-full items-center justify-center text-slate-600">ไม่พบข้อมูลตามตัวกรอง</p>}
-            </div>
-            <ol className="space-y-2 text-base" aria-label="อันดับพื้นที่แบบข้อความ">{villageData.map((item, index) => <li key={item.name} className="flex justify-between rounded-lg bg-white px-3 py-2"><span>{index + 1}. {item.name}</span><strong>{item.value.toLocaleString('th-TH')} รายการ</strong></li>)}</ol>
-          </article>
-        </section>
-
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-labelledby="incident-table-title">
-          <div className="border-b border-slate-200 bg-white px-5 py-5"><h2 id="incident-table-title" className="text-lg font-bold">รายการรับแจ้งเหตุล่าสุด</h2><p className="mt-1 text-base text-slate-600">แสดงสูงสุด 50 รายการตามตัวกรอง เรียงจากใหม่ไปเก่า</p></div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left text-base">
-              <caption className="sr-only">รายการรับแจ้งเหตุสาธารณะ ประเภทเหตุ หมู่บ้าน ระดับความรุนแรง และสถานะ</caption>
-              <thead className="bg-white text-sm uppercase tracking-wider text-slate-700"><tr><th scope="col" className="px-5 py-4">วันเวลา</th><th scope="col" className="px-5 py-4">ประเภทเหตุ</th><th scope="col" className="px-5 py-4">หมู่บ้าน</th><th scope="col" className="px-5 py-4">ระดับ</th><th scope="col" className="px-5 py-4">สถานะ</th><th scope="col" className="px-5 py-4">ที่มา</th></tr></thead>
-              <tbody>
-                {filtered.slice(0, 50).map((incident, index) => {
-                  const presentation = statusPresentation(incident.status);
-                  return <tr key={`${incident.createdAt}-${incident.villageName}-${index}`} className="border-t border-slate-200 hover:bg-white"><td className="whitespace-nowrap px-5 py-4 text-slate-700">{formatDateTime(incident.createdAt)}</td><th scope="row" className="px-5 py-4 font-semibold text-slate-900">{incident.riskType}</th><td className="px-5 py-4 text-slate-700">{incident.villageName}</td><td className="px-5 py-4 text-slate-700">{incident.severityLevel ?? 'ไม่ระบุ'}</td><td className="px-5 py-4"><span className={`inline-flex rounded-full border px-3 py-1 text-sm font-bold ${presentation.className}`}>{presentation.label}</span></td><td className="px-5 py-4 text-sm text-slate-600">แบบฟอร์มประชาชน</td></tr>;
-                })}
-                {!filtered.length ? <tr><td colSpan={6} className="px-5 py-14 text-center text-slate-600">ไม่พบรายการที่ตรงกับตัวกรอง</td></tr> : null}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </main>
-    </div>
-  );
+  const total=filtered.length
+  const pct=total?resolved*100/total:0
+  const current=Math.min(page,Math.max(0,Math.ceil(total/10)-1))
+  const invalid=filters.dateFrom&&filters.dateTo&&filters.dateFrom>filters.dateTo
+  const reset=()=>{setFilters(EMPTY_FILTERS);setPage(0)}
+  const options=[['village','หมู่บ้าน',villages],['riskType','ประเภทเหตุ',riskTypes],['status','สถานะ',statuses]] as const
+  const metrics=[
+    ['reports','รับแจ้งทั้งหมด',total,'รายการ'],
+    ['clock','ยังไม่ปิดเรื่อง',total-resolved,'รายการ'],
+    ['check','ปิดเรื่องแล้ว',resolved,'รายการ'],
+    ['rate','อัตราปิดเรื่อง',total?Number(pct.toFixed(1)):'—','%']
+  ] as const
+  const stops=riskData.map(({value},i)=>{
+    const start=riskData.slice(0,i).reduce((n,r)=>n+r.value,0)
+    return colors[i%colors.length]+' '+start*100/total+'% '+(start+value)*100/total+'%'
+  })
+  return <div className="bo-stats">
+    <nav><div className="wrap line"><strong><Icon name="map"/> บ่อหลวง GIS <small>เทศบาลตำบลบ่อหลวง</small></strong><Link href="/">กลับแผนที่</Link></div></nav>
+    <main className="wrap">
+      <div className="line heading"><div><h1>สถิติการแจ้งเหตุ</h1><p>รายงานจากประชาชน · อัปเดตทุก 1 นาที</p></div>
+      <div className="stamp">{metadata&&<small>{error?'ข้อมูลเดิม':'อัปเดต'} {formatDateTime(metadata.generatedAt)}</small>}<button disabled={refreshing} onClick={()=>void loadDashboard(true)}><Icon name="refresh"/>{refreshing?'กำลังโหลด…':'รีเฟรช'}</button></div></div>
+      {error&&<p role="alert">โหลดข้อมูลไม่สำเร็จ {metadata?'กำลังแสดงข้อมูลที่โหลดได้ครั้งล่าสุด':'กรุณากดรีเฟรชอีกครั้ง'}</p>}
+      {metadata&&<>
+      {metadata.truncated&&<p role="alert">สถิติครอบคลุมเฉพาะ {metadata.rowLimit.toLocaleString()} รายการล่าสุด</p>}
+      <section className="box filters" aria-label="ตัวกรอง">
+        <div className="line"><div className="range">{[0,1,7,30].map(days=><button key={days} aria-pressed={days?filters.dateFrom===thaiDay(days-1)&&filters.dateTo===thaiDay(0):!filters.dateFrom&&!filters.dateTo} onClick={()=>{setPage(0);setFilters({...filters,dateFrom:days?thaiDay(days-1):'',dateTo:days?thaiDay(0):''})}}>{days===0?'ทุกช่วงเวลา':days===1?'วันนี้':days+' วัน'}</button>)}</div>
+        <button className="clear" disabled={!hasFilters} onClick={reset}>ล้างตัวกรอง</button></div>
+        <div className="fields">{(['dateFrom','dateTo'] as const).map(k=><label key={k}>{k==='dateFrom'?'ตั้งแต่วันที่':'ถึงวันที่'}<input type="date" value={filters[k]} onChange={e=>updateFilter(k,e.target.value)}/></label>)}
+        {options.map(([k,label,values])=><label key={k}>{label}<select value={filters[k]} onChange={e=>updateFilter(k,e.target.value)}><option value="">ทั้งหมด</option>{values.map(v=><option key={v}>{v}</option>)}</select></label>)}</div>
+      </section>
+      {invalid?<p role="alert">วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด</p>:<>
+      <section className="metrics" aria-label="สถิติตามตัวกรอง" aria-live="polite">{metrics.map(([name,title,n,unit])=><article key={name} className={'box '+name}><h2><Icon name={name}/>{title}</h2><b>{n.toLocaleString()}</b> {unit}
+      {name==='rate'&&<div className="track"><i style={{width:pct+'%'}}/></div>}</article>)}</section>
+      {!total?<section className="box blank"><h2>{hasFilters?'ไม่พบรายการตามตัวกรอง':'ยังไม่มีรายงาน'}</h2>{hasFilters&&<button onClick={reset}>แสดงทั้งหมด</button>}</section>:<>
+      <section className="graphs">
+        <article className="box"><div className="line"><h2>สัดส่วนประเภทเหตุ</h2><small>{riskData.length} ประเภท</small></div>
+        <div className="split"><div className="ring" aria-hidden="true" style={{background:'conic-gradient('+stops.join(',')+')'}}><div><b>{total.toLocaleString()}</b>รายการ</div></div>
+        <div className="legend">{riskData.map(({name,value},i)=><button key={name} aria-pressed={filters.riskType===name} onClick={()=>updateFilter('riskType',filters.riskType?'':name)}><i style={{background:colors[i%colors.length]}}/>{name}<strong>{value}</strong><small>{Number((100*value/total).toFixed(1))}%</small></button>)}</div></div></article>
+        <article className="box"><div className="line"><h2>พื้นที่รับแจ้งสูงสุด</h2><small>5 อันดับแรก · รายการ</small></div>
+        {villageData.map(({name,value},i)=><button className="rank" key={name} aria-pressed={filters.village===name} onClick={()=>updateFilter('village',filters.village?'':name)}><small>{i+1}</small><span>{name}</span><span className="track"><i style={{width:value/villageData[0].value*100+'%'}}/></span><strong>{value}</strong></button>)}</article>
+      </section>
+      <p className="hint">เลือกประเภทเหตุหรือชื่อพื้นที่ในกราฟเพื่อกรองรายการ · จำนวนรับแจ้งไม่ได้บ่งชี้ระดับความเสี่ยง</p>
+      <section className="box records"><div className="line"><h2>รายการแจ้งเหตุ</h2><small>ใหม่ไปเก่า · {current*10+1}–{Math.min(total,current*10+10)} จาก {total}</small></div>
+      <table><thead><tr>{['วันและเวลา','ประเภทเหตุ','หมู่บ้าน','ระดับความรุนแรง','สถานะ'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
+      {filtered.slice(current*10,current*10+10).map((r,i)=><tr key={i}><td>{formatDateTime(r.createdAt)}</td><td><strong>{r.riskType}</strong></td><td>{r.villageName}</td><td><span>ระดับความรุนแรง </span>{r.severityLevel??'ไม่ระบุ'}</td><td><em className={isResolvedStatus(r.status)?'closed':''}>{r.status}</em></td></tr>)}</tbody></table>
+      {total>10&&<div className="line"><button disabled={!current} onClick={()=>setPage(current-1)}>ก่อนหน้า</button> หน้า {current+1} / {Math.ceil(total/10)} <button disabled={(current+1)*10>=total} onClick={()=>setPage(current+1)}>ถัดไป</button></div>}</section>
+      </>}</>}
+      <details><summary>แหล่งข้อมูลและข้อจำกัด</summary>แบบฟอร์มประชาชนและสถานะที่เจ้าหน้าที่บันทึก · เวลาไทย · รับแจ้งล่าสุดในฐานข้อมูล {formatDateTime(metadata.newestIncidentAt)}<br/>ข้อมูลนี้ใช้สรุปสถิติ ไม่ใช้สั่งการสด ระบบอาจช่วยร่างข้อความด้วย AI แต่ไม่ได้บันทึกการใช้ AI แยกรายการ</details>
+      </>}
+    </main>
+  </div>
 }
