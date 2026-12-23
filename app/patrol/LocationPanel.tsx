@@ -96,15 +96,22 @@ export default function LocationPanel({records,overview,closeOverview,offline,bo
   window.addEventListener('online',reload);window.addEventListener('offline',reload)
   return ()=>{window.removeEventListener('online',reload);window.removeEventListener('offline',reload)}
  },[])
+ useEffect(()=>{
+  if(!expanded)return
+  function escape(e:KeyboardEvent){
+   if(e.key==='Escape')expand(false)
+  }
+  window.addEventListener('keydown',escape)
+  return ()=>window.removeEventListener('keydown',escape)
+ },[expanded])
  function choose(p:Target){
   if(busy)return
   seq.current++;setLoading(false);setError('')
   if(mode==='ดาวเทียม'&&!assessment(p.lat,p.lng).inside){setNotice({text:'นอกเขตตำบลบ่อหลวง · ไม่ได้เปลี่ยนหมุด',warning:true});setError('จุดนอกเขตดูได้บนแผนที่สาธารณะเท่านั้น');return}
   if(mode==='ประชาชนแจ้งเหตุ'&&p.source!==mode){setError('กรุณาเลือกจากรายการหรือแตะจุดสีน้ำเงิน');return}
-  expand(false)
   setCoords('')
   pick({...p,source:mode})
-  if(window.innerWidth<900)requestAnimationFrame(()=>document.getElementById('chosen-target')?.scrollIntoView({block:'center'}))
+  if(!expanded&&window.innerWidth<900)requestAnimationFrame(()=>document.getElementById('chosen-target')?.scrollIntoView({block:'center'}))
  }
  function gps(){
   const id=++seq.current
@@ -188,12 +195,14 @@ export default function LocationPanel({records,overview,closeOverview,offline,bo
  <a href="#patrol-form" className="font-semibold underline">ไปกรอกผล</a></div>}
  {error&&<p role="alert" className="text-rose-800">{error}</p>}
  <p className="text-sm text-slate-700">{hint} · ระบบเติมชื่อหมู่บ้านตามขอบเขตให้เอง</p>
- <div className={'patrol-map'+(expanded?' expanded':'')}>
+ <div style={expanded?{position:'fixed',inset:0,height:'100dvh',minHeight:0,borderRadius:0,zIndex:1500}:undefined} className={'patrol-map'+(expanded?' expanded':'')}>
  <MapView records={records} villages={villages} selected={village?.id??''} point={selected} targets={visible} choose={choose}/>
  {!selected&&<div className="pointer-events-none absolute left-1/2 top-4 z-[801] hidden -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white/95 px-5 py-2.5 text-sm font-bold text-slate-700 shadow xl:flex">
  <svg aria-hidden="true" className="size-5 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z"/><circle cx="12" cy="10" r="3"/></svg>
  เลื่อนแผนที่เพื่อปักหมุด</div>}
- <button type="button" className="patrol-expand absolute left-2 top-24 z-[802] rounded-lg bg-white px-3 py-3 text-sm font-bold shadow" onClick={()=>expand(!expanded)}>{expanded?'กลับฟอร์ม':'เต็มจอ'}</button>
+ <button type="button" aria-expanded={expanded} className="absolute left-2 top-24 z-[802] flex min-h-11 items-center gap-2 rounded-lg bg-white px-3 text-sm font-bold text-teal-900 shadow-md" onClick={()=>expand(v=>!v)}>
+ <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={expanded?'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6':'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6'}/></svg>
+ {expanded?'กลับหน้าปกติ':'ขยายเต็มจอ'}</button>
  {expanded&&(error||!selected||!selectedBand?.inside)&&<p className="patrol-expand pointer-events-none absolute bottom-20 left-2 z-[801] max-w-[85%] rounded-lg bg-white p-2 text-sm">{error||(selected?'ตรวจสอบหมุดนอกเขต':hint)}</p>}
  </div>
  {overview&&<dialog ref={dialog} aria-label="แผนที่ภาพรวมบ่อหลวง" onCancel={e=>{e.preventDefault();closeOverview()}}
