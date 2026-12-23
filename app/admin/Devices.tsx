@@ -1,6 +1,9 @@
 'use client'
 import {useState,useEffect,useRef} from 'react'
 import {getBrowserSupabaseClient} from '@/lib/supabase/browser'
+// Ordered by moo from lib/radar/geojson-validation.ts
+const villageNames=["บ้านบ่อหลวง","บ้านวังกอง","บ้านขุน","บ้านนาฟ่อน","บ้านแม่ลายเหนือ","บ้านแม่ลายใต้","บ้านพุย","บ้านกิ่วลม","บ้านแม่สะนาม","บ้านเตียนอาง","บ้านบ่อสะแง๋","บ้านบ่อพะแวน","บ้านแม่หืด"]
+function villageLabel(moo:number){return ('หมู่ '+moo+' '+(villageNames[moo-1]??'')).trim()}
 type Device={id:string;leader:string;moo:number;activated_at:string|null;expires_at:string}
 function Issued({code,hide}:{code:string;hide:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null)
@@ -50,12 +53,12 @@ export default function Devices(){
  <p className="my-3 text-sm">ตรวจสอบตัวผู้รับ แล้วให้เปิด /patrol บนเครื่องที่จะใช้จริง สแกน QR หรือกรอกรหัสเฉพาะเครื่อง ห้ามส่งลงกลุ่ม</p>
  <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void run({action:'issue',...Object.fromEntries(new FormData(e.currentTarget))})}}>
  <input required name="leader" maxLength={100} className="rounded border p-3" placeholder="ชื่อผู้ใช้งานหรือชุดปฏิบัติการ"/>
- <select required name="moo" aria-label="หมู่บ้าน" defaultValue="" className="rounded border p-3"><option value="">เลือกหมู่บ้าน</option>{Array.from({length:13},(_,i)=><option key={i} value={i+1}>หมู่ {i+1}</option>)}</select>
+ <select required name="moo" aria-label="หมู่บ้าน" defaultValue="" className="w-full max-w-full rounded border p-3 sm:w-auto"><option value="">เลือกหมู่บ้าน</option>{villageNames.map((_,i)=><option key={i} value={i+1}>{villageLabel(i+1)}</option>)}</select>
  <button disabled={busy} className="rounded bg-teal-800 px-4 py-3 text-white">ออกรหัสและ QR</button></form>
  {code&&<Issued key={code} code={code} hide={()=>setCode('')}/>}
  <p role="status" className="my-3 select-all font-bold text-teal-800">{message}</p>
  <button disabled={busy} onClick={()=>run()} className="underline">โหลดรายการใหม่</button>
- {list.map(d=><div key={d.id} className="flex flex-wrap justify-between gap-2 border-t py-3">{d.leader} · หมู่ {d.moo} · {d.activated_at?'เปิดใช้แล้ว':'รอเปิดใช้'} · {d.id.slice(0,8)}
+ {list.map(d=><div key={d.id} className="flex flex-wrap justify-between gap-2 border-t py-3">{d.leader} · {villageLabel(d.moo)} · {d.activated_at?'เปิดใช้แล้ว':'รอเปิดใช้'} · {d.id.slice(0,8)}
  <button disabled={busy} className="font-bold text-red-800" onClick={()=>{if(confirm('เพิกถอนสิทธิ์ '+d.leader+' เครื่อง '+d.id.slice(0,8)+'? รายการค้างจะส่งไม่ได้'))void run({action:'revoke',id:d.id})}}>เพิกถอน</button></div>)}
  </details>
 }
