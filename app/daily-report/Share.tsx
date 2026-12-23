@@ -24,6 +24,6 @@ export default function Share({title,date,description,image,url}:{title:string;d
  <button className={btn} onClick={async()=>{try{await navigator.clipboard.writeText(url);setMsg('คัดลอกลิงก์แล้ว')}catch{setMsg(url)}}}>คัดลอกลิงก์</button>
  <a className={btn} download={'BoLuang-'+date+'.jpg'} href={image}>ดาวน์โหลด JPG</a></div>:!msg&&<p>กำลังโหลดภาพ…</p>}
  <p role="status" className="break-all text-sm">{msg}</p></div>
- <a href={image}><Image unoptimized priority src={image} alt={title+' แผนที่ 13 หมู่บ้านและฝุ่น PM2.5'} width={1200} height={2000} className="h-auto w-full rounded-lg shadow-sm" onLoad={()=>setReady(true)} onError={()=>{setReady(false);setMsg('โหลดภาพไม่ได้ โปรดรีเฟรชหน้าอีกครั้ง')}}/></a>
+ <a href={image}><Image unoptimized priority src={image} alt={title+' แผนที่ 13 หมู่บ้านและฝุ่น PM2.5'} width={1200} height={2234} className="h-auto w-full rounded-lg shadow-sm" onLoad={()=>setReady(true)} onError={()=>{setReady(false);setMsg('โหลดภาพไม่ได้ โปรดรีเฟรชหน้าอีกครั้ง')}}/></a>
  </section>
 }

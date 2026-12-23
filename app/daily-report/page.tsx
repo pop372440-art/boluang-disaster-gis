@@ -19,7 +19,7 @@ const report=cache(async (day?:string)=>{
  const info=bulletin(date,data.card)
  const title='สรุปเช้าบ่อหลวง • '+info.title
  const description='จุดความร้อนในเขต '+info.count+' · '+info.status+' · PM2.5 เฉลี่ย 24 ชม. '+(info.mean?info.mean+' µg/m³ (แบบจำลอง)':'ข้อมูลไม่ครบ')
- return {date,title,description,url:base+'/daily-report?day='+date,image:base+'/api/fire/infographic?day='+date+'&daily=1&v=3'}
+ return {date,title,description,url:base+'/daily-report?day='+date,image:base+'/api/fire/infographic?day='+date+'&daily=1&v=4'}
 })
 export async function generateMetadata({searchParams}:Props){
  const r=await report((await searchParams).day).catch(()=>null)

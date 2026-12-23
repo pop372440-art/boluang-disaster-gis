@@ -30,33 +30,40 @@ const pic=(x:number,y:number,w:number,h:number,buf:Buffer)=>s+='<image x="'+x+'"
 const logo=await sharp(path.join(process.cwd(),'public/Logogis3.png')).resize(200,200).composite([{input:Buffer.from('<svg width="200" height="200"><circle cx="100" cy="100" r="98" fill="white"/></svg>'),blend:'dest-in'}]).png().toBuffer()
 const svg=(x:number,y:number)=>Buffer.from('<svg width="'+x+'" height="'+y+'" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'+s+'</svg>')
 function flame(x:number,y:number){s+='<g transform="translate('+x+' '+y+')"><circle r="27" fill="#f45820" stroke="white" stroke-width="4"/><path fill="white" d="M-4 -18 Q-1 -12 -9 -5 C-23 13 1 23 11 11 Q19 3 8 -9 L6 -2 Q5 -12 -4 -18"/><path fill="#ffab24" d="M0 0 Q-11 12 0 14 Q10 12 0 0"/></g>'}
-box(0,0,1200,extra?1934:1752,'#f1f6f0')
+box(0,0,1200,extra?2234:1752,'#f1f6f0')
 box(0,0,1200,205,navy);pic(37,27,104,104,logo)
 txt(162,66,'เทศบาลตำบลบ่อหลวง  •  อำเภอฮอด  จังหวัดเชียงใหม่',30,gold)
 txt(160,128,'สถานการณ์จุดความร้อนและฝุ่น PM2.5',51,white)
 txt(47,181,'รายงานเช้า   '+info.title+'     |     ตัดรอบ 07.00 น.',30,white)
 box(0,205,1200,6,'#d6af61')
-box(34,242,465,403,white,24)
+if(extra){
+ box(0,211,1200,120,'#fff5dc')
+ txt(42,258,'เรียน นายกเทศมนตรีตำบลบ่อหลวง ในฐานะผู้อำนวยการศูนย์ฯ',33)
+ txt(42,306,'ศูนย์ฯ ขอรายงานสถานการณ์ไฟป่าและฝุ่น PM2.5 ตำบลบ่อหลวง เพื่อโปรดทราบ',29)
+ s+='<g transform="translate(0 120)">'
+}
+box(34,242,465,extra?493:403,white,24)
 txt(62,298,'จุดความร้อนในตำบล',36)
 
 txt(62,340,'ทะเบียนดาวเทียม  •  ย้อนหลัง 24 ชั่วโมง',22,grey)
 txt(55,445,info.count,info.count.includes('จุด')?84:48,'#bc4716')
 info.areas.slice(0,3).forEach((name,i)=>txt(62,492+i*38,name,23))
-txt(62,615,info.status,20,'#994313')
-box(34,666,465,480,navy,24)
+txt(62,extra?693:615,info.status,20,'#994313')
+if(extra)s+='<g transform="translate(0 90)">'
+box(34,666,465,extra?570:480,navy,24)
 txt(62,724,'จุดความร้อนสะสม',35,white)
 
 txt(62,767,'NOAA-20  •  ต้นเดือนถึงรอบนี้',24,'#c7e6da')
 txt(60,856,info.month?info.month+' จุด':'ข้อมูลไม่ครบ',62,gold)
 if(ranks.length){
  ranks.slice(0,3).forEach(([name,value],i)=>{
-  const y=912+i*69
+  const y=912+i*(extra?87:69)
   txt(62,y,name,24,white)
   txt(465,y,value+' จุด',24,white,700,'end')
   box(62,y+13,403,10,'#316256',5)
   box(62,y+13,403*value/ranks[0][1],10,'#8fe0b7',5)
  })
- txt(62,1123,'ช่วงเดียวกันปีก่อน '+(info.last?info.last+' จุด':'ข้อมูลไม่ครบ'),22,'#c7e6da')
+ txt(62,extra?1190:1123,'ช่วงเดียวกันปีก่อน '+(info.last?info.last+' จุด':'ข้อมูลไม่ครบ'),22,'#c7e6da')
 }else{
 const high=Math.max(1,Number(info.month||0),Number(info.last||0))
 ;[info.month,info.last].forEach((value,i)=>{
@@ -68,11 +75,13 @@ const high=Math.max(1,Number(info.month||0),Number(info.last||0))
 })
 txt(62,1112,'ที่มา NASA FIRMS',23,'#c7e6da')
 }
+if(extra)s+='</g>'
 txt(537,260,'เขตตำบลบ่อหลวง  •  13 หมู่บ้าน',32)
 const d=(r:number[][])=>'M'+r.map(p=>xy(p).join(',')).join('L')+'Z'
 const shape=(r:number[][],c:string,l:string,t:number)=>s+='<path d="'+d(r)+'" fill="'+c+'" stroke="'+l+'" stroke-width="'+t+'" stroke-linejoin="round"/>'
 const terrain=extra?await relief(a,b,Math.ceil(w*k),Math.ceil(h*k),k).catch(()=>null):null
 if(extra){
+ s+='<g transform="translate(839 767) scale(1.21) translate(-839 -679)">'
  const outline=d(ring)
  s+='<defs><clipPath id="land"><path d="'+outline+'"/></clipPath><linearGradient id="soil" x2="1" y2=".25"><stop stop-color="#312817"/><stop offset=".42" stop-color="#93633b"/><stop offset="1" stop-color="#49331d"/></linearGradient></defs>'
  for(let i=12;i>=1;i--)s+='<path transform="translate(-6 26)" d="'+outline+'" stroke="#15362b" stroke-width="'+i*2+'" fill="none" opacity=".035"/>'
@@ -104,7 +113,7 @@ marks.push([...pos,n]);}
 
 if(extra){
  shape(ring,'none','#f3d38a',2.6)
- txt(600,1829,terrain?'ภูมิประเทศจำลอง • แสงเงาจากข้อมูลความสูง Mapzen Terrain Tiles / AWS • สีแสดงระดับความสูง':'แผนที่แนวเขต • ไม่สามารถโหลดข้อมูลความสูงได้',20,grey,700,'middle')
+
 }
 const matched=points&&info.count===points.length+' จุด'
 const pins=matched?points.map(p=>xy([+p.cells[4],+p.cells[3]])):[]
@@ -129,6 +138,10 @@ if(matched)for(const p of points){
  s+='<g transform="translate('+x+' '+y+') scale(.72)">'
  flame(0,0)
  s+='</g>'
+}
+if(extra){
+ s+='</g><g transform="translate(0 180)">'
+ txt(600,1829,terrain?'ภูมิประเทศจำลอง • แสงเงาจากข้อมูลความสูง Mapzen Terrain Tiles / AWS • สีแสดงระดับความสูง':'แผนที่แนวเขต • ไม่สามารถโหลดข้อมูลความสูงได้',20,grey,700,'middle')
 }
 if(matched&&points.length){flame(568,1120);txt(609,1130,'จุดความร้อน',25)}
 else if(!matched)txt(545,1130,'ไม่มีพิกัดที่ยืนยันได้',23,grey)
@@ -168,6 +181,6 @@ txt(218,1580,'ยอดสะสม  •  NASA FIRMS VIIRS (NOAA-20)     |     P
 txt(218,1618,extra?'แนวเขต บ่อหลวง GIS   |   อากาศ 07.00 น. Open-Meteo   |   รายงานภาคสนาม Patrol':'แนวเขตอ้างอิง  •  บ่อหลวง GIS เทศบาลตำบลบ่อหลวง',21,grey)
 box(0,1660,1200,92,navy)
 txt(600,1718,'โดย ศูนย์อำนวยการเฉพาะกิจป้องกันและควบคุมไฟป่าและฝุ่นละออง ตำบลบ่อหลวง',27,white,700,'middle')
-if(extra)s+='</g>'
-return sharp(svg(1200,extra?1934:1752)).resize(small?600:1200).jpeg({quality:small?82:93}).toBuffer()
+if(extra)s+='</g></g></g>'
+return sharp(svg(1200,extra?2234:1752)).resize(small?600:1200).jpeg({quality:small?82:93}).toBuffer()
 }
