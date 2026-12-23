@@ -1,3 +1,4 @@
+import {relief} from './relief.ts'
 import {satelliteName} from './record.ts'
 import sharp from 'sharp'
 import path from 'node:path'
@@ -70,12 +71,28 @@ txt(62,1112,'ที่มา NASA FIRMS',23,'#c7e6da')
 txt(537,260,'เขตตำบลบ่อหลวง  •  13 หมู่บ้าน',32)
 const d=(r:number[][])=>'M'+r.map(p=>xy(p).join(',')).join('L')+'Z'
 const shape=(r:number[][],c:string,l:string,t:number)=>s+='<path d="'+d(r)+'" fill="'+c+'" stroke="'+l+'" stroke-width="'+t+'" stroke-linejoin="round"/>'
-s+='<g transform="translate(0 9)">';shape(ring,'#083e32',navy,4);s+='</g>'
-shape(ring,'#bdd6bf',navy,5)
+const terrain=extra?await relief(a,b,Math.ceil(w*k),Math.ceil(h*k),k).catch(()=>null):null
+if(extra){
+ const outline=d(ring)
+ s+='<defs><clipPath id="land"><path d="'+outline+'"/></clipPath><linearGradient id="soil" x2="1" y2=".25"><stop stop-color="#312817"/><stop offset=".42" stop-color="#93633b"/><stop offset="1" stop-color="#49331d"/></linearGradient></defs>'
+ for(let i=12;i>=1;i--)s+='<path transform="translate(-6 26)" d="'+outline+'" stroke="#15362b" stroke-width="'+i*2+'" fill="none" opacity=".035"/>'
+ for(let i=18;i>0;i--)s+='<path transform="translate('+(-i*.3)+' '+i+')" d="'+outline+'" fill="url(#soil)" stroke="'+(i===18?'#382619':'none')+'"/>'
+ shape(ring,'#346849','#79502b',4)
+ s+='<g clip-path="url(#land)">'
+ if(terrain)pic(839-w*k/2,679-h*k/2,Math.ceil(w*k),Math.ceil(h*k),terrain)
+ s+='</g>'
+}else{
+ s+='<g transform="translate(0 9)">';shape(ring,'#083e32',navy,4);s+='</g>'
+ shape(ring,'#bdd6bf',navy,5)
+}
 const marks:number[][]=[]
 for(const v of zones){
 const n=Number(v.feature.properties.moo),r=(v.feature.geometry.coordinates as number[][][])[0],pts=r.map(xy)
-shape(r,points?.some(p=>p.village?.endsWith('หมู่ '+n))?'#9c571f':['#17674e','#287f60','#408866','#19614f'][n%4],white,2.5)
+if(terrain){
+ const hit=points?.some(p=>p.village?.endsWith('หมู่ '+n))
+ s+='<path d="'+d(r)+'" fill="#f87312" fill-opacity="'+(hit ? 0.28 : 0)+'" stroke="#142d1b" stroke-opacity=".55" stroke-width="3.6"/>'
+ shape(r,'none',hit?'#ffce52':white,hit?3:1.65)
+}else shape(r,points?.some(p=>p.village?.endsWith('หมู่ '+n))?'#9c571f':['#17674e','#287f60','#408866','#19614f'][n%4],white,2.5)
 let best=-1,pos=xy(r[0])
 const min=Math.min(...r.map(p=>p[0])),max=Math.max(...r.map(p=>p[0])),lo=Math.min(...r.map(p=>p[1])),hi=Math.max(...r.map(p=>p[1]))
 for(let x=min;x<max;x+=(max-min)/38)for(let y=lo;y<hi;y+=(hi-lo)/38){
@@ -85,6 +102,10 @@ for(const [i,j] of pts)dist=Math.min(dist,(i-u)**2+(j-q)**2)
 if(dist>best){best=dist;pos=[u,q]}}
 marks.push([...pos,n]);}
 
+if(extra){
+ shape(ring,'none','#f3d38a',2.6)
+ txt(600,1829,terrain?'ภูมิประเทศจำลอง • แสงเงาจากข้อมูลความสูง Mapzen Terrain Tiles / AWS • สีแสดงระดับความสูง':'แผนที่แนวเขต • ไม่สามารถโหลดข้อมูลความสูงได้',20,grey,700,'middle')
+}
 const matched=points&&info.count===points.length+' จุด'
 const pins=matched?points.map(p=>xy([+p.cells[4],+p.cells[3]])):[]
 // Offset the labels in the narrow central villages, leaving the coordinates untouched.
