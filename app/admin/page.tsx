@@ -250,6 +250,7 @@ export default function StaffPortal() {
       </header>
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
         {staff.role==="admin"&&<Devices/>}
+        <Link className="block p-3 font-bold underline" href="/admin/daily-report">รายงานประจำวันสำหรับเจ้าหน้าที่</Link>
         {["approver","admin"].includes(staff.role)&&<Register/>}
         <div className="rounded-xl border border-sky-800/60 bg-sky-950/30 p-4 text-xs leading-5 text-sky-100">ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งาน {staff.idleTimeoutMinutes} นาที · ตรวจสิทธิ์ตามบทบาททุกครั้ง · ลิงก์รูปภาพมีอายุ 5 นาที</div>
         <nav className="flex flex-wrap gap-2" aria-label="เมนู Staff Portal">{visibleTabs.map(tab => <button key={tab.id} onClick={() => setActiveTab(tab.id)} aria-pressed={activeTab === tab.id} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${activeTab === tab.id ? 'bg-sky-600 text-white' : 'border border-slate-700 bg-slate-900 text-slate-300'}`}>{tab.label}</button>)}<button onClick={() => void loadData()} className="rounded-xl border border-slate-700 px-4 py-2.5 text-sm">รีเฟรช</button></nav>

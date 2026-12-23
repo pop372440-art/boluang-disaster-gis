@@ -14,7 +14,7 @@ async function fonts(){
   await sharp({text:{text:name==='NotoSans'?'A':'ก',fontfile,font:'Noto Sans Thai, Noto Sans Bold 30'}}).png().toBuffer()
  }
 }
-export async function infographic(info:ReturnType<typeof bulletin>,points:DailyPoint[]|null,small=false,ranks:[string,number][]=[],extra?:string[] ){
+export async function infographic(info:ReturnType<typeof bulletin>,points:DailyPoint[]|null,small=false,ranks:[string,number][]=[],extra?:string[],official=false ){
 await fonts()
 const escape=(t:string|number)=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const zones=villageContexts(blocks),ring=district.features[0].geometry.coordinates[0]
@@ -38,8 +38,8 @@ txt(47,181,'รายงานเช้า   '+info.title+'     |     ตัด�
 box(0,205,1200,6,'#d6af61')
 if(extra){
  box(0,211,1200,120,'#fff5dc')
- txt(42,258,'เรียน นายกเทศมนตรีตำบลบ่อหลวง ในฐานะผู้อำนวยการศูนย์ฯ',33)
- txt(42,306,'ศูนย์ฯ ขอรายงานสถานการณ์ไฟป่าและฝุ่น PM2.5 ตำบลบ่อหลวง เพื่อโปรดทราบ',29)
+ txt(42,258,official?'เรียน นายกเทศมนตรีตำบลบ่อหลวง ในฐานะผู้อำนวยการศูนย์ฯ':'ข้อมูลสาธารณะเพื่อการเฝ้าระวัง',33)
+ txt(42,306,official?'ศูนย์ฯ ขอรายงานสถานการณ์ไฟป่าและฝุ่น PM2.5 ตำบลบ่อหลวง เพื่อโปรดทราบ':'จุดความร้อนจากดาวเทียมต้องตรวจสอบภาคสนามก่อนยืนยันเหตุไฟป่า',29)
  s+='<g transform="translate(0 120)">'
 }
 box(34,242,465,extra?493:403,white,24)

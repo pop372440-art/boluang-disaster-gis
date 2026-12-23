@@ -19,7 +19,7 @@ const report=cache(async (day?:string)=>{
  const info=bulletin(date,data.card)
  const title='สรุปเช้าบ่อหลวง • '+info.title
  const description='จุดความร้อนในเขต '+info.count+' · '+info.status+' · PM2.5 เฉลี่ย 24 ชม. '+(info.mean?info.mean+' µg/m³ (แบบจำลอง)':'ข้อมูลไม่ครบ')
- return {date,title,description,url:base+'/daily-report?day='+date,image:base+'/api/fire/infographic?day='+date+'&daily=1&v=4'}
+ return {date,title,description,url:base+'/daily-report?day='+date,image:base+'/api/fire/infographic?day='+date+'&daily=1&v=5'}
 })
 export async function generateMetadata({searchParams}:Props){
  const r=await report((await searchParams).day).catch(()=>null)
@@ -36,7 +36,7 @@ export default async function Page({searchParams}:Props){
  <header className="bg-[#083e32] text-white"><div className="mx-auto flex max-w-5xl items-center justify-between gap-3 p-4"><Link href="/">← แผนที่ GIS</Link><strong>เทศบาลตำบลบ่อหลวง</strong></div></header>
  <div className="mx-auto grid max-w-5xl items-start gap-5 p-4 md:grid-cols-[330px_1fr] md:py-8">
  <section className="space-y-4 md:sticky md:top-5">
- <h1 className="text-2xl font-bold">รายงานประจำวัน</h1>
+ <h1 className="text-2xl font-bold">รายงานสาธารณะประจำวัน</h1>
  <form className="flex flex-wrap items-center gap-2" action="/daily-report"><input className="min-w-0 rounded-lg border border-slate-300 bg-white p-2" aria-label="วันที่รายงาน" type="date" required name="day" max={today} defaultValue={r?.date||day||today}/><button className="rounded-lg bg-teal-900 px-4 py-2 text-white">ดูรายงาน</button><Link href="/daily-report" className="underline">ล่าสุด</Link></form>
  {r?<><h2 className="text-lg font-bold">{r.title}</h2>
  {r.date!==today&&<p className="bg-amber-100 p-2">รายงานย้อนหลัง · ไม่ใช่ข้อมูลวันนี้</p>}

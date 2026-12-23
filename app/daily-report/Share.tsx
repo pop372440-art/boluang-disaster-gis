@@ -1,11 +1,11 @@
 'use client'
 import {useRef,useState} from 'react'
 import Image from 'next/image'
-export default function Share({title,date,image,url}:{title:string;date:string;description:string;image:string;url:string}){
+export default function Share({title,date,image,url,description,official=false}:{official?:boolean;title:string;date:string;description:string;image:string;url:string}){
  const [ready,setReady]=useState(false),[msg,setMsg]=useState(''),[file,setFile]=useState<File>()
  const [afternoon,setAfternoon]=useState(false)
  const reportDate=new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Bangkok'}).format(new Date(date+'T07:00:00+07:00'))
- const message=[
+ const message=!official?[title,'ข้อมูลเพื่อการเฝ้าระวัง ตำบลบ่อหลวง',description,url].join('\n'):[
   'เรียน นายกเทศมนตรีตำบลบ่อหลวง',
   'เพื่อโปรดทราบ',
   '',
@@ -83,7 +83,7 @@ export default function Share({title,date,image,url}:{title:string;date:string;d
  }
  return <section className="min-w-0 space-y-3">
  <div className="sticky top-0 z-10 bg-[#eff4f1] py-2">
- {ready?<><label className="mb-2 flex items-center gap-2 text-sm font-bold">ข้อความ LINE<select className="min-w-0 flex-1 rounded-lg border bg-white p-2" value={afternoon?"pm":"am"} onChange={e=>{setAfternoon(e.target.value==="pm");setMsg("");setManual(false)}}><option value="am">รอบเช้า 07.00 น.</option><option value="pm">ติดตามรอบบ่าย (ข้อมูลเช้า)</option></select></label>
+ {ready?<>{official&&<label className="mb-2 flex items-center gap-2 text-sm font-bold">ข้อความ LINE<select className="min-w-0 flex-1 rounded-lg border bg-white p-2" value={afternoon?"pm":"am"} onChange={e=>{setAfternoon(e.target.value==="pm");setMsg("");setManual(false)}}><option value="am">รอบเช้า 07.00 น.</option><option value="pm">ติดตามรอบบ่าย (ข้อมูลเช้า)</option></select></label>}
  {!mobile&&(file&&navigator.canShare?.({files:[file],text:message})?<><button onClick={combined} className="mb-1 w-full rounded-lg bg-[#006840] p-3 font-bold text-white">แชร์ข้อความ + ลิงก์ + ภาพ เลือก LINE</button><p className="mb-2 text-sm">ตรวจว่ามีทั้งข้อความและภาพก่อนส่ง หากไม่ครบให้ยกเลิกแล้วใช้ปุ่มแยก</p></>:<p className="mb-2 text-sm">{prepared?"เครื่องนี้ไม่รองรับการแชร์รวม ใช้ปุ่มแยกด้านล่าง":"กำลังเตรียมภาพสำหรับแชร์…"}</p>)}
  <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
  {mobile?<a className="rounded-lg bg-[#007942] px-2 py-3 text-center text-sm font-bold text-white" href={'https://line.me/R/share?text='+encodeURIComponent(message)}>1. แชร์ข้อความและลิงก์</a>:<button className="rounded-lg bg-[#007942] px-2 py-3 text-sm font-bold text-white" disabled={busy} onClick={copyReport}>1. คัดลอกข้อความและลิงก์</button>}
