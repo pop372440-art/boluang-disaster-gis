@@ -15,6 +15,30 @@ export async function GET(req:Request){
  try{
   const {client,role,user,device}=await patrolAccess(req)
   const params=new URL(req.url).searchParams
+  if(params.has('roster')){
+   if(role==='viewer')return bad('ไม่มีสิทธิ์')
+   const moo=device?(await client.from('patrol_devices').select('moo').eq('id',user.id).single()).data?.moo:Number(params.get('roster'))
+   if(!Number.isInteger(moo)||moo<1||moo>13)return bad('ตรวจหมู่บ้าน')
+   const {data,error}=await client.from('patrol_roster').select('id,label').eq('active',true).eq('moo',moo).order('label')
+   if(error)throw error
+   return json({moo,rows:data})
+  }
+  if(params.has('day')||params.has('album')){
+   if(device||!['admin','approver','operator'].includes(role))return bad('ไม่มีสิทธิ์')
+   const pid=params.get('album')
+   if(pid){
+    const {data,error}=await client.rpc('patrol_image_part',{pid,idx:Number(params.get('index'))})
+    if(error)throw error
+    return json({photo:data})
+   }
+   const day=params.get('day')||''
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return bad('ตรวจวันที่')
+   const start=new Date(day+'T00:00:00+07:00')
+   const off=Math.max(0,Number(params.get('skip'))||0)
+   const {data,error}=await client.from('fire_patrols').select('id,occurred_at,area,leader,team_size,result,obstacles,damage_rai,lat,lng,patrol_shifts(moo,started_at,ended_at,members)').not('id','in',excluded).gte('occurred_at',start.toISOString()).lt('occurred_at',new Date(+start+86400000).toISOString()).order('occurred_at').order('id').range(off,off+99)
+   if(error)throw error
+   return json({rows:data})
+  }
   if(params.get('mode')==='targets'){
    const {data,error}=await client.from('boluang_disaster_reports')
     .select('id,latitude,longitude,risk_type,created_at,reporter_name,description,image_url')
@@ -43,7 +67,21 @@ export async function GET(req:Request){
 }
 export async function POST(req:Request){
  try{
-  const {client,user,device}=await patrolAccess(req,{minimumRole:'operator'})
+  const {client,user,device,role}=await patrolAccess(req,{minimumRole:'operator'})
+  if(new URL(req.url).searchParams.has('roster')){
+   if(device||role!=='admin')return bad('เฉพาะผู้ดูแล')
+   const {moo,names,remove}=await req.json()
+   if(!Number.isInteger(moo)||moo<1||moo>13)return bad('ตรวจหมู่บ้าน')
+   if(remove){
+    const {error}=await client.from('patrol_roster').update({active:false}).eq('id',remove).eq('moo',moo)
+    if(error)throw error
+   }else{
+    if(!Array.isArray(names)||!names.length||names.length>300||names.some(n=>typeof n!=='string'||n.trim().length<2||n.length>100||/[\r\n\t]/.test(n)))return bad('วางชื่อ 1 คอลัมน์ ไม่เกิน 300 แถว')
+    const {error}=await client.from('patrol_roster').upsert([...new Set<string>(names.map(n=>n.trim()))].map(label=>({moo,label,active:true})),{onConflict:'moo,label'})
+    if(error)throw error
+   }
+   return json({ok:true})
+  }
   const f=await req.formData()
   const get=(key:string)=>String(f.get(key)??'').trim()
   const leader=get('leader'), area=get('area'), result=get('result'), obstacles=get('obstacles')
@@ -85,6 +123,15 @@ export async function POST(req:Request){
    const match=recent.find(p=>(!mission_id||p.mission_id!==mission_id)&&nearby(lat,lng,p.lat,p.lng)<=100)
    if(match)return json({duplicate:{area:match.area,when:match.occurred_at,distance:nearby(lat,lng,match.lat,match.lng),result:device?'ตรวจสอบกับทีมก่อนส่ง':match.result.slice(0,100)}})
   }
+  let shift
+  if(get('rosterIds')){
+   const ids=get('rosterIds').split(',')
+   const moo=Number(get('teamMoo'))
+   const start=get('shiftStart')+':00+07:00',end=get('shiftEnd')+':00+07:00'
+   if(ids.length!==team_size||new Set(ids).size!==ids.length||!Number.isInteger(moo)||moo<1||moo>13||!(Date.parse(start)<Date.parse(end)&&Date.parse(end)<=Date.now()+60000))return bad('ตรวจรายชื่อและเวลาเริ่ม–สิ้นสุด')
+   if(device&&(await client.from('patrol_devices').select('moo').eq('id',user.id).single()).data?.moo!==moo)return bad('หมู่ไม่ตรงกับเครื่อง')
+   shift={moo,ids,start,end}
+  }
   const parts=f.getAll("evidence")
   if(parts.length>5)return bad("แนบได้ไม่เกิน 5 ภาพ")
   const images:string[]=[]
@@ -95,7 +142,7 @@ export async function POST(req:Request){
     images.push((await image.rotate().resize(1440,1440,{fit:"inside",withoutEnlargement:true}).jpeg({quality:85}).toBuffer()).toString("base64"))
    }catch{return bad("อ่านภาพแยกไม่ได้")}
   }
-  const {error}=await client.from('fire_patrols').insert({id,damage_rai,mission_id,outcome:outcome(result),share_photo:get('share_photo')==='yes',field_data:{...field_data,_backup_images:images},auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
+  const {error}=await client.from('fire_patrols').insert({id,damage_rai,mission_id,outcome:outcome(result),share_photo:get('share_photo')==='yes',field_data:{...field_data,_backup_images:images,...(shift?{_shift:shift}:{})},auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
   if(error&&error.code!=='23505')throw error
   const {data:p}=await client.from('fire_patrols').select(columns).eq('id',id).eq('created_by',user.id).eq('auto_send',true).single()
   if(!p)return json({ok:true,fire:'ตรวจสอบประวัติ',village:'ตรวจสอบประวัติ'})
