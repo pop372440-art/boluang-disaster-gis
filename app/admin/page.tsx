@@ -250,6 +250,7 @@ export default function StaffPortal() {
       </header>
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
         {staff.role==="admin"&&<Devices/>}
+        {canOperate(staff.role)&&<PatrolLedger call={apiFetch} admin={staff.role==='admin'}/>}
         <Link className="block p-3 font-bold underline" href="/admin/daily-report">รายงานประจำวันสำหรับเจ้าหน้าที่</Link>
         {["approver","admin"].includes(staff.role)&&<Register/>}
         <div className="rounded-xl border border-sky-800/60 bg-sky-950/30 p-4 text-xs leading-5 text-sky-100">ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งาน {staff.idleTimeoutMinutes} นาที · ตรวจสิทธิ์ตามบทบาททุกครั้ง · ลิงก์รูปภาพมีอายุ 5 นาที</div>
@@ -318,3 +319,52 @@ function LineDestinationStatuses({ event, deliveries }: { event: EnvironmentAler
 function AuditTable({ events }: { events: AuditEvent[] }) { return <div className="overflow-x-auto rounded-2xl border border-slate-700"><table className="min-w-full divide-y divide-slate-700 text-left text-sm"><thead className="bg-slate-900"><tr><th className="p-3">เวลา</th><th className="p-3">เหตุการณ์</th><th className="p-3">Role</th><th className="p-3">Report</th><th className="p-3">IP/Session fingerprint</th></tr></thead><tbody className="divide-y divide-slate-800 bg-slate-950">{events.map(event => <tr key={event.id}><td className="p-3">{new Date(event.created_at).toLocaleString('th-TH')}</td><td className="p-3">{ACTION_LABELS[event.action] || event.action}</td><td className="p-3">{event.actor_role ? ROLE_LABELS[event.actor_role] : '-'}</td><td className="p-3 font-mono text-xs">{event.report_id}</td><td className="p-3 font-mono text-xs">{event.ip_hash || '-'} / {event.session_hash || '-'}</td></tr>)}</tbody></table></div>; }
 
 function UsersTable({ users, currentUserId, onChange }: { users: StaffUser[]; currentUserId: string; onChange: (user: StaffUser, role: StaffRole, active: boolean) => void }) { return <div className="overflow-x-auto rounded-2xl border border-slate-700"><table className="min-w-full divide-y divide-slate-700 text-left text-sm"><thead className="bg-slate-900"><tr><th className="p-3">บัญชี</th><th className="p-3">Role</th><th className="p-3">สถานะ</th></tr></thead><tbody className="divide-y divide-slate-800 bg-slate-950">{users.map(user => <tr key={user.user_id}><td className="p-3">{user.email || user.display_name || user.user_id}{user.user_id === currentUserId ? ' (คุณ)' : ''}</td><td className="p-3"><select disabled={user.user_id === currentUserId} value={user.role} onChange={event => onChange(user, event.target.value as StaffRole, user.active)} className="rounded-lg border border-slate-600 bg-slate-900 p-2">{Object.entries(ROLE_LABELS).map(([role, label]) => <option key={role} value={role}>{label}</option>)}</select></td><td className="p-3"><label className="flex items-center gap-2"><input type="checkbox" disabled={user.user_id === currentUserId} checked={user.active} onChange={event => onChange(user, user.role, event.target.checked)} /> เปิดใช้งาน</label></td></tr>)}</tbody></table></div>; }
+
+type VolunteerRow={id:string;label:string}
+type Duty={moo:number;started_at:string;ended_at:string;members:VolunteerRow[]}
+type DailyRow={id:string;area:string;leader:string;team_size:number;occurred_at:string;result:string;obstacles:string;damage_rai:number|null;lat:number;lng:number;patrol_shifts:Duty|null}
+function PatrolLedger({call,admin}:{call:(url:string,init?:RequestInit)=>Promise<Record<string,unknown>>;admin:boolean}){
+ const [day,setDay]=useState(()=>new Date(Date.now()+25200000).toISOString().slice(0,10)),[moo,setMoo]=useState(1)
+ const [rows,setRows]=useState<DailyRow[]|null>(null),[names,setNames]=useState(''),[people,setPeople]=useState<VolunteerRow[]>([])
+ const [busy,setBusy]=useState(false),[error,setError]=useState('')
+ const path='/api/staff/patrol?'
+ const stamp=(d:string)=>new Date(d).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'short',timeStyle:'short'})
+ async function run(fn:()=>Promise<void>){setBusy(true);setError('');try{await fn()}catch(e){setError(e instanceof Error?e.message:'โหลดไม่ได้')}finally{setBusy(false)}}
+ async function daily(){
+  setRows(null)
+  const all:DailyRow[]=[]
+  for(;;){const part=(await call(path+'day='+day+'&skip='+all.length)).rows as DailyRow[]
+   all.push(...part);if(part.length<100)break}
+  setRows(all)
+ }
+ async function roster(action='',remove=''){
+  if(action)await call(path+'roster=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({moo,remove,names:names.split(/\r?\n/).map(n=>n.trim()).filter(Boolean)})})
+  setNames('');setPeople((await call(path+'roster='+moo)).rows as VolunteerRow[])
+ }
+ async function show(id:string,index=-1){
+  const d=await call(path+(index<0?'photo='+id:'album='+id+'&index='+index))
+  if(!d.photo){await Swal.fire('ไม่มีภาพแยกลำดับนี้');return}
+  await Swal.fire({imageUrl:'data:image/jpeg;base64,'+d.photo,confirmButtonText:'ปิด'})
+ }
+ return <details className="my-4 rounded-xl bg-white p-5 text-slate-900">
+ <summary className="cursor-pointer text-lg font-bold">ทะเบียนลาดตระเวนรายวันและคลังภาพ</summary>
+ <fieldset disabled={busy} className="mt-4 space-y-4 [&_button]:rounded-lg [&_button]:bg-teal-800 [&_button]:px-3 [&_button]:py-2 [&_button]:text-white">
+ {admin&&<details className="border-b pb-4"><summary className="cursor-pointer font-bold">จัดการทะเบียนอาสา 13 หมู่บ้าน</summary>
+ <select className="m-2 border p-2" value={moo} onChange={e=>{setMoo(+e.target.value);setNames('');setPeople([])}}>{Array.from({length:13},(_,i)=><option key={i} value={i+1}>หมู่ {i+1}</option>)}</select>
+ <button onClick={()=>run(()=>roster())}>ดูรายชื่อ</button>
+ <textarea className="my-2 block w-full rounded border p-3" rows={4} placeholder="วางรายชื่อจาก Excel หนึ่งคอลัมน์ หนึ่งคนต่อบรรทัด ไม่รวมหัวตาราง" value={names} onChange={e=>setNames(e.target.value)}/>
+ <p>ชื่อซ้ำในหมู่เดียวกันนับเป็นคนเดียว หากชื่อเหมือนกันให้ใส่รหัสอาสาต่อท้าย ห้ามใส่เลขบัตรประชาชน</p>
+ <button disabled={!names.trim()} onClick={()=>run(()=>roster('add'))}>เพิ่มหรือเปิดใช้รายชื่อ หมู่ {moo}</button>
+ {people.map(m=><div key={m.id} className="flex justify-between border-b py-2">{m.label}<button onClick={()=>{if(confirm('พักรายชื่อ '+m.label+' โดยคงประวัติเดิม?'))void run(()=>roster('pause',m.id))}}>พักรายชื่อ</button></div>)}</details>}
+ <input className="mr-3 rounded border p-2" type="date" value={day} onChange={e=>{setDay(e.target.value);setRows(null)}}/>
+ <button disabled={!day} onClick={()=>run(daily)}>ดูรายงานตามวันเกิดเหตุ (ไทย)</button>
+ {rows&&<><p className="font-bold">ภารกิจ {rows.length} รายการ · อาสาในทะเบียน {new Set(rows.flatMap(r=>r.patrol_shifts?.members.map(m=>m.id)??[])).size} คน · ขาดรายชื่อ {rows.filter(r=>!r.patrol_shifts).length} ภารกิจ</p>
+ {rows.map(r=><article key={r.id} className="space-y-2 rounded-lg border p-4">
+ <h3 className="font-bold">{stamp(r.occurred_at)} · {r.area} · {r.team_size} นาย</h3>
+ <p>ผู้รายงาน {r.leader} · {r.result} · เสียหาย {r.damage_rai??'ไม่ระบุ'} ไร่</p>
+ <p>อุปสรรค {r.obstacles||'ไม่ระบุ'} · พิกัด {r.lat}, {r.lng}</p>
+ {r.patrol_shifts?<><p>ชุดหมู่ {r.patrol_shifts.moo} · {stamp(r.patrol_shifts.started_at)} ถึง {stamp(r.patrol_shifts.ended_at)}</p><p>{r.patrol_shifts.members.map(m=>m.label).join(' · ')}</p></>:<p className="text-amber-800">ยังไม่มีรายชื่อและเวลารายบุคคล</p>}
+ <div className="flex flex-wrap gap-2"><button onClick={()=>run(()=>show(r.id))}>ดูภาพรายงาน</button>{[0,1,2,3,4].map(i=><button key={i} onClick={()=>run(()=>show(r.id,i))}>ภาพแยก {i+1}</button>)}</div>
+ <small>เลขภารกิจ {r.id}</small></article>)}</>}
+ </fieldset>{busy&&<p>กำลังดำเนินการ…</p>}{error&&<p role="alert" className="text-red-700">{error}</p>}</details>
+}
