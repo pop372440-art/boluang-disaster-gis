@@ -5,7 +5,7 @@ type Check={checkedAt:string;state:string;serverTime:number}
 const thai=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
 function stamp(time:number){return Number.isFinite(time)?thai.format(time)+' น.':'ไม่ทราบเวลา'}
 
-export default function HotspotStatus({quality,count,fetchedAt,radius}:{quality:string;count?:number;fetchedAt:string;radius:number}){
+export default function HotspotStatus({quality,count,fetchedAt,radius,onOpen}:{onOpen?:()=>void;quality:string;count?:number;fetchedAt:string;radius:number}){
  const [monitor,setMonitor]=useState<Check|null>()
  useEffect(()=>{
   let active=true
@@ -49,9 +49,9 @@ export default function HotspotStatus({quality,count,fetchedAt,radius}:{quality:
  const result=!quality?'กำลังโหลดข้อมูลดาวเทียม…':count===undefined?'ยังสรุปจำนวนจุดไม่ได้':
   old?'ข้อมูลเดิม '+count+' จุด · รอข้อมูลใหม่':
   count===0?'ไม่พบจุดความร้อนในชุดข้อมูลล่าสุด':'พบจุดความร้อน '+count+' จุดในชุดข้อมูลล่าสุด'
- return <section role="status" aria-label="สถานะการเฝ้าระวัง" className={'mb-2 rounded-lg border p-3 text-sm leading-6 '+(normal?'border-teal-200 bg-teal-50 text-teal-950':loading?'border-slate-200 bg-white text-slate-700':'border-amber-300 bg-amber-50 text-amber-950')}>
+ return <section onClick={onOpen} style={onOpen?{cursor:'pointer'}:undefined} role="status" aria-label="สถานะการเฝ้าระวัง" className={'mb-2 rounded-lg border p-3 text-sm leading-6 '+(normal?'border-teal-200 bg-teal-50 text-teal-950':loading?'border-slate-200 bg-white text-slate-700':'border-amber-300 bg-amber-50 text-amber-950')}>
   <h3 className="flex items-center gap-2 font-bold"><span aria-hidden className={'size-2.5 shrink-0 rounded-full '+(normal?'bg-emerald-600':loading?'bg-slate-400':'bg-amber-600')}/>{title??'ระบบเฝ้าระวังจุดความร้อนทำงานปกติ'}</h3>
-  <p className="font-semibold">{result}</p>
+  {onOpen?<button type="button" className="min-h-11 text-left font-semibold underline underline-offset-4">{result} · ดูรายการ</button>:<p>{result}</p>}
   <p>ตรวจอัตโนมัติล่าสุด {stamp(checked)}</p>
   {Number.isFinite(fetched)&&<p>ข้อมูลแผนที่ ณ {stamp(fetched)}</p>}
   <p>รัศมี {radius} กม. · ตรวจทุก 10 นาที</p>

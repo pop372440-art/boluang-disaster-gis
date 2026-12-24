@@ -280,7 +280,22 @@ export default function BoLuangDashboard() {
   const hotspotDialog=useRef<HTMLDialogElement>(null)
   const [openedHotspot,setOpenedHotspot]=useState<any>(null)
   useEffect(()=>{if(new URLSearchParams(location.search).get('layer')==='hotspot')setHotspot(true)},[])
+  const [fireFilter,selectFire]=useState<number|null>(null)
+  const focusedFire=useRef(false)
   const [mapRef, setMapRef] = useState<any>(null);
+  const zoomFire=useCallback((p:{latitude:number;longitude:number})=>{
+    setIsRightPanelOpen(false);setIsLeftPanelOpen(false)
+    mapRef?.flyTo([Number(p.latitude),Number(p.longitude)],15,{duration:1})
+  },[mapRef])
+  useEffect(()=>{
+   if(!mapRef||!hotspotData||focusedFire.current)return
+   const q=new URLSearchParams(location.search)
+   if(!q.has('fireLat')||!q.has('fireLng'))return
+   focusedFire.current=true
+   const match=hotspotData.features.find((f:any)=>f.geometry.coordinates[1]===Number(q.get('fireLat'))&&f.geometry.coordinates[0]===Number(q.get('fireLng')))
+   if(match)zoomFire(match.properties)
+   else {setIsRightPanelOpen(true);selectFire(-1);void Swal.fire('ไม่พบจุดนี้ในชุดล่าสุด','โปรดตรวจรายการจุดความร้อนปัจจุบัน','info')}
+  },[mapRef,hotspotData,zoomFire])
   const [FaultLineData, setFaultLineData] = useState<any>(null);
 
   const syncData = useRef({ lat: 18.1633, lng: 98.3744, zoom: 9 });
@@ -1821,8 +1836,8 @@ className="w-full h-full z-0"
                 </div>
                 <div className="space-y-1">
                   <CustomToggleBox label="จุดความร้อน/ไฟป่า" source={hotspotSource||"NASA FIRMS / GISTDA"} active={hotspot} onClick={() => setHotspot(!hotspot)} dotColor="#ea580c" apiStatus={apiStatus.gistda} />
-                  {hotspot&&<HotspotStatus quality={apiStatus.gistda} count={hotspotData?.features?.length} fetchedAt={fireMeta.fetchedAt} radius={fireMeta.radius}/>}
-                  {hotspot&&hotspotData&&<div className="mb-3 rounded-lg bg-slate-50 p-2"><div className="mb-2 text-sm font-bold">ระยะจากแนวเขตตำบล · {hotspotData.features.length} จุด</div><HotspotBands points={hotspotData.features.map((f:any)=>f.properties)}/></div>}
+                  {hotspot&&<HotspotStatus onOpen={hotspotData?()=>selectFire(-1):undefined} quality={apiStatus.gistda} count={hotspotData?.features?.length} fetchedAt={fireMeta.fetchedAt} radius={fireMeta.radius}/>}
+                  {hotspot&&hotspotData&&<div className="mb-3 rounded-lg bg-slate-50 p-2"><div className="mb-2 text-sm font-bold">ระยะจากแนวเขตตำบล · {hotspotData.features.length} จุด</div><HotspotBands filter={fireFilter} select={selectFire} villages={villages} zoom={zoomFire} open={p=>{setOpenedHotspot(p);hotspotDialog.current?.showModal()}} points={hotspotData.features.map((f:any)=>f.properties)}/></div>}
                   <CustomToggleBox label="พื้นที่เสี่ยงดินถล่ม" source="ข้อมูลอ้างอิง: กรมทรัพยากรฯ" active={showLandslide} onClick={() => setShowLandslide(!showLandslide)} dotColor="#ef4444" />
                   <CustomToggleBox label="รอยเลื่อนแผ่นดินไหว" source="ข้อมูลอ้างอิง: กรมทรัพยากรธรณี" active={earthquakeLayer} onClick={() => setEarthquakeLayer(!earthquakeLayer)} dotColor="#c084fc" />
                 </div>
