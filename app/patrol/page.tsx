@@ -66,9 +66,22 @@ export default function PatrolPage(){
  const [list,setList]=useState<Patrol[]>([]),[role,setRole]=useState(''),[msg,setMsg]=useState('กำลังตรวจสอบสิทธิ์…')
  const [offset,setOffset]=useState(0),[count,setCount]=useState(0),[busy,setBusy]=useState(false)
  const [lat,setLat]=useState(''),[lng,setLng]=useState(''),[time,setTime]=useState('')
+ const [latest,setLatest]=useState<Patrol|null>(null)
+ const lastRequest=useRef('')
+ async function reveal(id:string){
+  lastRequest.current=id
+  setLatest(null)
+  try{
+   const d=await api('GET',undefined,'?record='+encodeURIComponent(id))
+   if(lastRequest.current!==id)return
+   const p:Patrol=d.data?.[0]
+   if(p?.id!==id||!assessment(p.lat,p.lng).inside)throw Error()
+   setLatest(p)
+  }catch{if(lastRequest.current===id)setSyncNote('บันทึกแล้ว แต่เปิดหมุดไม่ได้ กรุณาตรวจประวัติภารกิจ')}
+ }
  async function load(n:number){
   try{const d=await api('GET',undefined,'?offset='+n);setList(d.data);setRole(d.role);setCount(d.count);setOffset(n);setMsg('')}
-  catch(e){if(device()){setSyncNote('โหลดประวัติไม่ได้ · ใช้ข้อมูลบนเครื่อง');return}setRole('');setList([]);setMsg(e instanceof Error?e.message:'โหลดข้อมูลไม่ได้')}
+  catch(e){if(device()){setSyncNote('โหลดประวัติไม่ได้ · ใช้ข้อมูลบนเครื่อง');return}setRole('');lastRequest.current='';setLatest(null);setList([]);setMsg(e instanceof Error?e.message:'โหลดข้อมูลไม่ได้')}
  }
  useEffect(()=>{
   setTime(now())
@@ -82,7 +95,7 @@ export default function PatrolPage(){
    return
   }
   void load(0)
-  const sub=getBrowserSupabaseClient()?.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){setList([]);setRole('');setBoard(empty);setLeader('');setSize('1');setLocal([]);setDraftId('');setEdited(false);setSelected(null);setResult('');setObstacles('');setPhotos([]);setPrevious([]);submission.current='';setMsg('กรุณาเข้าสู่ระบบเจ้าหน้าที่');Swal.close()}})
+  const sub=getBrowserSupabaseClient()?.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){lastRequest.current='';setLatest(null);setList([]);setRole('');setBoard(empty);setLeader('');setSize('1');setLocal([]);setDraftId('');setEdited(false);setSelected(null);setResult('');setObstacles('');setPhotos([]);setPrevious([]);submission.current='';setMsg('กรุณาเข้าสู่ระบบเจ้าหน้าที่');Swal.close()}})
   return ()=>sub?.data.subscription.unsubscribe()
  },[])
  useEffect(()=>{
@@ -200,7 +213,7 @@ export default function PatrolPage(){
     if(!d){setLocal(await jobs(uid,{...item,queued:false}));setSyncNote('เก็บรายการที่อาจซ้ำเป็นร่างแล้ว');continue}
     setLocal(await jobs(uid,item.id))
     setSyncNote('บันทึกรายการค้างแล้ว · สิงห์ไฟ '+d.fire+' · กำนันผู้ใหญ่บ้าน '+d.village)
-    await load(0);await update()
+    await Promise.allSettled([reveal(item.id),load(0),update()])
    }
   }catch{setSyncNote('ตรวจรายการในเครื่อง · หากยังส่งไม่สำเร็จให้ลองอีกครั้ง')}
   finally{syncing.current=false}
@@ -284,8 +297,8 @@ export default function PatrolPage(){
    if(!d)return
    await jobs(item.uid,item.id).then(setLocal).catch(()=>setSyncNote('บันทึกแล้ว แต่ลบร่างในเครื่องไม่ได้'))
    resetForm(form)
-   await feedback(d,item.id)
-   await Promise.allSettled([load(0),update()])
+   await Promise.allSettled([reveal(item.id),load(0),update(),feedback(d,item.id)])
+   document.querySelector('.patrol-map')?.scrollIntoView({block:'center'})
   }catch(e){await notice(e)}finally{sending.current=false;if(submission.current)void autosave.flush().catch(()=>{});setBusy(false);setSubmitting(false)}
  }
  async function retry(p:Patrol){
@@ -391,7 +404,7 @@ export default function PatrolPage(){
  {field&&offline&&!!key&&!current&&<p className="rounded bg-amber-50 p-3">ยังไม่ได้รับงานที่ศูนย์ · เมื่อออนไลน์ระบบจะตรวจสิทธิ์รับงานก่อนส่งรายงาน</p>}
   {role&&role!=='viewer'&&<Readiness blocked={blocked} offline={offline} busy={busy} photo={!!preview} revision={[version,leader,size,area,!!result.trim(),time].join(':')}/>}
  {role&&<div className="space-y-4">
- {role!=='viewer'&&<div className="min-w-0"><LocationPanel records={list} overview={overview} closeOverview={closeMap} offline={offline} board={board} current={current} update={update} mode={mode} switchMode={value=>{setMode(value);clearPoint()}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
+ {role!=='viewer'&&<div className="min-w-0"><LocationPanel latest={latest} records={list} overview={overview} closeOverview={closeMap} offline={offline} board={board} current={current} update={update} mode={mode} switchMode={value=>{setMode(value);clearPoint()}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
  {role&&<MissionBoard board={board} resume={resume} reload={()=>void update().catch(notice)}/>}
  {role&&role!=='viewer'&&<><section id="local-jobs" className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-sm">
  <div className="flex items-center justify-between"><strong>{offline?'ออฟไลน์ · เก็บบนเครื่อง':'รายการในเครื่อง'} ({local.length})</strong><button type="button" className="min-h-10 font-bold text-teal-800 underline" disabled={busy||!board.uid} onClick={draft}>เก็บร่างพร้อมภาพ</button></div>

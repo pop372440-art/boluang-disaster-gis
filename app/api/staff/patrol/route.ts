@@ -55,6 +55,11 @@ export async function GET(req:Request){
   }
   const offset=Math.max(0,Number(params.get('offset'))||0)
   const query=client.from('fire_patrols').select('id,mission_id,field_data,auto_send,leader,area,team_size,lat,lng,occurred_at,result,obstacles,fire_sent,village_sent',{count:'exact'}).order('occurred_at',{ascending:false}).order('id').range(offset,offset+9)
+  const record=params.get('record')
+  if(record){
+   if(!/^[0-9a-f-]{36}$/i.test(record))return bad('เลขภารกิจไม่ถูกต้อง')
+   query.eq('id',record)
+  }
   if(params.get('mode')==='samples'){
    if(device||!['approver','admin'].includes(role))return bad('ไม่มีสิทธิ์')
    query.in('id',samples)
