@@ -21,7 +21,7 @@ export async function GET(request:Request){
  const extra=q.get('daily')==='1'?await summary(day,end):undefined
  const image=await infographic(info,points,q.get('size')==='small',ranks,extra,official)
  return new Response(new Uint8Array(image),{headers:{
-  'Content-Type':'image/jpeg','Cache-Control':official?'private, no-store':points?'public, max-age=3600, s-maxage=86400':'no-store'
+  'Content-Type':'image/jpeg','Cache-Control':(official||q.get('daily')==='1')?'private, no-store':points?'public, max-age=3600, s-maxage=86400':'no-store'
  }})
 }
 
