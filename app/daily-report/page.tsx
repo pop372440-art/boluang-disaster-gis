@@ -44,15 +44,21 @@ export default async function Page({searchParams}:Props){
  const today=new Date(Date.now()+25200000).toISOString().slice(0,10)
  return <main className="min-h-screen bg-[#eff4f1] pb-24 text-[#103c32]">
  <header className="bg-[#083e32] text-white"><div className="mx-auto flex max-w-5xl items-center justify-between gap-3 p-4"><Link href="/">← แผนที่ GIS</Link><strong>เทศบาลตำบลบ่อหลวง</strong></div></header>
- <LiveFire live={view==='live'} day={day||''} reportDay={r?.date||''}/>
+ <nav aria-label="รอบรายงานและสถานการณ์ล่าสุด" className="mx-auto max-w-5xl px-2 pt-4 sm:px-4">
+ <div className="grid grid-cols-4 gap-1 rounded-xl border border-teal-900/15 bg-white p-1 text-xs font-semibold sm:text-base">
+ {([['am','เช้า','07.00 น.'],['pm','บ่าย','15.00 น.'],['24h','สรุป','24 ชม.'],['live','สถานการณ์','ล่าสุด']] as const).map(([id,label,time])=>{
+ const current=view==='live'?'live':round==='pm'||round==='24h'?round:'am'
+ const href='/daily-report?day='+encodeURIComponent(r?.date||day||today)+(id==='live'?'&view=live':'&round='+id)
+ return <a key={id} href={href} aria-current={id===current?'page':undefined}
+ className={'flex min-h-12 flex-col items-center justify-center rounded-lg py-1 text-center leading-5 focus-visible:outline-2 focus-visible:outline-teal-700 sm:flex-row '+(id===current?'bg-teal-900 text-white':'hover:bg-teal-50')}>
+ <span>{label}</span><span className={id==='live'?'':'sm:ml-1'}>{time}</span></a>
+ })}
+ </div></nav>
+ {view==='live'&&<LiveFire/>}
  {view!=='live'&&<div className="mx-auto grid max-w-5xl items-start gap-5 p-4 md:grid-cols-[330px_1fr] md:py-8">
  <section className="space-y-4 md:sticky md:top-5">
  <h1 className="text-2xl font-bold">รายงานสาธารณะประจำวัน</h1>
- <nav aria-label="รอบอินโฟกราฟิก" className="flex rounded-xl border border-teal-900/20 bg-white p-1 text-sm font-bold">{[['am','เช้า 07.00'],['pm','บ่าย 15.00'],['24h','สรุป 24 ชม.']].map(([id,label])=>{
- const selected=(round||'am')===id
- return <a key={id} aria-current={selected?'page':undefined} className={'flex-1 rounded-lg py-3 text-center '+(selected?'bg-teal-900 text-white':'hover:bg-teal-50')} href={'/daily-report?day='+(r?.date||day||today)+'&round='+id}>{label}</a>
- })}</nav>
- <form className="flex flex-wrap items-center gap-2" action="/daily-report"><input type="hidden" name="round" value={round||'am'}/><input className="min-w-0 rounded-lg border border-slate-300 bg-white p-2" aria-label="วันที่รายงาน" type="date" required name="day" max={today} defaultValue={r?.date||day||today}/><button className="rounded-lg bg-teal-900 px-4 py-2 text-white">ดูรายงาน</button><Link href="/daily-report" className="underline">รอบเช้าล่าสุด</Link></form>
+ <form className="flex flex-wrap items-center gap-2" action="/daily-report"><input type="hidden" name="round" value={round||'am'}/><input className="min-w-0 rounded-lg border border-slate-300 bg-white p-2" aria-label="วันที่รายงาน" type="date" required name="day" max={today} defaultValue={r?.date||day||today}/><button className="rounded-lg bg-teal-900 px-4 py-2 text-white">ดูรายงาน</button></form>
  {r?<><h2 className="text-lg font-bold">{r.title}</h2>
  {r.date!==today&&<p className="bg-amber-100 p-2">รายงานย้อนหลัง · ไม่ใช่ข้อมูลวันนี้</p>}
  <p>{r.description}</p></>:<p role="alert">{failed?'โหลดรายงานไม่ได้ โปรดลองใหม่':'ยังไม่มีรายงานรอบ 07.00 น. สำหรับวันที่เลือก'}</p>}
