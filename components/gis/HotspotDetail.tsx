@@ -20,22 +20,29 @@ export function InteractiveBands({points,villages,open,zoom,filter,select}:{poin
   const zone=assessment(p.latitude,p.longitude)
   totals[zone.index]++
   return {p,zone,time:Date.parse(String(p.acquiredAt))}
- }).filter(x=>filter===-1||filter===x.zone.index).sort((a,b)=>(b.time||0)-(a.time||0))
+ })
+ const visible=entries.filter(x=>filter===-1||filter===x.zone.index).sort((a,b)=>(b.time||0)-(a.time||0))
  const link="inline-flex min-h-10 items-center rounded-lg border border-teal-700 px-2 font-semibold text-teal-900"
  return <div className="text-sm text-slate-800">
  <div className="grid grid-cols-2 gap-2">{bands.map((b,i)=>
- <button type="button" key={b.label} aria-pressed={filter===i} onClick={()=>select(filter===i?null:i)} className="flex min-h-12 flex-wrap items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-2 hover:border-teal-600 aria-pressed:border-teal-700 aria-pressed:bg-teal-50">
+ <button type="button" key={b.label} aria-pressed={filter===i} onClick={()=>{
+  if(zoom&&i===0&&totals[i]===1){
+   const hit=entries.find(x=>x.zone.index===i)
+   if(hit){select(null);zoom(hit.p);open(hit.p);return}
+  }
+  select(filter===i?null:i)
+ }} className="flex min-h-12 flex-wrap items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-2 hover:border-teal-600 aria-pressed:border-teal-700 aria-pressed:bg-teal-50">
  <span className="h-3 w-3 rounded-full border border-black/10" style={{backgroundColor:b.color}}/>{b.label} <b className="ml-auto underline">{totals[i]}</b></button>)}</div>
  {filter!==null&&<section className="mt-2">
- <div className="flex items-center justify-between"><strong>{filter===-1?'ทุกระยะ':bands[filter]?.label} · {entries.length} จุด</strong><button type="button" className="min-h-10 underline" onClick={()=>select(null)}>ปิดรายการ</button></div>
- {!entries.length&&<p role="status">ไม่พบจุดในช่วงนี้</p>}
- <div className="max-h-[48dvh] space-y-2 overflow-y-auto">{entries.map(({p,zone,time},idx)=>{
+ <div className="flex items-center justify-between"><strong>{filter===-1?'ทุกระยะ':bands[filter]?.label} · {visible.length} จุด</strong><button type="button" className="min-h-10 underline" onClick={()=>select(null)}>ปิดรายการ</button></div>
+ {!visible.length&&<p role="status">ไม่พบจุดในช่วงนี้</p>}
+ <div className="max-h-[48dvh] space-y-2 overflow-y-auto">{visible.map(({p,zone,time},idx)=>{
  const lat=p.latitude,lng=p.longitude,v=zone.inside?locate({lat,lng},villages):null
  return <article key={idx} className="rounded-lg border border-slate-200 bg-white p-3">
  <strong>{v?villageName(v):zone.label} · {zone.km.toFixed(2)} กม. จากแนวเขต</strong>
  <div>{Number.isFinite(time)?new Date(time).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})+' น.':'ไม่ทราบเวลา'} · {satelliteName(String(p.satellite||''))||'ไม่ระบุดาวเทียม'}</div>
  <div className="mb-2 font-mono">{lat.toFixed(6)}, {lng.toFixed(6)}</div>
- <div className="flex flex-wrap gap-2"><button type="button" className={link} onClick={()=>open(p)}>รายละเอียด</button>
+ <div className="flex flex-wrap gap-2"><button type="button" className={link} onClick={()=>{if(zone.inside)zoom?.(p);open(p)}}>รายละเอียด</button>
  {zoom?<button type="button" className={link} onClick={()=>zoom(p)}>ซูมไปจุดนี้</button>:<a className={link} href={'/?layer=hotspot&fireLat='+lat+'&fireLng='+lng}>เปิดแผนที่</a>}
  <a className={link} href={'https://www.google.com/maps?q='+lat+','+lng} target="_blank" rel="noreferrer">นำทาง</a></div>
  </article>})}</div></section>}
