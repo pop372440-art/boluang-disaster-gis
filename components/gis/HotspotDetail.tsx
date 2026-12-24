@@ -6,7 +6,14 @@ import {utm,locate,villageName} from '@/lib/gis/patrol-location'
 import type {VillageContext} from '@/lib/gis/area-context'
 
 type Row=Record<string,unknown>&{latitude:number;longitude:number}
-export function HotspotBands({points,villages,open,zoom,filter,select}:{points:Row[];villages:VillageContext[];open:(p:Row)=>void;zoom?:(p:Row)=>void;filter:number|null;select:(n:number|null)=>void}){
+export function HotspotBands({points}:{points:Row[]}){
+ const totals=[0,0,0,0]
+ for(const p of points)if(Number.isFinite(p.latitude)&&Number.isFinite(p.longitude))totals[assessment(p.latitude,p.longitude).index]++
+ return <div className="grid grid-cols-2 gap-2 text-sm text-slate-800">{bands.map((b,i)=>
+ <div key={b.label} className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2">
+ <span className="h-3 w-3 rounded-full border border-black/10" style={{backgroundColor:b.color}}/>{b.label} <b className="ml-auto">{totals[i]}</b></div>)}</div>
+}
+export function InteractiveBands({points,villages,open,zoom,filter,select}:{points:Row[];villages:VillageContext[];open:(p:Row)=>void;zoom?:(p:Row)=>void;filter:number|null;select:(n:number|null)=>void}){
  const rows:Row[]=points.map(p=>({...p,latitude:Number(p.latitude),longitude:Number(p.longitude)}))
  const totals=bands.map(()=>0)
  const entries=rows.map(p=>{

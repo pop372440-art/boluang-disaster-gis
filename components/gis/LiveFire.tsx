@@ -1,7 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
-import HotspotDetail,{HotspotBands} from './HotspotDetail'
+import HotspotDetail,{InteractiveBands} from './HotspotDetail'
 import HotspotStatus from './HotspotStatus'
 import {assessment} from '@/lib/hotspot/boundary'
 import {villageContexts,type VillageContext} from '@/lib/gis/area-context'
@@ -53,7 +53,7 @@ export default function LiveFire({live,day,reportDay}:{live:boolean;day:string;r
  <p className="text-sm">ข้อมูลดาวเทียมทั้งในและนอกเขต ณ เวลาที่ระบุ · รอตรวจสอบภาคสนาม</p>
  {!feed&&!failed&&<p>กำลังตรวจข้อมูล…</p>}
  {feed&&<><HotspotStatus quality={feed.quality} count={feed.points.length} fetchedAt={feed.stamp} radius={feed.radius} onOpen={()=>select(-1)}/>
- <HotspotBands points={feed.points} villages={villages} filter={filter} select={select} open={p=>{setPoint(p);dialog.current?.showModal()}}/></>}
+ <InteractiveBands points={feed.points} villages={villages} filter={filter} select={select} open={p=>{setPoint(p);dialog.current?.showModal()}}/></>}
  <dialog className="fixed inset-0 m-auto rounded-xl backdrop:bg-black/50" ref={dialog} aria-label="รายละเอียดจุดความร้อน" onClose={()=>setPoint(null)}>
  <button aria-label="ปิดรายละเอียด" className="absolute right-0 top-0 z-10 h-10 w-10 text-xl text-white" onClick={()=>dialog.current?.close()}>×</button>
  {point&&<HotspotDetail point={point} villages={villages}/>}</dialog>

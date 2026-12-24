@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import HotspotStatus from '@/components/gis/HotspotStatus'
-import HotspotDetail,{HotspotBands} from '@/components/gis/HotspotDetail'
+import HotspotDetail,{InteractiveBands} from '@/components/gis/HotspotDetail'
 import {assessment} from '@/lib/hotspot/boundary'
 import LineIcon from '@/components/ui/LineIcon';
 import ExternalFloodLink from '@/components/ui/ExternalFloodLink';
@@ -1837,7 +1837,7 @@ className="w-full h-full z-0"
                 <div className="space-y-1">
                   <CustomToggleBox label="จุดความร้อน/ไฟป่า" source={hotspotSource||"NASA FIRMS / GISTDA"} active={hotspot} onClick={() => setHotspot(!hotspot)} dotColor="#ea580c" apiStatus={apiStatus.gistda} />
                   {hotspot&&<HotspotStatus onOpen={hotspotData?()=>selectFire(-1):undefined} quality={apiStatus.gistda} count={hotspotData?.features?.length} fetchedAt={fireMeta.fetchedAt} radius={fireMeta.radius}/>}
-                  {hotspot&&hotspotData&&<div className="mb-3 rounded-lg bg-slate-50 p-2"><div className="mb-2 text-sm font-bold">ระยะจากแนวเขตตำบล · {hotspotData.features.length} จุด</div><HotspotBands filter={fireFilter} select={selectFire} villages={villages} zoom={zoomFire} open={p=>{setOpenedHotspot(p);hotspotDialog.current?.showModal()}} points={hotspotData.features.map((f:any)=>f.properties)}/></div>}
+                  {hotspot&&hotspotData&&<div className="mb-3 rounded-lg bg-slate-50 p-2"><div className="mb-2 text-sm font-bold">ระยะจากแนวเขตตำบล · {hotspotData.features.length} จุด</div><InteractiveBands filter={fireFilter} select={selectFire} villages={villages} zoom={zoomFire} open={p=>{setOpenedHotspot(p);hotspotDialog.current?.showModal()}} points={hotspotData.features.map((f:any)=>f.properties)}/></div>}
                   <CustomToggleBox label="พื้นที่เสี่ยงดินถล่ม" source="ข้อมูลอ้างอิง: กรมทรัพยากรฯ" active={showLandslide} onClick={() => setShowLandslide(!showLandslide)} dotColor="#ef4444" />
                   <CustomToggleBox label="รอยเลื่อนแผ่นดินไหว" source="ข้อมูลอ้างอิง: กรมทรัพยากรธรณี" active={earthquakeLayer} onClick={() => setEarthquakeLayer(!earthquakeLayer)} dotColor="#c084fc" />
                 </div>
