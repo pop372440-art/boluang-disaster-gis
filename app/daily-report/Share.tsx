@@ -1,7 +1,7 @@
 'use client'
 import {useRef,useState} from 'react'
 import Image from 'next/image'
-export default function Share({title,date,image,url,description,official=false}:{official?:boolean;title:string;date:string;description:string;image:string;url:string}){
+export default function Share({title,date,image,url,description,fileRound,official=false}:{fileRound?:string;official?:boolean;title:string;date:string;description:string;image:string;url:string}){
  const [ready,setReady]=useState(false),[msg,setMsg]=useState(''),[file,setFile]=useState<File>()
  const [afternoon,setAfternoon]=useState(false)
  const reportDate=new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Bangkok'}).format(new Date(date+'T07:00:00+07:00'))
@@ -55,7 +55,7 @@ export default function Share({title,date,image,url,description,official=false}:
    if(!navigator.canShare||!navigator.share)return
    const res=await fetch(image)
    if(!res.ok||!res.headers.get('content-type')?.startsWith('image/jpeg'))return
-   const f=new File([await res.blob()],'BoLuang-'+date+'.jpg',{type:'image/jpeg'})
+   const f=new File([await res.blob()],'BoLuang-'+date+(fileRound?'-'+fileRound:'')+'.jpg',{type:'image/jpeg'})
    if(navigator.canShare({files:[f]}))setFile(f)
   }catch{}finally{setPrepared(true)}
  }
@@ -74,7 +74,7 @@ export default function Share({title,date,image,url,description,official=false}:
    if(!file){
     const res=await fetch(image)
     if(!res.ok||!res.headers.get('content-type')?.startsWith('image/jpeg'))throw Error()
-    const f=new File([await res.blob()],'BoLuang-'+date+'.jpg',{type:'image/jpeg'})
+    const f=new File([await res.blob()],'BoLuang-'+date+(fileRound?'-'+fileRound:'')+'.jpg',{type:'image/jpeg'})
     if(!navigator.canShare?.({files:[f]})){setMsg('เครื่องนี้ไม่รองรับการแชร์ภาพโดยตรง กรุณาดาวน์โหลด JPG');return}
     setFile(f);setMsg('ภาพพร้อมแล้ว แตะส่งรูปเพื่อเลือกแอป');return
    }
@@ -89,7 +89,7 @@ export default function Share({title,date,image,url,description,official=false}:
  {mobile?<a className="rounded-lg bg-[#007942] px-2 py-3 text-center text-sm font-bold text-white" href={'https://line.me/R/share?text='+encodeURIComponent(message)}>1. แชร์ข้อความและลิงก์</a>:<button className="rounded-lg bg-[#007942] px-2 py-3 text-sm font-bold text-white" disabled={busy} onClick={copyReport}>1. คัดลอกข้อความและลิงก์</button>}
  {mobile?<button className={btn} onClick={share}>{file?'2. แชร์ภาพเต็ม':'2. เตรียมแชร์ภาพ'}</button>:<button disabled={busy} className="rounded-lg bg-[#11445a] px-2 py-3 text-sm font-bold text-white" onClick={copyImage}>2. คัดลอกภาพ (ไม่มีลิงก์)</button>}
  {!mobile&&<><button className={btn} onClick={async()=>{try{await navigator.clipboard.writeText(url);setMsg('คัดลอกลิงก์แล้ว')}catch{setMsg(url)}}}>คัดลอกลิงก์</button>
- <a className={btn} download={'BoLuang-'+date+'.jpg'} href={image}>ดาวน์โหลด JPG</a></>}</div>{!mobile&&<p className="mt-2 text-sm">วางและส่งข้อความใน LINE PC ก่อน แล้วกลับมาคัดลอกภาพและวางส่งในแชตเดิม</p>}</>:!msg&&<p>กำลังโหลดภาพ…</p>}
+ <a className={btn} download={'BoLuang-'+date+(fileRound?'-'+fileRound:'')+'.jpg'} href={image}>ดาวน์โหลด JPG</a></>}</div>{!mobile&&<p className="mt-2 text-sm">วางและส่งข้อความใน LINE PC ก่อน แล้วกลับมาคัดลอกภาพและวางส่งในแชตเดิม</p>}</>:!msg&&<p>กำลังโหลดภาพ…</p>}
  <p role="status" className="break-all text-sm">{msg}</p>
  {manual&&<textarea aria-label="ข้อความรายงาน LINE" className="w-full rounded border p-2 text-sm" readOnly rows={5} value={message} onFocus={e=>e.target.select()}/>}
  {!mobile&&ready&&typeof navigator.share==='function'&&<button className="text-sm font-bold text-green-800 underline" onClick={async()=>{try{await navigator.share({text:message})}catch(e){if((e as Error).name!=='AbortError')await copyReport()}}}>แชร์ผ่านระบบเครื่อง (เลือก LINE หากมี)</button>}
@@ -101,7 +101,7 @@ export default function Share({title,date,image,url,description,official=false}:
  <Image ref={picture} unoptimized priority src={image} alt={title+' แผนที่ 13 หมู่บ้านและฝุ่น PM2.5'} width={1200} height={2234} className={mobile?'block h-auto w-full max-w-none shadow-sm max-md:-mx-4 max-md:w-[calc(100%+2rem)]':'h-auto w-full rounded-lg shadow-sm'} onLoad={()=>{setMobile(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));setReady(true);void prepare()}} onError={()=>{setReady(false);setMsg('โหลดภาพไม่ได้ โปรดรีเฟรชหน้าอีกครั้ง')}}/>
  {mobile&&<div className="space-y-2 pb-3">
  {file&&navigator.canShare?.({files:[file],text:message})&&<button className={btn+' w-full'} onClick={combined}>ลองแชร์ทั้งสองส่วนพร้อมกัน</button>}
- <a className={btn+' block'} download={'BoLuang-'+date+'.jpg'} href={image}>ดาวน์โหลดภาพ JPG</a>
+ <a className={btn+' block'} download={'BoLuang-'+date+(fileRound?'-'+fileRound:'')+'.jpg'} href={image}>ดาวน์โหลดภาพ JPG</a>
  </div>}
  </section>
 }

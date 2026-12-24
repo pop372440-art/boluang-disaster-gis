@@ -14,7 +14,7 @@ async function fonts(){
   await sharp({text:{text:name==='NotoSans'?'A':'ก',fontfile,font:'Noto Sans Thai, Noto Sans Bold 30'}}).png().toBuffer()
  }
 }
-export async function infographic(info:ReturnType<typeof bulletin>,points:DailyPoint[]|null,small=false,ranks:[string,number][]=[],extra?:string[],official=false ){
+export async function infographic(info:ReturnType<typeof bulletin>,points:DailyPoint[]|null,small=false,ranks:[string,number][]=[],extra?:string[],official=false,period?:{label:string;range:string;caption:string}|null ){
 await fonts()
 const escape=(t:string|number)=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const zones=villageContexts(blocks),ring=district.features[0].geometry.coordinates[0]
@@ -34,7 +34,7 @@ box(0,0,1200,extra?2234:1752,'#f1f6f0')
 box(0,0,1200,205,navy);pic(37,27,104,104,logo)
 txt(162,66,'เทศบาลตำบลบ่อหลวง  •  อำเภอฮอด  จังหวัดเชียงใหม่',30,gold)
 txt(160,128,'สถานการณ์จุดความร้อนและฝุ่น PM2.5',51,white)
-txt(47,181,'รายงานเช้า   '+info.title+'     |     ตัดรอบ 07.00 น.',30,white)
+txt(47,181,period?period.label+'   '+info.title+'     |     '+period.caption:'รายงานเช้า   '+info.title+'     |     ตัดรอบ 07.00 น.',30,white)
 box(0,205,1200,6,'#d6af61')
 if(extra){
  box(0,211,1200,120,'#fff5dc')
@@ -45,7 +45,7 @@ if(extra){
 box(34,242,465,extra?493:403,white,24)
 txt(62,298,'จุดความร้อนในตำบล',36)
 
-txt(62,340,'ทะเบียนดาวเทียม  •  ย้อนหลัง 24 ชั่วโมง',22,grey)
+txt(62,340,period?'ทะเบียนดาวเทียม  •  '+period.caption:'ทะเบียนดาวเทียม  •  ย้อนหลัง 24 ชั่วโมง',22,grey)
 txt(55,445,info.count,info.count.includes('จุด')?84:48,'#bc4716')
 info.areas.slice(0,3).forEach((name,i)=>txt(62,492+i*38,name,23))
 txt(62,extra?693:615,info.status,20,'#994313')
@@ -53,7 +53,7 @@ if(extra)s+='<g transform="translate(0 90)">'
 box(34,666,465,extra?570:480,navy,24)
 txt(62,724,'จุดความร้อนสะสม',35,white)
 
-txt(62,767,'NOAA-20  •  ต้นเดือนถึงรอบนี้',24,'#c7e6da')
+txt(62,767,period?'NOAA-20  •  ถึงรอบเช้า 07.00 น.':'NOAA-20  •  ต้นเดือนถึงรอบนี้',24,'#c7e6da')
 txt(60,856,info.month?info.month+' จุด':'ข้อมูลไม่ครบ',62,gold)
 if(ranks.length){
  ranks.slice(0,3).forEach(([name,value],i)=>{
@@ -152,21 +152,21 @@ txt(160,1265,'ฝุ่น PM2.5',48,'#06445d')
 txt(66,1332,'จุดอ้างอิงตำบลบ่อหลวง',29,'#06445d')
 txt(66,1383,'แบบจำลอง Open-Meteo CAMS',24,'#275a69',400)
 
-for(const [x,label,num] of [[612,info.time?'เวลา '+info.time+' น.':'ค่ารายชั่วโมง',info.dust],[971,'เฉลี่ย 24 ชั่วโมง',info.mean]] as const){
+for(const [x,label,num] of [[612,info.time?'เวลา '+info.time+' น.':'ค่ารายชั่วโมง',info.dust],[971,period?'เฉลี่ย 24 ชม. รอบเช้า':'เฉลี่ย 24 ชั่วโมง',info.mean]] as const){
  txt(x,1257,label,29,'#06445d',700,'middle')
  txt(x,1346,num??'ไม่มีข้อมูล',num?70:36,'#00577a',700,'middle')
  if(num)txt(x,1392,'µg/m³',30,'#06445d',700,'middle')
 }
 if(extra){
  box(34,1455,1132,132,white,20)
- ;['อุณหภูมิ','ความชื้น','ความเร็วลม','รายงาน Patrol'].forEach((label,i)=>{
+ ;(period?['อุณหภูมิ 07 น.','ความชื้น 07 น.','ลม 07 น.','รายงาน Patrol']:['อุณหภูมิ','ความชื้น','ความเร็วลม','รายงาน Patrol']).forEach((label,i)=>{
  const x=186+276*i
  txt(x,1503,label,26,grey,700,'middle')
  txt(x,1556,extra[i],32,navy,700,'middle')
  })
  s+='<g transform="translate(0 182)">'
 }
-txt(45,1475,'รอบข้อมูล '+info.start+' 07.00 น. ถึงก่อน '+info.title+' 07.00 น.  •  เวลาไทย',25,grey)
+txt(45,1475,period?'รอบข้อมูล '+period.range:'รอบข้อมูล '+info.start+' 07.00 น. ถึงก่อน '+info.title+' 07.00 น.  •  เวลาไทย',period?22:25,grey)
 const sources=new Set<string>(),sensors=new Set<string>()
 for(const p of matched?points:[]){
  const sensor=satelliteName(p.cells[7]||'')

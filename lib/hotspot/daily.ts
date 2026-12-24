@@ -16,8 +16,8 @@ export function windowFor(now:number){
 function text(value:string,color='#24364B',size='sm',bold=false){
  return {type:'text',text:value,color,size,weight:bold?'bold':'regular',wrap:true}
 }
-export function dailyPoints(now:number,rows:DailyPoint[]|null){
- const {start,end}=windowFor(now)
+export function dailyPoints(now:number,rows:DailyPoint[]|null,range?:{start:number;end:number}){
+ const {start,end}=range??windowFor(now)
  const points=Array.from(new Map((rows||[]).filter(p=>{
   const t=Date.parse(p.observed_at)
   return t>=start&&t<end&&localRecord(p)&&!/(mock|test|ทดสอบ)/i.test(p.origin+' '+p.cells[0])
