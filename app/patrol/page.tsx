@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState,useRef} from 'react'
 import './patrol.css'
+import BackupReview from './BackupReview'
 import PatrolMenu from "./PatrolMenu"
 import {useDraft} from "./useDraft"
 import {Activation,device,fieldHeaders,fieldData,saved,remember} from './device'
@@ -490,7 +491,7 @@ export default function PatrolPage(){
  <p>ผลการตรวจ · {p.result}</p>{p.obstacles&&<p>อุปสรรค · {p.obstacles}</p>}
  <div className="flex flex-wrap gap-3"><a className={btn} href={'https://www.google.com/maps?q='+p.lat+','+p.lng} target="_blank" rel="noreferrer">ดูพิกัด</a>
  <button className={btn} onClick={async()=>{try{const d=await api('GET',undefined,'?photo='+p.id);await Swal.fire({imageUrl:'data:image/jpeg;base64,'+d.photo,imageAlt:'ภาพภารกิจ',confirmButtonText:'ปิด'})}catch(e){await notice(e)}}}>ดูรูปภาพ</button></div>
- <p className="text-sm text-slate-700">Google Drive · ยังไม่ยืนยันการสำรอง</p>
+ {!device() && ['operator','admin'].includes(role) && <BackupReview key={p.id} id={p.id}/>}
  {(['fire','village'] as const).map(k=><p key={k} className="text-sm">{groups[k]} · {(k==='fire'?p.fire_sent:p.village_sent)?'LINE รับแล้ว':p.auto_send?'ยังไม่ยืนยันการส่ง':'รายงานเดิม'}</p>)}
  {p.auto_send&&(!p.fire_sent||!p.village_sent)&&(role==='approver'||role==='admin')&&<button className={btn} disabled={busy} onClick={()=>retry(p)}>ลองส่งกลุ่มที่ค้างอีกครั้ง</button>}</article>)}
  <div className="flex gap-3">{offset>0&&<button className={btn} onClick={()=>load(offset-10)}>ก่อนหน้า</button>}{offset+10<count&&<button className={btn} onClick={()=>load(offset+10)}>ถัดไป</button>}</div>
