@@ -17,6 +17,7 @@ export async function POST(req:Request){
   const result=await fetch(url,{method:'POST',cache:'no-store',redirect:'error',
    headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},
    body:JSON.stringify({id,action,reviewer:staff.user.id,decisions:decisions.map(({index,digest,approved})=>({index,digest,approved}))})})
+  if(result.status===409)return reply(409)
   if(!result.ok)return reply(502)
   const data=await result.json()
   if(data.id!==id||data.eligible!==true||data.aclVerified!==true||data.csvVerified!==true)return reply(409)

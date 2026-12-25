@@ -19,7 +19,7 @@ export default function BackupReview({id}:{id:string}){
    headers.set('Content-Type','application/json')
    const response=await fetch('/api/staff/patrol/backup',{method:'POST',headers,cache:'no-store',
     body:JSON.stringify({id,action:approve?'approve':'review',decisions:approve?photos.map(({index,digest})=>({index,digest,approved:choices[index]})):[]})})
-   if(!response.ok){close();show(response.status===503?'ยังไม่ได้เชื่อมบริการสำรอง Google Drive':response.status===403?'ไม่มีสิทธิ์รับรอง':'ยังยืนยันผลไม่ได้ กรุณาตรวจใหม่');return}
+   if(!response.ok){close();show(response.status===409?'ทะเบียนหรือหลักฐานยังไม่ตรงกัน กรุณารอตรวจใหม่':response.status===503?'ยังไม่ได้เชื่อมบริการสำรอง Google Drive':response.status===403?'ไม่มีสิทธิ์รับรอง':'ยังยืนยันผลไม่ได้ กรุณาตรวจใหม่');return}
    const data=await response.json()
    if(approve){close();show(data.verified===true?'ตรวจไฟล์ภาพและ PDF บน Drive แล้ว':'ยังยืนยันผลไม่ได้');return}
    setPhotos(data.photos)
