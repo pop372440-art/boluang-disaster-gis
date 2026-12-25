@@ -10,12 +10,12 @@ export async function POST(req:Request){
   if(typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)||excluded.has(id)||!['review','approve'].includes(action)||!Array.isArray(decisions))return reply(400)
   const approve=action==='approve'
   if(approve?(decisions.length<1||decisions.length>5||!decisions.some(d=>d.approved===true)||decisions.some((d,i)=>d.index!==i||typeof d.approved!=='boolean'||typeof d.digest!=='string'||!/^[a-f0-9]{64}$/.test(d.digest))):decisions.length)return reply(400)
-  const url=process.env.PATROL_BACKUP_URL,secret=process.env.PATROL_BACKUP_TOKEN
+  const url=process.env.PATROL_BACKUP_URL||(process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}/api/backup` : undefined),secret=process.env.PATROL_BACKUP_TOKEN
   if(!url||!secret||new URL(url).protocol!=='https:')return reply(503)
   // The private worker must verify both staff accounts, ACLs, exact CSV row,
   // eligibility and all current image digests before any Drive write.
   const result=await fetch(url,{method:'POST',cache:'no-store',redirect:'error',
-   headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},
+   headers:{...(!process.env.PATROL_BACKUP_URL&&process.env.VERCEL_AUTOMATION_BYPASS_SECRET?{'x-vercel-protection-bypass':process.env.VERCEL_AUTOMATION_BYPASS_SECRET}:{}),Authorization:'Bearer '+secret,'Content-Type':'application/json'},
    body:JSON.stringify({id,action,reviewer:staff.user.id,decisions:decisions.map(({index,digest,approved})=>({index,digest,approved}))})})
   if(result.status===409)return reply(409)
   if(!result.ok)return reply(502)
