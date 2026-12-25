@@ -19,49 +19,25 @@ MONTHS='มกราคม กุมภาพันธ์ มีนาคม เ
 def check(ok):
  if not ok: raise ValueError('verification failed')
 def digest(b): return hashlib.sha256(b).hexdigest()
-def call(method,url,**kw):
- r=requests.request(method,url,timeout=15,allow_redirects=False,**kw)
- check(200<=r.status_code<300)
- return r
+def gas(op,**args):
+ import time
+ url=os.environ['PATROL_GAS_URL'];key=os.environ['PATROL_GAS_KEY']
+ check(re.fullmatch(r'https://script\.google\.com/macros/s/[\w-]+/exec',url) and len(key)>=32)
+ nonce=uuid.uuid4().hex
+ body=json.dumps(dict(op=op,nonce=nonce,ts=int(time.time()*1000),**args),separators=(',',':'))
+ mac=base64.b64encode(hmac.digest(key.encode(),body.encode(),'sha256')).decode()
+ r=requests.post(url,json=dict(body=body,mac=mac),timeout=95,allow_redirects=False)
+ if r.status_code in (302,303):
+  target=r.headers['Location'];check(target.startswith('https://script.googleusercontent.com/'))
+  r=requests.get(target,timeout=35,allow_redirects=False)
+ check(r.status_code==200)
+ obj=r.json();check(obj['nonce']==nonce)
+ return obj['result']
 class Drive:
- def __init__(self):
-  token=call('POST','https://oauth2.googleapis.com/token',data=dict(grant_type='refresh_token',client_id=os.environ['GOOGLE_CLIENT_ID'],client_secret=os.environ['GOOGLE_CLIENT_SECRET'],refresh_token=os.environ['GOOGLE_REFRESH_TOKEN'])).json()['access_token']
-  self.headers={'Authorization':'Bearer '+token}
- def get(self,path='',**params):
-  return call('GET',API+path,headers=self.headers,params=params)
- def acl(self,id):
-  p=self.get('/'+id+'/permissions',fields='nextPageToken,permissions(type,emailAddress,deleted,role)',pageSize=100).json()
-  a=p['permissions']
-  check(not p.get('nextPageToken') and len(a)==2 and all(x['type']=='user' and not x.get('deleted') for x in a) and {x['emailAddress'] for x in a}==USERS)
  def children(self,id):
-  self.acl(id)
-  out={}; token=None
-  while True:
-   r=self.get(q=f"'{id}' in parents and trashed=false",fields='nextPageToken,incompleteSearch,files(id,name,mimeType)',pageSize=1000,pageToken=token).json()
-   check(not r.get('incompleteSearch'))
-   for f in r['files']:
-    check(f['name'] not in out and not f['mimeType'].endswith('.shortcut'))
-    out[f['name']]=f
-   token=r.get('nextPageToken')
-   if not token:return out
- def read(self,id):
-  self.acl(id)
-  return self.get('/'+id,alt='media').content
- def ensure(self,parent,name,mime=FOLDER,body=None):
-  files=self.children(parent)
-  if name not in files:
-   meta=dict(name=name,parents=[parent],mimeType=mime)
-   if body is None:r=call('POST',API,headers=self.headers,json=meta)
-   else:
-    b=uuid.uuid4().hex
-    data=(f'--{b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+json.dumps(meta)+f'\r\n--{b}\r\nContent-Type: {mime}\r\n\r\n').encode()+body+f'\r\n--{b}--\r\n'.encode()
-    r=call('POST','https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',headers={**self.headers,'Content-Type':'multipart/related; boundary='+b},data=data)
-   files=self.children(parent)
-   check(files[name]['id']==r.json()['id'])
-  f=files[name];check(f['mimeType']==mime)
-  self.acl(f['id'])
-  if body is not None:check(self.read(f['id'])==body)
-  return f['id']
+  if not hasattr(self,'snapshot'):self.snapshot=gas('registry')
+  return self.snapshot['tree'][id]
+ def read(self,id):return base64.b64decode(self.snapshot['data'][id],validate=True)
 class Pending(Exception): pass
 def registry(d,pid,t,lat,lng,result,damage):
  roots=d.children(ROOT); matches=[]; rows={}; villages=set()
@@ -142,14 +118,8 @@ def process(db,d,q):
  created,obs,team,_=db.execute('select created_at,obstacles,team_size,length(photo) from public.fire_patrols where id=%s',(pid,)).fetchone()
  check(created>=datetime(2026,12,23,15,35,tzinfo=TZ) and obs in (None,'','-','ไม่มี','ไม่มีอุปสรรค','ไม่มีปัญหา','ไม่มีปัญหาและอุปสรรค','ทางลาดชัน','ถนนลื่น','ฝนตก','ลมแรง','สัญญาณโทรศัพท์ไม่เสถียร'))
  names=[str(t.year+543),MONTHS[t.month-1],f'{t:%d-%m}-{t.year+543}_{t:%H%M}_{pid}']
- existing={};current=parent
- for name in names:
-  sub=d.children(current)
-  if name not in sub:break
-  check(sub[name]['mimeType']==FOLDER);current=sub[name]['id']
- else:
-  existing=d.children(current)
-  for f in existing.values():d.acl(f['id'])
+ context=dict(parent=parent,names=names,version=d.snapshot['version'])
+ gas('check',**context)
  rows=db.execute('select jsonb_array_length(images) from patrol_private.drive_outbox where patrol_id=%s',(pid,)).fetchall()
  check(len(rows)<=1);count=rows[0][0] if rows else 0;check(0<=count<=5)
  images=[photo(db,pid,i) for i in range(count)] if count else [photo(db,pid,None)]
@@ -165,12 +135,8 @@ def process(db,d,q):
  check(selected)
  files={f'ภาพที่ {i:02d}.jpg':b for i,b in selected}
  files['รายงานภารกิจ.pdf']=render(pid,t,r,team,obs,selected)
- check(set(existing)<=set(files))
- for name,f in existing.items():check(d.read(f['id'])==files[name])
- for name in names:parent=d.ensure(parent,name)
- for name,b in files.items():d.ensure(parent,name,'image/jpeg' if name.endswith('jpg') else 'application/pdf',b)
- final=d.children(parent);check(set(final)==set(files))
- for name,f in final.items():check(d.read(f['id'])==files[name])
+ saved=gas('save',files={k:base64.b64encode(v).decode() for k,v in files.items()},**context)
+ check(saved['verified']=={k:base64.b64encode(hashlib.sha256(v).digest()).decode() for k,v in files.items()})
  return dict(response,pdfVerified=True,verifiedDigests=[digest(b) for _,b in selected])
 class handler(BaseHTTPRequestHandler):
  def do_POST(self):
