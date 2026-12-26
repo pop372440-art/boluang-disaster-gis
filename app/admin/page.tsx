@@ -1,4 +1,5 @@
 'use client';
+import Progress from './Progress'
 import {stages,transitions,departments,suggest,type Order} from '@/lib/gis-dispatch'
 import {Register} from '../executive/FireBrief'
 import Devices from './Devices'
@@ -419,6 +420,7 @@ function DispatchBoard({reports,role,active,call,render}:{reports:StaffReport[],
  <fieldset><legend>หน่วยงานร่วม</legend>{departments.map(k=><label className="inline-block p-2" key={k}><input type="checkbox" name="partner" value={k} defaultChecked={last?.partners.includes(k)}/> {k}</label>)}</fieldset>
  <textarea className="block w-full rounded-lg p-3 text-black bg-white" name="instruction" required maxLength={500} placeholder="ระบุคำสั่งหรือแนวทางดำเนินงาน"/>
  <button className="rounded-lg bg-teal-700 p-3">{trial?'บันทึกคำสั่งทดสอบ':'ยืนยันมอบหมาย'}</button></form></details>}
+ <Progress id={r.id} trial={trial} call={call} edit={role!=='viewer'}/>
  {trial&&role==='admin'&&<button className="mt-3 text-rose-300" onClick={()=>{if(confirm('ลบข้อมูลทดสอบนี้และประวัติจำลองทั้งหมดของรายการนี้?'))void submit({action:'clear',id:r.id})}}>ลบรายการทดสอบนี้</button>}
  </article>
  })}

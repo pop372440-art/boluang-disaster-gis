@@ -1,3 +1,4 @@
+import {history} from '@/lib/gis-history'
 import {stages} from '@/lib/gis-dispatch'
 import { createHash, randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
@@ -114,9 +115,9 @@ export async function POST(request: NextRequest) {
     return json({ ok: false, code: 'CONFIGURATION_ERROR', error: 'ระบบติดตามยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง' }, 503);
   }
 
-  const { data, error } = await client
+  const { data, error }:any = await client
     .from('boluang_disaster_reports')
-    .select(REPORT_STATUS_SELECT)
+    .select('id,'+REPORT_STATUS_SELECT)
     .eq('tracking_code', token)
     .maybeSingle();
 
@@ -137,7 +138,8 @@ export async function POST(request: NextRequest) {
       report.riskType='ข้อมูลทดสอบ · '+report.riskType
       report.publicUpdate='จำลองเท่านั้น ไม่มีการส่งทีมจริง · '+(event?[event.department,...event.partners].join(' / ')+' · '+status:'รอสั่งการ')
       audit({requestId,ipHash,tokenHash,result:'found'})
-      return json({ok:true,report},200)
+      const events=await history(client,trial.data.id,true).catch(()=>null)
+      return json({ok:true,report:{...report,events}},200)
     }
   }
   if (!data) {
@@ -157,5 +159,6 @@ export async function POST(request: NextRequest) {
   });
 
   audit({ requestId, ipHash, tokenHash, result: 'found' });
-  return json({ ok: true, report }, 200);
+  const events=await history(client,data.id,false).catch(()=>null)
+  return json({ ok: true, report:{...report,events} }, 200);
 }

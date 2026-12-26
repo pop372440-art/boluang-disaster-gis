@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
-import type { PublicReportStatus } from '@/lib/report-status/security';
+import {History,elapsed,type EventRow} from './History'
+type PublicReportStatus=BaseReport & {events?:EventRow[]|null}
+import type { PublicReportStatus as BaseReport } from '@/lib/report-status/security';
 
 type StatusResponse = { ok: true; report: PublicReportStatus } | {
   ok: false;
@@ -19,7 +21,7 @@ const statusStyle = (status: string) => {
 };
 
 const formatDate = (value: string | null) => value
-  ? new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  ? new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'medium', timeZone:'Asia/Bangkok' }).format(new Date(value))
   : 'ยังไม่มีข้อมูลเวลา';
 
 export default function StatusPage() {
@@ -82,19 +84,19 @@ export default function StatusPage() {
     <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:py-12">
       <div className="mx-auto w-full max-w-2xl">
         <header className="mb-7 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-2xl text-white shadow-lg shadow-blue-200" aria-hidden="true">⌕</div>
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-2xl text-white shadow-lg shadow-blue-200" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></div>
           <h1 className="text-2xl font-black tracking-tight sm:text-3xl">ติดตามสถานะคำร้อง</h1>
-          <p className="mt-2 text-sm text-slate-600">เทศบาลตำบลบ่อหลวง จังหวัดเชียงใหม่</p>
+          <p className="mt-2 text-base text-slate-600">เทศบาลตำบลบ่อหลวง จังหวัดเชียงใหม่</p>
         </header>
 
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="lookup-title">
-          <div className="mb-5 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm leading-relaxed text-blue-900">
-            <p className="font-bold">ใช้โทเคนจากสลิปหรือเปิดผ่าน QR Code</p>
-            <p className="mt-1 text-xs text-blue-700">โทเคนเป็นกุญแจดูข้อมูลคำร้อง กรุณาเก็บเป็นความลับและไม่เผยแพร่ในที่สาธารณะ</p>
+          <div className="mb-5 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-base leading-relaxed text-blue-900">
+            <p className="font-bold">ใช้รหัสจากสลิปหรือเปิดผ่าน QR Code</p>
+            <p className="mt-1 text-[16px] text-blue-700">รหัสเป็นกุญแจดูข้อมูลคำร้อง กรุณาเก็บเป็นความลับและไม่เผยแพร่ในที่สาธารณะ</p>
           </div>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label id="lookup-title" htmlFor="tracking-token" className="mb-2 block text-sm font-extrabold text-slate-800">โทเคนติดตามคำร้อง</label>
+              <label id="lookup-title" htmlFor="tracking-token" className="mb-2 block text-base font-extrabold text-slate-800">รหัสติดตามคำร้อง</label>
               <input
                 id="tracking-token"
                 type="text"
@@ -105,9 +107,9 @@ export default function StatusPage() {
                 autoCapitalize="none"
                 spellCheck={false}
                 aria-describedby="token-help"
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3.5 font-mono text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3.5 font-mono text-base outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"
               />
-              <p id="token-help" className="mt-2 text-xs text-slate-500">รหัส 6 หลักแบบเดิมถูกยกเลิกเพื่อป้องกันการคาดเดาคำร้อง หากมีรหัสเดิมให้ติดต่อเทศบาล</p>
+              <p id="token-help" className="mt-2 text-[16px] text-slate-600">รหัส 6 หลักแบบเดิมถูกยกเลิกเพื่อป้องกันการคาดเดาคำร้อง หากมีรหัสเดิมให้ติดต่อเทศบาล</p>
             </div>
             <button
               type="submit"
@@ -119,7 +121,7 @@ export default function StatusPage() {
           </form>
 
           {errorMessage && (
-            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-center text-sm font-bold text-rose-700" role="alert">
+            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-center text-base font-bold text-rose-700" role="alert">
               {errorMessage}
             </div>
           )}
@@ -129,49 +131,62 @@ export default function StatusPage() {
           <article className="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm" aria-live="polite">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-5 py-4 sm:px-7">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">เลขอ้างอิงแบบปกปิด</p>
-                <p className="mt-1 font-mono text-sm font-bold text-slate-800">{report.reference}</p>
+                <p className="text-[16px] font-bold uppercase tracking-wider text-slate-600">เลขอ้างอิงแบบปกปิด</p>
+                <p className="mt-1 font-mono text-base font-bold text-slate-800">{report.reference}</p>
               </div>
-              <span className={`rounded-full border px-4 py-2 text-sm font-extrabold ${statusStyle(report.status)}`}>{report.status}</span>
+              <span className={`rounded-full border px-4 py-2 text-base font-extrabold ${statusStyle(report.status)}`}>{report.status}</span>
             </div>
 
             <div className="space-y-6 p-5 sm:p-7">
               <section className="grid gap-3 sm:grid-cols-2" aria-label="ข้อมูลสาธารณะของคำร้อง">
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">ประเภทภัย</p><p className="mt-1 font-extrabold text-slate-900">{report.riskType}</p></div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">พื้นที่ระดับหมู่บ้าน</p><p className="mt-1 font-extrabold text-slate-900">{report.villageName}</p></div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">ระดับความเร่งด่วน</p><p className="mt-1 font-extrabold text-slate-900">{report.severityLevel ? `ระดับ ${report.severityLevel}` : 'ไม่เปิดเผย'}</p></div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">รับเรื่องเมื่อ</p><p className="mt-1 font-semibold text-slate-800">{formatDate(report.createdAt)}</p></div>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">ประเภทภัย</p><p className="mt-1 font-extrabold text-slate-900">{report.riskType}</p></div>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">พื้นที่ระดับหมู่บ้าน</p><p className="mt-1 font-extrabold text-slate-900">{report.villageName}</p></div>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">ระดับความเร่งด่วน</p><p className="mt-1 font-extrabold text-slate-900">{report.severityLevel ? `ระดับ ${report.severityLevel}` : 'ไม่เปิดเผย'}</p></div>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">รับเรื่องเมื่อ</p><p className="mt-1 font-semibold text-slate-800">{formatDate(report.createdAt)}</p></div>
               </section>
 
               <section className="rounded-2xl border border-blue-100 bg-blue-50 p-4" aria-labelledby="public-update-title">
-                <h2 id="public-update-title" className="text-sm font-extrabold text-blue-900">ข้อมูลความคืบหน้าที่เปิดเผยได้</h2>
-                <p className="mt-2 text-sm leading-relaxed text-blue-800">{report.publicUpdate}</p>
-                {report.resolvedAt && <p className="mt-2 text-xs font-semibold text-blue-700">ปิดงานเมื่อ {formatDate(report.resolvedAt)}</p>}
+                <h2 id="public-update-title" className="text-base font-extrabold text-blue-900">ข้อมูลความคืบหน้าที่เปิดเผยได้</h2>
+                <p className="mt-2 text-base leading-relaxed text-blue-800">{report.publicUpdate}</p>
+                {report.resolvedAt && <p className="mt-2 text-[16px] font-semibold text-blue-700">ปิดงานเมื่อ {formatDate(report.resolvedAt)}</p>}
               </section>
 
-              {(report.beforeImageUrl || report.afterImageUrl) && (
+              <section className="rounded-2xl border border-slate-200 p-4 text-base leading-relaxed">
+                <h2 className="text-xl font-bold">ประวัติการดำเนินงาน</h2>
+                {report.resolvedAt&&<p className="mt-2 font-semibold text-teal-800">{elapsed(report.createdAt,report.resolvedAt)}</p>}
+                {report.events==null?<p>โหลดประวัติไม่ได้ กรุณาตรวจสอบสถานะอีกครั้ง</p>:<History items={[
+                  ...(report.createdAt?[{title:'รับเรื่องแล้ว',time:report.createdAt,photo:report.beforeImageUrl||undefined}]:[]),
+                  ...report.events,
+                  ...(report.resolvedAt&&!report.events.some(x=>['อนุมัติปิดงาน','ดำเนินการเสร็จแล้ว'].includes(x.title))?[{title:'ปิดงานแล้ว',time:report.resolvedAt}]:[])
+                ]}/>}
+                <p className="text-slate-600">ภาพเปิดได้ 5 นาที หากหมดเวลาให้กดตรวจสอบสถานะอีกครั้ง</p>
+              </section>
+              {(() => {
+                const before=report.beforeImageUrl||report.events?.find(x=>x.title==='ภาพรับแจ้ง'&&x.photo)?.photo
+                const after=report.afterImageUrl||report.events?.slice().reverse().find(x=>['ตรวจรับและปิดงาน','รายงานผล'].includes(x.title)&&x.photo)?.photo
+                return after&& (
                 <section aria-labelledby="evidence-title">
                   <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-                    <h2 id="evidence-title" className="text-sm font-extrabold text-slate-800">ภาพประกอบการดำเนินงาน</h2>
-                    <p className="text-[11px] text-slate-500">ลิงก์ภาพมีอายุชั่วคราว 5 นาที</p>
+                    <h2 id="evidence-title" className="text-base font-extrabold text-slate-800">{before?'ภาพก่อนและหลังดำเนินการ':'ภาพผลการดำเนินงาน'}</h2>
+                    <p className="text-base text-slate-600">ลิงก์ภาพมีอายุชั่วคราว 5 นาที</p>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    {report.beforeImageUrl && <figure><img src={report.beforeImageUrl} alt="ภาพเหตุการณ์ก่อนดำเนินการ" className="aspect-video w-full rounded-2xl border border-slate-200 object-cover" /><figcaption className="mt-2 text-xs font-bold text-slate-600">ก่อนดำเนินการ</figcaption></figure>}
-                    {report.afterImageUrl && <figure><img src={report.afterImageUrl} alt="ภาพผลหลังดำเนินการ" className="aspect-video w-full rounded-2xl border border-emerald-200 object-cover" /><figcaption className="mt-2 text-xs font-bold text-emerald-700">หลังดำเนินการ</figcaption></figure>}
+                    {before && <figure><img src={before} alt="ภาพเหตุการณ์ก่อนดำเนินการ" className="aspect-video w-full rounded-2xl border border-slate-200 object-contain" /><figcaption className="mt-2 text-[16px] font-bold text-slate-600">ก่อนดำเนินการ</figcaption></figure>}
+                    {after && <figure><img src={after} alt="ภาพผลหลังดำเนินการ" className="aspect-video w-full rounded-2xl border border-emerald-200 object-contain" /><figcaption className="mt-2 text-[16px] font-bold text-emerald-700">หลังดำเนินการ</figcaption></figure>}
                   </div>
                 </section>
-              )}
+              )})()}
 
-              <div className="rounded-2xl border border-slate-200 p-4 text-xs leading-relaxed text-slate-600">
+              <div className="rounded-2xl border border-slate-200 p-4 text-[16px] leading-relaxed text-slate-600">
                 เพื่อคุ้มครองผู้แจ้ง หน้านี้ไม่แสดงชื่อผู้แจ้ง เบอร์ติดต่อ ที่อยู่ พิกัดละเอียด หรือข้อความเหตุการณ์ฉบับเต็ม
               </div>
             </div>
           </article>
         )}
 
-        <nav className="mt-6 flex flex-wrap justify-center gap-3 text-sm font-bold" aria-label="ลิงก์ที่เกี่ยวข้อง">
-          <Link href="/report" prefetch={false} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-blue-700 hover:bg-blue-50">แจ้งเหตุใหม่</Link>
-          <Link href="/" prefetch={false} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-slate-700 hover:bg-slate-100">กลับหน้าหลัก GIS</Link>
+        <nav className="mt-6 flex flex-wrap justify-center gap-3 text-base font-bold" aria-label="ลิงก์ที่เกี่ยวข้อง">
+          <Link href="/report" prefetch={false} className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-blue-700 hover:bg-blue-50">แจ้งเหตุใหม่</Link>
+          <Link href="/" prefetch={false} className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-slate-700 hover:bg-slate-100">กลับหน้าหลัก GIS</Link>
         </nav>
       </div>
     </main>
