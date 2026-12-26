@@ -250,7 +250,7 @@ export default function StaffPortal() {
       </header>
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
         {staff.role==="admin"&&<Devices/>}
-        {canOperate(staff.role)&&<PatrolLedger call={apiFetch} admin={staff.role==='admin'}/>}
+        {canOperate(staff.role)&&<PatrolLedger call={apiFetch}/>}
         <Link className="block p-3 font-bold underline" href="/admin/daily-report">รายงานประจำวันสำหรับเจ้าหน้าที่</Link>
         {["approver","admin"].includes(staff.role)&&<Register/>}
         <div className="rounded-xl border border-sky-800/60 bg-sky-950/30 p-4 text-xs leading-5 text-sky-100">ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งาน {staff.idleTimeoutMinutes} นาที · ตรวจสิทธิ์ตามบทบาททุกครั้ง · ลิงก์รูปภาพมีอายุ 5 นาที</div>
@@ -323,9 +323,9 @@ function UsersTable({ users, currentUserId, onChange }: { users: StaffUser[]; cu
 type VolunteerRow={id:string;label:string}
 type Duty={moo:number;started_at:string;ended_at:string;members:VolunteerRow[]}
 type DailyRow={id:string;area:string;leader:string;team_size:number;occurred_at:string;result:string;obstacles:string;damage_rai:number|null;lat:number;lng:number;patrol_shifts:Duty|null}
-function PatrolLedger({call,admin}:{call:(url:string,init?:RequestInit)=>Promise<Record<string,unknown>>;admin:boolean}){
- const [day,setDay]=useState(()=>new Date(Date.now()+25200000).toISOString().slice(0,10)),[moo,setMoo]=useState(1)
- const [rows,setRows]=useState<DailyRow[]|null>(null),[names,setNames]=useState(''),[people,setPeople]=useState<VolunteerRow[]>([])
+function PatrolLedger({call}:{call:(url:string,init?:RequestInit)=>Promise<Record<string,unknown>>}){
+ const [day,setDay]=useState(()=>new Date(Date.now()+25200000).toISOString().slice(0,10))
+ const [rows,setRows]=useState<DailyRow[]|null>(null)
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
  const path='/api/staff/patrol?'
  const stamp=(d:string)=>new Date(d).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'short',timeStyle:'short'})
@@ -337,10 +337,6 @@ function PatrolLedger({call,admin}:{call:(url:string,init?:RequestInit)=>Promise
    all.push(...part);if(part.length<100)break}
   setRows(all)
  }
- async function roster(action='',remove=''){
-  if(action)await call(path+'roster=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({moo,remove,names:names.split(/\r?\n/).map(n=>n.trim()).filter(Boolean)})})
-  setNames('');setPeople((await call(path+'roster='+moo)).rows as VolunteerRow[])
- }
  async function show(id:string,index=-1){
   const d=await call(path+(index<0?'photo='+id:'album='+id+'&index='+index))
   if(!d.photo){await Swal.fire('ไม่มีภาพแยกลำดับนี้');return}
@@ -349,13 +345,7 @@ function PatrolLedger({call,admin}:{call:(url:string,init?:RequestInit)=>Promise
  return <details className="my-4 rounded-xl bg-white p-5 text-slate-900">
  <summary className="cursor-pointer text-lg font-bold">ทะเบียนลาดตระเวนรายวันและคลังภาพ</summary>
  <fieldset disabled={busy} className="mt-4 space-y-4 [&_button]:rounded-lg [&_button]:bg-teal-800 [&_button]:px-3 [&_button]:py-2 [&_button]:text-white">
- {admin&&<details className="border-b pb-4"><summary className="cursor-pointer font-bold">จัดการทะเบียนอาสา 13 หมู่บ้าน</summary>
- <select className="m-2 border p-2" value={moo} onChange={e=>{setMoo(+e.target.value);setNames('');setPeople([])}}>{Array.from({length:13},(_,i)=><option key={i} value={i+1}>หมู่ {i+1}</option>)}</select>
- <button onClick={()=>run(()=>roster())}>ดูรายชื่อ</button>
- <textarea className="my-2 block w-full rounded border p-3" rows={4} placeholder="วางรายชื่อจาก Excel หนึ่งคอลัมน์ หนึ่งคนต่อบรรทัด ไม่รวมหัวตาราง" value={names} onChange={e=>setNames(e.target.value)}/>
- <p>ชื่อซ้ำในหมู่เดียวกันนับเป็นคนเดียว หากชื่อเหมือนกันให้ใส่รหัสอาสาต่อท้าย ห้ามใส่เลขบัตรประชาชน</p>
- <button disabled={!names.trim()} onClick={()=>run(()=>roster('add'))}>เพิ่มหรือเปิดใช้รายชื่อ หมู่ {moo}</button>
- {people.map(m=><div key={m.id} className="flex justify-between border-b py-2">{m.label}<button onClick={()=>{if(confirm('พักรายชื่อ '+m.label+' โดยคงประวัติเดิม?'))void run(()=>roster('pause',m.id))}}>พักรายชื่อ</button></div>)}</details>}
+
  <input className="mr-3 rounded border p-2" type="date" value={day} onChange={e=>{setDay(e.target.value);setRows(null)}}/>
  <button disabled={!day} onClick={()=>run(daily)}>ดูรายงานตามวันเกิดเหตุ (ไทย)</button>
  {rows&&<><p className="font-bold">ภารกิจ {rows.length} รายการ · อาสาในทะเบียน {new Set(rows.flatMap(r=>r.patrol_shifts?.members.map(m=>m.id)??[])).size} คน · ขาดรายชื่อ {rows.filter(r=>!r.patrol_shifts).length} ภารกิจ</p>
