@@ -3,7 +3,7 @@ import FieldMap from './FieldMap'
 import { compressImage } from '@/lib/compress-image';
 import {useRef} from 'react';
 import Progress from './Progress'
-import {stages,transitions,departments,suggest,type Order} from '@/lib/gis-dispatch'
+import {stages,transitions,departments,suggest,type Order as BaseOrder} from '@/lib/gis-dispatch'
 import {Register} from '../executive/FireBrief'
 import Devices from './Devices'
 
@@ -371,6 +371,7 @@ function VipLink({call}:{call:(url:string,init:RequestInit)=>Promise<{status:str
  </details>
 }
 
+type Order=BaseOrder & {routing_only?:boolean}
 type Trial=Pick<StaffReport,'id'|'village_name'|'description'|'reporter_role'|'created_at'|'severity_level'|'risk_type'>
 function DispatchBoard({reports,role,active,call,render,reload}:{reload:()=>void;reports:StaffReport[],role:StaffRole,active:boolean,call:(url:string,init:RequestInit)=>Promise<any>,render:(r:StaffReport,assigned?:boolean)=>React.ReactNode}){
  const [trial,mode]=useState(false),[filter,select]=useState('ทั้งหมด'),[tests,setTests]=useState<Trial[]>([])
@@ -395,19 +396,23 @@ function DispatchBoard({reports,role,active,call,render,reload}:{reload:()=>void
   const last=orders[r.id]?.[0]
   return k==='ทั้งหมด'||(k==='รอสั่งการ'&&!last)||(last?last.department===k||last.partners.includes(k):suggest(r.risk_type)===k)
  }
+ const statusOf=(r:Trial)=>trial?orders[r.id]?.[0]?.trial_stage||'received':(r as StaffReport).workflow_state
+ const overdue=(r:Trial)=>!['closed'].includes(statusOf(r))&&Date.now()-Date.parse(r.created_at)>72*3600000
  const shown=all.filter(r=>match(r,filter))
  return <section aria-label="รายการแจ้งเหตุ" className="space-y-4">
  {active&&role==='admin'&&<button type="button" className="rounded-xl bg-amber-100 p-3 font-bold text-amber-950" onClick={()=>{wait(true);mode(!trial);select('ทั้งหมด')}}>{trial?'กลับไปงานจริง':'ข้อมูลทดสอบ'}</button>}
  {trial&&<p className="rounded-xl bg-amber-300 p-3 font-bold text-black">ข้อมูลทดสอบ · ห้ามออกปฏิบัติการ · ไม่ส่ง LINE</p>}
  {busy?<p>กำลังโหลด…</p>:error?<><p>{error}</p>{!trial&&reports.map(r=><div key={r.id}>{render(r)}</div>)}</>:<>
+ <div className="grid grid-cols-3 gap-2 text-center text-sm">{[['ในแท็บนี้',all.length],['กำลังดำเนินการ',all.filter(r=>['working','in_progress'].includes(statusOf(r))).length],['เกิน 72 ชม.',all.filter(overdue).length]].map(([label,n])=><div key={label} className="rounded-xl bg-slate-800 p-3">{label}<strong className="block text-2xl">{n}</strong></div>)}</div>
  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">รายการคำร้อง · {shown.length}</h2><select aria-label="กรองรายการคำร้อง" className="max-w-full rounded-xl border border-slate-600 bg-slate-800 p-3" value={filter} onChange={e=>select(e.target.value)}>{['ทั้งหมด',...(active?['รอสั่งการ']:[]),...departments,'รอจำแนก'].map(k=><option value={k} key={k}>{k} · {all.filter(r=>match(r,k)).length}</option>)}</select></div>
  {!shown.length&&<p>ไม่พบรายการ</p>}
  {shown.map(r=>{
  const history=orders[r.id]||[],last=history[0]
  return <article key={r.id} className="rounded-2xl border border-slate-600 bg-slate-900 p-3">
- {trial?<div className="space-y-2 p-3"><b>นายทดสอบ · {r.reporter_role}</b><p>{r.risk_type} · {r.village_name} · ระดับ {r.severity_level}</p><p className="whitespace-pre-wrap break-words">{r.description}</p></div>:render(r as StaffReport,!!last)}
- <p className="my-3 font-bold text-teal-200">{last?'มอบหมายแล้ว · '+[last.department,...last.partners].join(' + '):'หน่วยงานที่แนะนำ · '+suggest(r.risk_type)}</p>
- {last&&<><p className="whitespace-pre-wrap break-words">{last.instruction}</p><details><summary className="cursor-pointer py-2">รายละเอียดคำสั่ง ({history.length})</summary>{history.map(x=><p className="break-words py-1" key={x.revision}>{new Date(x.created_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} · {[x.department,...x.partners].join(' + ')} · {trial?stages[x.trial_stage||'assigned']:''} {x.instruction}</p>)}</details></>}
+ {trial?<div className="space-y-2 p-3"><b>นายทดสอบ · {r.reporter_role}</b><p>{r.risk_type} · {r.village_name} · ระดับ {r.severity_level}</p><p className="whitespace-pre-wrap break-words">{r.description}</p></div>:render(r as StaffReport,!!last&&!last.routing_only)}
+ <p className="my-3 font-bold text-teal-200">{last?(last.routing_only?'ส่งต่อแล้ว รอรับเรื่อง · ':'มอบหมายแล้ว · ')+[last.department,...last.partners].join(' + '):'หน่วยงานที่แนะนำ · '+suggest(r.risk_type)}</p>
+ <div className={'mb-2 rounded-lg p-3 text-sm '+(overdue(r)?'bg-rose-950 text-rose-100':'bg-teal-950 text-teal-100')}>{statusOf(r)==='closed'?'ปิดงานแล้ว':overdue(r)?'เกิน 72 ชั่วโมง':'ครบ 72 ชั่วโมง '+new Date(Date.parse(r.created_at)+72*3600000).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})}</div>
+ {last&&<><details><summary className="cursor-pointer py-2">รายละเอียดคำสั่ง ({history.length})</summary>{history.map(x=><p className="break-words py-1" key={x.revision}>{new Date(x.created_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} · {[x.department,...x.partners].join(' + ')} · {x.routing_only?'ส่งต่อหน่วยงาน':trial?stages[x.trial_stage||'assigned']:''} {x.instruction}</p>)}</details></>}
  {trial&&last&&last.trial_stage==="pending"&&<div className="my-3 space-y-3"><strong>ทดสอบ · {stages[last.trial_stage||'assigned']}</strong>
  {transitions(last.trial_stage||'assigned').filter(stage=>['closed','returned'].includes(stage)?canApprove(role):role!=='viewer').map(stage=><button className="block rounded-lg bg-teal-700 p-3" key={stage} onClick={async()=>{
  if(stage==='working'){await submit({action:'stage',id:r.id,stage,note:'เริ่มดำเนินการ',revision:last.revision+1});return}
@@ -451,9 +456,17 @@ function Actions({r,last,state,approve,trial,call,done}:{r:Trial;last?:Order;sta
  const [unit,setUnit]=useState(last?.department||suggest(r.risk_type))
  const [saved,lock]=useState(false)
  const working=['working','in_progress'].includes(state)
- const next=working&&last?2:last&&['received','assigned','returned'].includes(state)?1:!last&&approve&&state==='received'?0:-1
+ const next=last?.routing_only?(approve?0:-1):working&&last?2:last&&['received','assigned','returned'].includes(state)?1:!last&&approve&&state==='received'?0:-1
  if(saved||next<0)return null
  const labels=['รับเรื่อง','ดำเนินการ','เสร็จสิ้น']
+ async function route(){
+ if(saved||next!==0||!departments.includes(unit))return
+ lock(true)
+ try{
+ await call('/api/staff/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'route',trial,id:r.id,revision:(last?.revision||0)+1,department:unit,partners:[],instruction:'ส่งต่อหน่วยงานเพื่อรับเรื่อง'})})
+ done()
+ }catch{lock(false);void Swal.fire('ส่งต่อไม่ได้ กรุณารีเฟรชรายการ')}
+ }
  async function open(n:number){
  if(saved||n!==next)return
  const preset=['เจ้าหน้าที่รับเรื่องแล้ว และกำลังตรวจสอบเพื่อดำเนินการ','เจ้าหน้าที่กำลังดำเนินการตามคำร้องของท่าน','ดำเนินการเรียบร้อยแล้ว ขอบคุณที่แจ้งข้อมูล'][n]
@@ -504,6 +517,7 @@ function Actions({r,last,state,approve,trial,call,done}:{r:Trial;last?:Order;sta
  }
  return <div className="my-3 flex flex-wrap gap-2">
  {next===0&&<select aria-label="หน่วยงานหลัก" className="w-full rounded-xl bg-white p-3 text-black sm:w-auto" value={unit} onChange={e=>setUnit(e.target.value)}><option value="รอจำแนก">เลือกหน่วยงาน</option>{departments.map(x=><option key={x}>{x}</option>)}</select>}
- {labels.map((x,n)=>n!==next?null:<button key={x} disabled={n===0&&!departments.includes(unit)} onClick={()=>void open(n)} className={'min-h-12 flex-1 rounded-xl px-2 font-bold disabled:opacity-40 '+['bg-blue-100 text-blue-900','bg-amber-100 text-amber-900','bg-emerald-100 text-emerald-900'][n]}>{x}</button>)}
+ {next===0&&unit!==last?.department&&departments.includes(unit)&&<button className="rounded-xl border border-sky-400 px-3 py-2 text-sky-100" onClick={()=>void route()}>ส่งต่อกอง</button>}
+ {labels.map((x,n)=>n<next?null:<button key={x} disabled={n!==next||(n===0&&!departments.includes(unit))} onClick={()=>void open(n)} className={'min-h-12 flex-1 rounded-xl px-2 font-bold disabled:opacity-40 '+['bg-blue-100 text-blue-900','bg-amber-100 text-amber-900','bg-emerald-100 text-emerald-900'][n]}>{x}</button>)}
  </div>
 }

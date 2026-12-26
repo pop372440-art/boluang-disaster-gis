@@ -17,7 +17,7 @@ export async function history(db:any,id:string,trial:boolean,staff=false){
  }
  }
  const [orders,actions,notes]=await Promise.all([
- rows('gis_dispatch_orders','department,partners,trial_stage,created_at'+(staff?',instruction':''),key),
+ rows('gis_dispatch_orders','department,partners,trial_stage,routing_only,created_at'+(staff?',instruction':''),key),
  trial?[]:rows('staff_case_actions','action_kind,created_at'+(staff?',details':''),key),
  rows('gis_progress_notes','id,step,created_at,public_note,show_photo,has_photo'+(staff?',private_note':''),key)
  ])
@@ -32,7 +32,7 @@ export async function history(db:any,id:string,trial:boolean,staff=false){
  return trial?next?.trial_stage==='closed':next?.action_kind==='closure_approval'
  }
  const events=[
- ...orders.map(o=>({time:o.created_at,title:stages[o.trial_stage||'assigned'],team:[o.department,...o.partners].join(' / '),internal:staff?o.instruction:undefined})),
+ ...orders.map(o=>({time:o.created_at,title:o.routing_only?"ส่งต่อหน่วยงาน":stages[o.trial_stage||'assigned'],team:[o.department,...o.partners].join(' / '),internal:staff?o.instruction:undefined})),
  ...actions.map(a=>({time:a.created_at,title:labels[a.action_kind]||'บันทึกการดำเนินงาน',internal:staff?a.details:undefined})),
  ...notes.filter(visible).map(n=>({time:n.created_at,title:!staff&&n.step==="ผลรอตรวจรับ"?"รายงานผล":n.step,note:n.public_note,internal:staff?n.private_note:undefined,photo:n.has_photo&&(staff||n.show_photo)?'/api/report-status/photo?id='+n.id+'&expires='+expiry+'&sig='+signature(n.id,expiry):undefined}))
  ]

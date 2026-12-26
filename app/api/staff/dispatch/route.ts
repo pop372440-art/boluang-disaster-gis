@@ -18,7 +18,7 @@ export async function POST(req:Request){
    const orders=[]
    for(let i=0;i<ids.length;i+=60){
     for(let start=0;;start+=500){
-     const {data,error}=await client.from('gis_dispatch_orders').select('report_id,trial_id,trial_stage,department,partners,instruction,revision,created_at').in(key,ids.slice(i,i+60)).order('revision',{ascending:false}).order('id').range(start,start+499)
+     const {data,error}=await client.from('gis_dispatch_orders').select('report_id,trial_id,routing_only,trial_stage,department,partners,instruction,revision,created_at').in(key,ids.slice(i,i+60)).order('revision',{ascending:false}).order('id').range(start,start+499)
      if(error)throw error
      orders.push(...data)
      if(data.length<500)break
@@ -33,25 +33,25 @@ export async function POST(req:Request){
    return reply({ok:true})
   }
   if(b.action==='stage'&&trial){
-   const {data,error}=await client.from('gis_dispatch_orders').select('department,partners,revision,trial_stage').eq('trial_id',b.id).order('revision',{ascending:false}).limit(1)
+   const {data,error}=await client.from('gis_dispatch_orders').select('department,partners,revision,trial_stage,routing_only').eq('trial_id',b.id).order('revision',{ascending:false}).limit(1)
    if(error)throw error
    const last=data[0]
-   if(!last||last.revision+1!==b.revision||!transitions(last.trial_stage||'assigned').includes(b.stage)||typeof b.note!=='string'||!b.note.trim()||b.note.length>500)return bad()
+   if(!last||last.routing_only||last.revision+1!==b.revision||!transitions(last.trial_stage||'assigned').includes(b.stage)||typeof b.note!=='string'||!b.note.trim()||b.note.length>500)return bad()
    const saved=await client.from('gis_dispatch_orders').insert({trial_id:b.id,actor:user.id,department:last.department,partners:last.partners,revision:b.revision,trial_stage:b.stage,instruction:b.note.trim()})
    if(saved.error)return reply({error:'บันทึกไม่ได้ กรุณารีเฟรช'},409)
    return reply({ok:true})
   }
-  if(b.action!=='assign'||!departments.includes(b.department)||!Array.isArray(b.partners)||b.partners.length>5||b.partners.some((x:string)=>!departments.includes(x)||x===b.department)||typeof b.instruction!=='string'||!b.instruction.trim()||b.instruction.length>500||!Number.isSafeInteger(b.revision)||b.revision<1)return bad()
+  if(!['assign','route'].includes(b.action)||!departments.includes(b.department)||!Array.isArray(b.partners)||b.partners.length>5||b.partners.some((x:string)=>!departments.includes(x)||x===b.department)||typeof b.instruction!=='string'||!b.instruction.trim()||b.instruction.length>500||!Number.isSafeInteger(b.revision)||b.revision<1)return bad()
   if(!trial&&!(await permitted(client,user,[b.id])).has(b.id))return bad()
   const lookup=client.from(trial?'gis_report_trials':'boluang_disaster_reports').select('id').eq('id',b.id)
   if(!trial)lookup.eq('workflow_state','received')
   const found=await lookup.maybeSingle()
   if(found.error||!found.data)return bad()
-  const last=await client.from('gis_dispatch_orders').select('revision,trial_stage').eq(key,b.id).order('revision',{ascending:false}).limit(1)
+  const last=await client.from('gis_dispatch_orders').select('revision,trial_stage,routing_only').eq(key,b.id).order('revision',{ascending:false}).limit(1)
   if(last.error)throw last.error
-  if(last.data.length)return reply({error:'รับเรื่องแล้ว กรุณารีเฟรชรายการ'},409)
+  if(last.data.length&&!last.data[0].routing_only)return reply({error:'รับเรื่องแล้ว กรุณารีเฟรชรายการ'},409)
   if((last.data[0]?.revision??0)+1!==b.revision)return reply({error:'มีคำสั่งใหม่ กรุณารีเฟรช'},409)
-  const {error}=await client.from('gis_dispatch_orders').insert({trial_stage:trial?'assigned':null,[key]:b.id,actor:user.id,department:b.department,partners:[...new Set(b.partners)],instruction:b.instruction.trim(),revision:b.revision})
+  const {error}=await client.from('gis_dispatch_orders').insert({routing_only:b.action==='route',trial_stage:trial?'assigned':null,[key]:b.id,actor:user.id,department:b.department,partners:[...new Set(b.partners)],instruction:b.instruction.trim(),revision:b.revision})
   if(error)throw error
   return reply({ok:true})
  }catch(e){return staffErrorResponse(e)}

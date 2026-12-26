@@ -130,9 +130,9 @@ export async function POST(request: NextRequest) {
     const unavailable=()=>json({ok:false,error:'กรุณาลองใหม่อีกครั้ง'},503)
     if(trial.error)return unavailable()
     if(trial.data){
-      const latest=await client.from('gis_dispatch_orders').select('department,partners,trial_stage,created_at').eq('trial_id',trial.data.id).order('revision',{ascending:false}).limit(1)
+      const latest=await client.from('gis_dispatch_orders').select('department,partners,trial_stage,routing_only,created_at').eq('trial_id',trial.data.id).order('revision',{ascending:false}).limit(1)
       if(latest.error)return unavailable()
-      const event=latest.data[0]
+      const event=latest.data[0]?.routing_only?undefined:latest.data[0]
       const status=event?stages[event.trial_stage||'assigned']:'รับเรื่องแล้ว'
       const report=toPublicReportStatus({...trial.data,tracking_code:token,status,image_url:null,resolved_image_url:null,resolved_at:event?.trial_stage==='closed'?event.created_at:null},{before:null,after:null,expiresAt:null})
       report.riskType='ข้อมูลทดสอบ · '+report.riskType
