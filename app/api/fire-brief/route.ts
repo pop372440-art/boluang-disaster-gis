@@ -65,7 +65,7 @@ async function registry(db:DB){
   const p=list.sort((a,b)=>Date.parse(a.at_time)-Date.parse(b.at_time))[0]
   attach({keys:[key],occurred_at:p.at_time,lat:p.lat,lng:p.lng,village:village(p),state:'pending',team:'',land:'',cause:'',evidence:'',verified:false,shape:null,rai:list.find(l=>l.estimate!=null)?.estimate??null,revision:0,inputs:[],missing:[]})
  }
- return {rows:rows.sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at)),coverage}
+ return {unlinked,rows:rows.sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at)),coverage}
 }
 export async function GET(req:Request){
  try{
@@ -80,7 +80,7 @@ export async function GET(req:Request){
   }
   const from=q.get('from')||day(),to=q.get('to')||day(),selected=q.get('village')
   if(!valid(from)||!valid(to)||from>to||to>day())return bad('ตรวจสอบช่วงวันที่')
-  const {rows,coverage}=await registry(db)
+  const {rows,coverage,unlinked}=await registry(db)
   const scoped=rows.filter(r=>!selected||selected===r.village)
   function period(a:string,b:string){
    const list=scoped.filter(r=>{const d=day(Date.parse(r.occurred_at));return d>=a&&d<=b})
