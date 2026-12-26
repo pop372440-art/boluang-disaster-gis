@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
-import {History,elapsed,type EventRow} from './History'
-type PublicReportStatus=BaseReport & {phase?:string;events?:EventRow[]|null}
+import {elapsed} from './History'
+type PublicReportStatus=BaseReport & {phase?:string;events?:{title:string;time:string|null;note:string;photos:string[]}[]|null}
 import type { PublicReportStatus as BaseReport } from '@/lib/report-status/security';
 
 type StatusResponse = { ok: true; report: PublicReportStatus } | {
@@ -133,63 +133,33 @@ export default function StatusPage() {
         </section>}
 
         {report && (
-          <article className="mt-1 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm" aria-live="polite">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-5 py-4 sm:px-7">
-              <div>
-                <p className="text-[16px] font-bold uppercase tracking-wider text-slate-600">เลขอ้างอิงแบบปกปิด</p>
-                <p className="mt-1 font-mono text-base font-bold text-slate-800">{report.reference}</p>
-              </div>
-              <span className={`rounded-full border px-4 py-2 text-base font-extrabold ${step===3?'border-teal-200 bg-teal-50 text-teal-800':step===2?'border-amber-200 bg-amber-50 text-amber-900':step===1?'border-blue-200 bg-blue-50 text-blue-800':'border-slate-200 bg-slate-50 text-slate-700'}`}>{headline}</span>
-            </div>
-
-            <div className="space-y-4 p-4 sm:p-6">
-              <h1 className="text-xl font-bold">{report.riskType} · {report.villageName}</h1>
-              <ol aria-label="ความคืบหน้า 4 ขั้นตอน" className="grid grid-cols-4 gap-1 text-center text-sm font-semibold">{['ส่งคำร้อง','รับเรื่อง','ดำเนินการ','เสร็จสิ้น'].map((label,n)=><li key={label} aria-current={step===n?'step':undefined} className={n<=step?'text-teal-800':'text-slate-500'}><div className={'mb-2 h-1.5 rounded-full '+(n<=step?'bg-teal-700':'bg-slate-200')}/>{label}</li>)}</ol>
-              <div className="rounded-xl bg-teal-50 p-4 text-base text-teal-950">{phase==='unknown'?headline:step===0?'ส่งคำร้องเรียบร้อยแล้ว รอเจ้าหน้าที่รับเรื่อง':report.publicUpdate}</div>
-              <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-slate-600">อัปเดต {updated}{step!==3&&!errorMessage?' · อัปเดตอัตโนมัติทุก 30 วินาที':''}</span><button disabled={isSearching} className="rounded-xl border px-4 py-3 font-bold text-teal-800" onClick={()=>void fetchStatus(token,true)}>{isSearching?'กำลังโหลด…':'อัปเดต'}</button></div>
-              {errorMessage&&<p role="alert" className="text-red-700">{errorMessage}</p>}
-              <button className="py-2 font-bold text-blue-800" onClick={()=>{generation.current++;setIsSearching(false);setToken('');setReport(null);setErrorMessage('')}}>ค้นหาคำร้องอื่น</button>
-              <details><summary className="cursor-pointer py-3 font-bold">รายละเอียดคำร้อง</summary>
-              <section className="grid gap-3 sm:grid-cols-2" aria-label="ข้อมูลสาธารณะของคำร้อง">
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">ประเภทภัย</p><p className="mt-1 font-extrabold text-slate-900">{report.riskType}</p></div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">พื้นที่ระดับหมู่บ้าน</p><p className="mt-1 font-extrabold text-slate-900">{report.villageName}</p></div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">ระดับความเร่งด่วน</p><p className="mt-1 font-extrabold text-slate-900">{report.severityLevel ? `ระดับ ${report.severityLevel}` : 'ไม่เปิดเผย'}</p></div>
+          <article className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+<header className="flex items-center justify-between gap-2 border-b border-slate-100 pb-4"><div><p className="text-sm font-bold text-teal-800">บ่อหลวง GIS</p><h1 className="text-xl">ติดตามสถานะคำร้อง</h1></div>
+<button className="min-h-11 text-base font-bold text-[#093f70]" onClick={()=>{generation.current++;setIsSearching(false);setToken('');setReport(null);setErrorMessage('')}}>ค้นหาเรื่องอื่น</button></header>
+<div className="mt-4 flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm text-slate-600">เลขอ้างอิงแบบปกปิด</p><strong className="break-all text-lg text-[#093f70]">{report.reference}</strong></div>
+<span role="status" className={'rounded-full px-3 py-1 font-bold '+['bg-slate-100 text-slate-700','bg-blue-50 text-blue-800','bg-amber-50 text-amber-900','bg-teal-50 text-teal-800'][step]}>{headline}</span></div>
+<h2 className="my-4 text-lg">{report.riskType} · {report.villageName}</h2>
+<ol aria-label="ความคืบหน้า 4 ขั้นตอน" className="grid grid-cols-4 gap-1 text-center text-sm font-semibold">{['ส่งคำร้อง','รับเรื่อง','ดำเนินการ','เสร็จสิ้น'].map((label,n)=><li key={label} aria-current={step===n?'step':undefined} className={n<=step?'text-teal-800':'text-slate-500'}><div className={'mb-2 h-1.5 rounded-full '+(n<=step?'bg-teal-700':'bg-slate-200')}/>{label}</li>)}</ol>
+<p className="mt-4 rounded-xl bg-slate-50 p-3">{report.publicUpdate}</p>
+<div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600"><span>{step!==3&&!errorMessage?'อัปเดตอัตโนมัติทุก 30 วินาที':'ตรวจสอบล่าสุด '+updated}</span><button disabled={isSearching} className="min-h-11 font-bold text-teal-800" onClick={()=>void fetchStatus(token,true)}>{isSearching?'กำลังโหลด…':'อัปเดต'}</button></div>
+{errorMessage&&<p role="alert" className="text-red-700">{errorMessage}</p>}
+<details><summary className="cursor-pointer py-3 font-bold">รายละเอียดคำร้อง</summary>
+              <section className="grid grid-cols-1 gap-2 sm:grid-cols-2"><div className="rounded-xl bg-slate-50 p-3"><p>ระดับความเร่งด่วน</p><p className="mt-1 font-extrabold text-slate-900">{report.severityLevel ? `ระดับ ${report.severityLevel}` : 'ไม่เปิดเผย'}</p></div>
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">ส่งคำร้องเมื่อ</p><p className="mt-1 font-semibold text-slate-800">{formatDate(report.createdAt)}</p></div>
               </section>
 
-              </details>
-
-              <section className="rounded-2xl border border-slate-200 p-4 text-base leading-relaxed">
-                <h2 className="text-xl font-bold">ความคืบหน้าการดำเนินงาน</h2>
-                {report.resolvedAt&&<p className="mt-2 font-semibold text-teal-800">{elapsed(report.createdAt,report.resolvedAt)}</p>}
-                {report.events==null?<p>โหลดประวัติไม่ได้ กรุณาตรวจสอบสถานะอีกครั้ง</p>:<History items={[
-                  ...(report.createdAt?[{title:'ส่งคำร้อง',time:report.createdAt,photo:report.beforeImageUrl||undefined}]:[]),
-                  ...report.events,
-                  ...(report.resolvedAt&&!report.events.some(x=>['อนุมัติปิดงาน','ดำเนินการเสร็จแล้ว'].includes(x.title))?[{title:'ปิดงานแล้ว',time:report.resolvedAt}]:[])
-                ]}/>}
-                <p className="text-slate-600">ภาพเปิดได้ 5 นาที หากหมดเวลาให้กดตรวจสอบสถานะอีกครั้ง</p>
-              </section>
-              {(() => {
-                const before=report.beforeImageUrl||report.events?.find(x=>x.title==='ภาพรับแจ้ง'&&x.photo)?.photo
-                const after=report.afterImageUrl||report.events?.slice().reverse().find(x=>['ตรวจรับและปิดงาน','รายงานผล'].includes(x.title)&&x.photo)?.photo
-                return after&& (
-                <details><summary className="cursor-pointer py-2 font-semibold text-teal-800">ดูภาพเปรียบเทียบและผลการดำเนินงาน</summary><section aria-labelledby="evidence-title">
-                  <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-                    <h2 id="evidence-title" className="text-base font-extrabold text-slate-800">{before?'ภาพก่อนและหลังดำเนินการ':'ภาพผลการดำเนินงาน'}</h2>
-                    <p className="text-base text-slate-600">ลิงก์ภาพมีอายุชั่วคราว 5 นาที</p>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {before && <figure><img src={before} alt="ภาพเหตุการณ์ก่อนดำเนินการ" className="aspect-video w-full rounded-2xl border border-slate-200 object-contain" /><figcaption className="mt-2 text-[16px] font-bold text-slate-600">ก่อนดำเนินการ</figcaption></figure>}
-                    {after && <figure><img src={after} alt="ภาพผลหลังดำเนินการ" className="aspect-video w-full rounded-2xl border border-emerald-200 object-contain" /><figcaption className="mt-2 text-[16px] font-bold text-emerald-700">หลังดำเนินการ</figcaption></figure>}
-                  </div>
-                </section></details>
-              )})()}
-
-              <div className="rounded-2xl border border-slate-200 p-4 text-[16px] leading-relaxed text-slate-600">
-                เพื่อคุ้มครองผู้แจ้ง หน้านี้ไม่แสดงชื่อผู้แจ้ง เบอร์ติดต่อ ที่อยู่ พิกัดละเอียด หรือข้อความเหตุการณ์ฉบับเต็ม
-              </div>
-            </div>
-          </article>
+              
+{report.beforeImageUrl&&<a href={report.beforeImageUrl} target="_blank" rel="noreferrer"><img className="mt-3 max-h-56 max-w-full rounded-xl object-contain" alt="ภาพเมื่อส่งคำร้อง" src={report.beforeImageUrl}/></a>}
+</details>
+<section className="border-t border-slate-100 pt-4"><h2 className="text-lg">ความคืบหน้าการดำเนินงาน</h2>
+{report.events==null?<p role="alert">โหลดประวัติไม่ได้ กรุณากดอัปเดตอีกครั้ง</p>:<ol className="mt-3 space-y-3">{report.events.map(e=><li key={e.title} className="rounded-xl border border-slate-200 p-4">
+<div className="flex flex-wrap items-center justify-between gap-1"><h3 className={'text-base '+(e.title==='เสร็จสิ้น'?'text-teal-800':e.title==='รับเรื่องแล้ว'?'text-blue-800':'text-amber-800')}>{e.title}</h3>
+{e.time&&<time dateTime={e.time} className="text-sm text-slate-600">{formatDate(e.time)}</time>}</div>
+<p className="mt-2 whitespace-pre-line break-words">{e.note}</p>
+<div className="flex flex-wrap gap-2">{e.photos?.map((url,i)=><a key={i} href={url} target="_blank" rel="noreferrer"><img loading="lazy" alt={e.title+' ภาพที่ '+(i+1)} src={url} className="mt-3 max-h-48 max-w-full rounded-lg object-contain"/></a>)}</div></li>)}</ol>}
+</section>
+<footer className="mt-4 text-sm text-slate-600">{step===3&&report.resolvedAt&&<p className="mb-1 font-bold text-teal-800">{elapsed(report.createdAt,report.resolvedAt).replace('ตั้งแต่รับเรื่อง','ตั้งแต่ส่งคำร้อง')}</p>}อัปเดตล่าสุด {updated} · หากภาพหมดอายุให้กดอัปเดต</footer>
+</article>
         )}
 
         <nav className="mt-6 flex flex-wrap justify-center gap-3 text-base font-bold" aria-label="ลิงก์ที่เกี่ยวข้อง">

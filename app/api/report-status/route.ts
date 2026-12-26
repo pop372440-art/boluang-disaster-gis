@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
       report.publicUpdate='จำลองเท่านั้น ไม่มีการส่งทีมจริง · '+(event?[event.department,...event.partners].join(' / ')+' · '+status:'รอสั่งการ')
       audit({requestId,ipHash,tokenHash,result:'found'})
       const events=await history(client,trial.data.id,true).catch(()=>null)
-      return json({ok:true,report:{...report,events,phase:event?.trial_stage||"sent"}},200)
+      return json({ok:true,report:citizenView(report,events,event?.trial_stage||"sent",true)},200)
     }
   }
   if (!data) {
@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
 
   const [before, after] = await Promise.all([
     signedImageUrl(client, data.image_url),
-    String(data.resolved_image_url).includes('/internal-')?null:signedImageUrl(client, data.resolved_image_url),
+    data.workflow_state!=="closed"||String(data.resolved_image_url).includes('/internal-')?null:signedImageUrl(client, data.resolved_image_url),
   ]);
   const hasSignedImage = Boolean(before || after);
   const report = toPublicReportStatus(data as ReportStatusRow, {
@@ -160,5 +160,27 @@ export async function POST(request: NextRequest) {
 
   audit({ requestId, ipHash, tokenHash, result: 'found' });
   const events=await history(client,data.id,false).catch(()=>null)
-  return json({ ok: true, report:{...report,events,phase:data.workflow_state==="received"?(events?.some(e=>e.title==="มอบหมายแล้ว")?"assigned":events?"sent":"unknown"):data.workflow_state} }, 200);
+  return json({ ok: true, report:citizenView(report,events,data.workflow_state==="received"?(events?.some(e=>e.title==="มอบหมายแล้ว")?"assigned":events?"sent":"unknown"):data.workflow_state) }, 200);
+}
+
+type PublicEvent={time:string;title:string;note?:string|null;photo?:string|null}
+function citizenView(report:ReturnType<typeof toPublicReportStatus>,events:PublicEvent[]|null,phase:string,trial=false){
+ const closed=phase==='closed'
+ const working=['working','in_progress','pending','pending_approval','returned'].includes(phase)
+ const rows=events??[]
+ const receipt=rows.filter(e=>['มอบหมายแล้ว','รับงาน','รับเรื่องแล้ว','มอบหมายงาน'].includes(e.title))
+ const work=rows.filter(e=>['ระหว่างดำเนินการ','กำลังดำเนินการ','รายงานความคืบหน้า'].includes(e.title))
+ const finish=rows.filter(e=>['รายงานผล','ตรวจรับและปิดงาน','อนุมัติปิดงาน','ดำเนินการเสร็จแล้ว'].includes(e.title))
+ const before=report.beforeImageUrl||rows.find(e=>e.title==='ภาพรับแจ้ง'&&e.photo)?.photo||null
+ const cards:{title:string;time:string|null;note:string;photos:string[]}[]=[]
+ function add(title:string,list:PublicEvent[],fallback:string,time:string|null,extra?:string|null){
+ const notes=[...new Set(list.map(e=>e.note?.trim()).filter(Boolean))]
+ const photos=Array.from(new Set([...list.map(e=>e.photo),extra].filter((v):v is string=>!!v)))
+ cards.push({title,time,note:notes.join('\n')||fallback,photos})
+ }
+ if(phase==='assigned'||((working||closed)&&receipt.length))add('รับเรื่องแล้ว',receipt,'เจ้าหน้าที่รับเรื่องแล้ว',receipt.find(e=>e.title==='รับงาน'||e.title==='มอบหมายงาน')?.time||receipt[0]?.time||null)
+ if(working||(closed&&work.length))add('กำลังดำเนินการ',work,'เจ้าหน้าที่กำลังดำเนินการตามคำร้อง',work[0]?.time||null)
+ if(closed)add('เสร็จสิ้น',finish,'เทศบาลดำเนินการเสร็จสิ้นแล้ว',report.resolvedAt||finish.find(e=>['อนุมัติปิดงาน','ดำเนินการเสร็จแล้ว'].includes(e.title))?.time||null,report.afterImageUrl)
+ const status=closed?'เสร็จสิ้น':working?'กำลังดำเนินการ':phase==='assigned'?'รับเรื่องแล้ว':phase==='unknown'?'ตรวจสอบสถานะไม่ได้':'ส่งคำร้องแล้ว'
+ return {...report,phase:closed?'closed':working?'working':phase,status,publicUpdate:(trial?'ข้อมูลทดสอบ · ไม่มีการส่งทีมจริง · ':'')+(closed?'เทศบาลดำเนินการเสร็จสิ้นแล้ว':working?'เจ้าหน้าที่กำลังดำเนินการตามคำร้อง':phase==='assigned'?'เจ้าหน้าที่รับเรื่องแล้ว กำลังตรวจสอบข้อมูล':phase==='unknown'?'กรุณาตรวจสอบสถานะอีกครั้ง':'ส่งคำร้องเรียบร้อยแล้ว รอเจ้าหน้าที่รับเรื่อง'),beforeImageUrl:before,afterImageUrl:closed?report.afterImageUrl:null,resolvedAt:closed?report.resolvedAt:null,events:events===null?null:cards}
 }
