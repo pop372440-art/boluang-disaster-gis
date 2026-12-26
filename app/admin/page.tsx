@@ -1,4 +1,6 @@
 'use client';
+import { compressImage } from '@/lib/compress-image';
+import {useRef} from 'react';
 import Progress from './Progress'
 import {stages,transitions,departments,suggest,type Order} from '@/lib/gis-dispatch'
 import {Register} from '../executive/FireBrief'
@@ -109,7 +111,9 @@ export default function StaffPortal() {
     return () => { clearTimeout(timer); events.forEach(event => window.removeEventListener(event, reset)); };
   }, [staff]);
 
+  const seq=useRef(0)
   const loadData = useCallback(async () => {
+    const id=++seq.current;
     if (!staff) return;
     setLoadingData(true);
     try {
@@ -120,14 +124,35 @@ export default function StaffPortal() {
         setLineDeliveryConfigured(Boolean(payload.deliveryConfiguration?.lineChannelAccessToken));
       }
       else if (activeTab === 'users') setStaffUsers((await apiFetch('/api/staff/users')).users);
-      else setReports((await apiFetch(`/api/staff/reports?scope=${activeTab}`)).reports);
+      else {
+        setReports([])
+        const payload=await apiFetch('/api/staff/reports?scope='+activeTab)
+        if(id===seq.current)setReports(payload.reports)
+      }
     } catch (error) {
       Swal.fire({ icon: 'error', title: 'โหลดข้อมูลไม่สำเร็จ', text: error instanceof Error ? error.message : 'กรุณาลองใหม่' });
-    } finally { setLoadingData(false); }
+    } finally { if(id===seq.current)setLoadingData(false); }
   }, [activeTab, apiFetch, staff]);
 
   useEffect(() => { void loadData(); }, [loadData]);
 
+  useEffect(()=>{
+    if(!staff||loadingData||!['active','pending_approval','closed'].includes(activeTab))return
+    let live=true,busy=false
+    async function sync(){
+      if(document.hidden||busy||Swal.isVisible())return
+      const id=seq.current
+      busy=true
+      try{
+        const p=await apiFetch('/api/staff/reports?scope='+activeTab)
+        if(live&&id===seq.current&&!Swal.isVisible())setReports(p.reports)
+      }catch{if(live&&id===seq.current&&!Swal.isVisible())void Swal.fire({toast:true,timer:3500,showConfirmButton:false,icon:'warning',title:'รีเฟรชไม่ได้ กำลังแสดงข้อมูลเดิม'})}
+      finally{busy=false}
+    }
+    const timer=setInterval(sync,60000)
+    document.addEventListener('visibilitychange',sync)
+    return ()=>{live=false;clearInterval(timer);document.removeEventListener('visibilitychange',sync)}
+  },[staff,activeTab,apiFetch,loadingData])
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!supabase) return;
@@ -155,9 +180,9 @@ export default function StaffPortal() {
     });
     if (!result.value) return;
     const form = new FormData(); form.set('details', result.value.details);
-    if (result.value.image1) form.set('image1', result.value.image1);
-    if (result.value.image2) form.set('image2', result.value.image2);
     try {
+    if (result.value.image1) form.set('image1', await compressImage(result.value.image1));
+    if (result.value.image2) form.set('image2', await compressImage(result.value.image2));
       await apiFetch(`/api/staff/reports/${report.id}/action`, { method: 'POST', body: form });
       await Swal.fire({ icon: 'success', title: 'ส่งให้ผู้อนุมัติแล้ว', text: 'รายการยังไม่ถูกปิดจนกว่าผู้มีสิทธิ์จะอนุมัติ' });
       void loadData();
@@ -270,8 +295,8 @@ export default function StaffPortal() {
 function AccessMessage({ message, onLogout }: { message: string; onLogout: () => void }) { return <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-white"><div className="max-w-md rounded-2xl border border-rose-800 bg-slate-900 p-7 text-center"><h1 className="text-xl font-black">ไม่สามารถเข้า ระบบบริหารจัดการสาธารณภัย</h1><p className="mt-3 text-sm text-rose-200">{message}</p><button onClick={onLogout} className="mt-5 rounded-xl bg-slate-700 px-4 py-2 font-bold">ออกจากระบบ</button></div></div>; }
 
 function ReportCard({ report, role, onAction, onDecision }: { report: StaffReport; role: StaffRole; onAction: (report: StaffReport) => void; onDecision: (report: StaffReport, decision: 'approve' | 'reject') => void }) {
-  const images = [report.beforeImageUrl, report.resultImageUrl, report.resultImageUrl2].filter((value): value is string => Boolean(value));
-  return <article className="rounded-2xl border border-slate-700 bg-slate-900 p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-slate-500">{new Date(report.created_at).toLocaleString('th-TH')} · {report.village_name}</p><h2 className="mt-1 text-lg font-extrabold">{report.risk_type}</h2><p className="mt-1 text-sm text-slate-300">ระดับ {report.severity_level ?? '-'} · {report.status}</p></div><span className="rounded-full border border-sky-700 bg-sky-950 px-3 py-1 text-xs font-bold text-sky-200">{report.workflow_state}</span></div><p className="mt-4 rounded-xl bg-slate-950 p-4 text-sm leading-6 text-slate-200">{report.description || 'ไม่มีรายละเอียด'}</p><p className="mt-3 text-xs text-slate-400">ผู้แจ้ง: {report.reporter_name || 'ไม่ระบุ'} ({report.reporter_role || '-'}) · <a className="text-sky-300 underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${report.latitude},${report.longitude}`}>เปิดพิกัด</a></p>{images.length ? <div className="mt-4 flex flex-wrap gap-2">{images.map((src, index) => <a key={src} href={src} target="_blank" rel="noreferrer"><img src={src} alt={`ภาพประกอบ ${index + 1}`} className="h-24 w-24 rounded-lg border border-slate-600 object-cover" /></a>)}</div> : null}{report.actions?.length ? <div className="mt-4 border-t border-slate-700 pt-4"><h3 className="text-sm font-bold">ลำดับการดำเนินงาน</h3><ul className="mt-2 space-y-2">{report.actions.map(action => <li key={action.id} className="rounded-lg bg-slate-950 p-3 text-xs leading-5 text-slate-300"><strong>{ACTION_LABELS[action.action_kind] || action.action_kind}</strong> · {ROLE_LABELS[action.actor_role]} · {new Date(action.created_at).toLocaleString('th-TH')}<br />{action.details}</li>)}</ul></div> : null}<div className="mt-5 flex flex-wrap gap-2">{canOperate(role) && report.workflow_state !== 'closed' && report.workflow_state !== 'pending_approval' ? <button onClick={() => onAction(report)} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold">บันทึกผลและส่งอนุมัติ</button> : null}{canApprove(role) && report.workflow_state === 'pending_approval' ? <><button onClick={() => onDecision(report, 'approve')} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold">อนุมัติปิดเหตุ</button><button onClick={() => onDecision(report, 'reject')} className="rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold">ส่งกลับ</button></> : null}{role === 'viewer' ? <span className="text-xs text-slate-500">สิทธิ์ดูข้อมูลเท่านั้น</span> : null}</div></article>;
+  const images = [report.beforeImageUrl, report.resultImageUrl, report.resultImageUrl2].map((src,slot)=>({src,slot})).filter(x=>!!x.src);
+  return <article className="rounded-2xl border border-slate-700 bg-slate-900 p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-slate-500">{new Date(report.created_at).toLocaleString('th-TH')} · {report.village_name}</p><h2 className="mt-1 text-lg font-extrabold">{report.risk_type}</h2><p className="mt-1 text-sm text-slate-300">ระดับ {report.severity_level ?? '-'} · {report.status}</p></div><span className="rounded-full border border-sky-700 bg-sky-950 px-3 py-1 text-xs font-bold text-sky-200">{report.workflow_state}</span></div><p className="mt-4 rounded-xl bg-slate-950 p-4 text-sm leading-6 text-slate-200">{report.description || 'ไม่มีรายละเอียด'}</p><p className="mt-3 text-xs text-slate-400">ผู้แจ้ง: {report.reporter_name || 'ไม่ระบุ'} ({report.reporter_role || '-'}) · <a className="text-sky-300 underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${report.latitude},${report.longitude}`}>เปิดพิกัด</a></p>{images.length ? <div className="mt-4 flex flex-wrap gap-2">{images.map(({src,slot}, index) => <a key={slot} href={src!} target="_blank" rel="noreferrer"><PreviewPhoto id={report.id} slot={slot} index={index} /></a>)}</div> : null}{report.actions?.length ? <div className="mt-4 border-t border-slate-700 pt-4"><h3 className="text-sm font-bold">ลำดับการดำเนินงาน</h3><ul className="mt-2 space-y-2">{report.actions.map(action => <li key={action.id} className="rounded-lg bg-slate-950 p-3 text-xs leading-5 text-slate-300"><strong>{ACTION_LABELS[action.action_kind] || action.action_kind}</strong> · {ROLE_LABELS[action.actor_role]} · {new Date(action.created_at).toLocaleString('th-TH')}<br />{action.details}</li>)}</ul></div> : null}<div className="mt-5 flex flex-wrap gap-2">{canOperate(role) && report.workflow_state !== 'closed' && report.workflow_state !== 'pending_approval' ? <button onClick={() => onAction(report)} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold">บันทึกผลและส่งอนุมัติ</button> : null}{canApprove(role) && report.workflow_state === 'pending_approval' ? <><button onClick={() => onDecision(report, 'approve')} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold">อนุมัติปิดเหตุ</button><button onClick={() => onDecision(report, 'reject')} className="rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold">ส่งกลับ</button></> : null}{role === 'viewer' ? <span className="text-xs text-slate-500">สิทธิ์ดูข้อมูลเท่านั้น</span> : null}</div></article>;
 }
 
 function EnvironmentAlerts({ events, role, lineDeliveryConfigured, onDecision, onRetry }: { events: EnvironmentAlert[]; role: StaffRole; lineDeliveryConfigured: boolean | null; onDecision: (event: EnvironmentAlert, decision: 'approve' | 'reject') => void; onRetry: (event: EnvironmentAlert) => void }) {
@@ -426,4 +451,28 @@ function DispatchBoard({reports,role,active,call,render}:{reports:StaffReport[],
  })}
  </>}
  </section>
+}
+
+function PreviewPhoto({id,slot,index}:{id:string;slot:number;index:number}){
+ const ref=useRef<HTMLSpanElement>(null)
+ const [url,setUrl]=useState('')
+ useEffect(()=>{
+   let object='',live=true
+   setUrl('')
+   const observer=new IntersectionObserver(entries=>{
+     if(!entries.some(x=>x.isIntersecting))return
+     observer.disconnect()
+     void (async()=>{
+       const token=(await supabase?.auth.getSession())?.data.session?.access_token
+       if(!live||!token)return
+       const res=await fetch('/api/staff/reports/preview?id='+encodeURIComponent(id)+'&slot='+slot,{headers:{Authorization:'Bearer '+token},cache:'no-store'})
+       if(!res.ok)return
+       const blob=await res.blob()
+       if(live){object=URL.createObjectURL(blob);setUrl(object)}
+     })().catch(()=>{})
+   })
+   if(ref.current)observer.observe(ref.current)
+   return ()=>{live=false;observer.disconnect();if(object)URL.revokeObjectURL(object)}
+ },[id,slot])
+ return <span ref={ref} className="grid h-24 w-24 place-items-center rounded-lg border border-slate-600 text-sm">{url?<img src={url} alt={'ภาพประกอบ '+(index+1)} className="h-24 w-24 rounded-lg object-cover"/>:'เปิดภาพ '+(index+1)}</span>
 }
