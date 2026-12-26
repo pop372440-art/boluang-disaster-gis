@@ -249,7 +249,7 @@ export default function StaffPortal() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-black">ระบบบริหารจัดการสาธารณภัย</h1><p className="text-xs text-slate-400">{ROLE_LABELS[staff.role]}</p></div><div className="flex gap-2"><Link className="rounded-lg bg-teal-700 px-3 py-2 text-sm" href="/patrol">ลาดตระเวนไฟป่า</Link><Link href="/" className="rounded-lg border border-slate-600 px-3 py-2 text-sm">หน้าหลัก</Link><button onClick={() => supabase?.auth.signOut()} className="rounded-lg border border-rose-700 px-3 py-2 text-sm text-rose-300">ออกจากระบบ</button></div></div>
       </header>
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
-        {staff.role==="admin"&&<Devices/>}
+        {staff.role==="admin"&&<><Devices/><VipLink call={apiFetch}/></>}
         {canOperate(staff.role)&&<PatrolLedger call={apiFetch}/>}
         <Link className="block p-3 font-bold underline" href="/admin/daily-report">รายงานประจำวันสำหรับเจ้าหน้าที่</Link>
         {["approver","admin"].includes(staff.role)&&<Register/>}
@@ -357,4 +357,14 @@ function PatrolLedger({call}:{call:(url:string,init?:RequestInit)=>Promise<Recor
  <div className="flex flex-wrap gap-2"><button onClick={()=>run(()=>show(r.id))}>ดูภาพรายงาน</button>{[0,1,2,3,4].map(i=><button key={i} onClick={()=>run(()=>show(r.id,i))}>ภาพแยก {i+1}</button>)}</div>
  <small>เลขภารกิจ {r.id}</small></article>)}</>}
  </fieldset>{busy&&<p>กำลังดำเนินการ…</p>}{error&&<p role="alert" className="text-red-700">{error}</p>}</details>
+}
+
+function VipLink({call}:{call:(url:string,init:RequestInit)=>Promise<{status:string,code?:string}>}){
+ const [info,set]=useState<{status:string,code?:string}>()
+ return <details className="rounded-xl bg-white p-4 text-slate-800" onToggle={e=>{if(!e.currentTarget.open)set(undefined)}}>
+ <summary className="cursor-pointer font-bold">LINE VIP · รับแจ้งปัญหาชุมชน</summary>
+ <button className="my-3 rounded-lg bg-teal-800 px-4 py-3 text-white" onClick={async()=>{try{set(await call('/api/staff/report-vip',{method:'POST'}))}catch{set({status:'ตรวจสอบไม่ได้ กรุณาตรวจการเชื่อมต่อ LINE'})}}}>ตรวจสอบ / เชื่อมกลุ่ม VIP</button>
+ <p aria-live="polite">{info?.status}</p>
+ {info?.code&&<button className="my-2 break-all rounded-lg bg-teal-50 p-3 text-left" onClick={async()=>{try{await navigator.clipboard.writeText(info.code!);set({...info,status:'คัดลอกแล้ว ส่งเฉพาะในกลุ่ม VIP แล้วกดตรวจสอบอีกครั้ง'})}catch{set({...info,status:'กรุณาคัดลอกรหัสด้วยตนเอง'})}}}>คัดลอกรหัส · {info.code}</button>}
+ </details>
 }

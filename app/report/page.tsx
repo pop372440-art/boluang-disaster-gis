@@ -8,10 +8,11 @@ import Swal from 'sweetalert2';
 import { useMapEvents } from 'react-leaflet';
 import {
   createIncidentAiFormPatch,
-  INCIDENT_RISK_TYPES,
+
   parseIncidentAiResult,
   type IncidentAiResult
 } from '@/lib/incident-ai';
+import TopicPicker from './TopicPicker';
 
 const SEVERITY_OPTIONS = [
   { level: 1, label: 'เล็กน้อย', help: 'ยังไม่กระทบการใช้ชีวิต' },
@@ -241,7 +242,7 @@ export default function ReportPage() {
 
   const [formData, setFormData] = useState({
     village_name: '',
-    risk_type: 'ไฟป่า / หมอกควัน (PM 2.5)',
+    risk_type: '',
     severity_level: 3,
     description: '',
     reporter_name: '',
@@ -431,6 +432,7 @@ export default function ReportPage() {
     { id: 'location-section', label: 'ปักหมุดตำแหน่ง', valid: Boolean(position) },
     { id: 'image-section', label: 'แนบรูปภาพ', valid: Boolean(selectedFile) },
     { id: 'village-name', label: 'เลือกหมู่บ้าน', valid: Boolean(formData.village_name) },
+    { id: 'report-topic', label: 'เลือกประเภทเหตุหรือปัญหา', valid: Boolean(formData.risk_type) },
     { id: 'description', label: 'รายละเอียดอย่างน้อย 10 ตัวอักษร', valid: descriptionLength >= 10 },
     { id: 'privacy-notice', label: 'รับทราบประกาศความเป็นส่วนตัว', valid: privacyAcknowledged }
   ];
@@ -684,7 +686,7 @@ export default function ReportPage() {
         if (result.isConfirmed) {
           window.location.href = '/';
         } else {
-          setFormData({ ...formData, description: '', reporter_name: '' });
+          setFormData({ ...formData, risk_type: '', description: '', reporter_name: '' });
           setPosition(null);
           setGpsAccuracy(null);
           setSelectedFile(null); 
@@ -765,7 +767,7 @@ export default function ReportPage() {
               <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
             </div>
             <div>
-              <h1 className="text-[17px] font-extrabold text-slate-800 leading-tight">แจ้งเหตุสาธารณภัย</h1>
+              <h1 className="text-[17px] font-extrabold text-slate-800 leading-tight">แจ้งเหตุและปัญหาชุมชน</h1>
               <p className="text-[11px] text-slate-500 font-medium">เทศบาลตำบลบ่อหลวง จ.เชียงใหม่</p>
             </div>
           </div>
@@ -921,7 +923,7 @@ export default function ReportPage() {
             {selectedFile && !isAnalyzingAI && !aiResult && !aiError && (
               <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3.5">
                 <p className="text-[12px] font-extrabold text-indigo-900">AI เป็นตัวเลือก ไม่จำเป็นต่อการส่งคำร้อง</p>
-                <p className="mt-1 text-[10px] leading-relaxed text-indigo-800">เมื่อกดปุ่มด้านล่าง ภาพจะถูกส่งไปยัง Google Gemini และอาจใช้ Groq เป็นระบบสำรองเพื่อเสนอประเภทภัยและระดับความรุนแรง ท่านสามารถกรอกข้อมูลเองโดยไม่ส่งภาพให้ AI ได้</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-indigo-800">เมื่อกดปุ่มด้านล่าง ภาพจะถูกส่งไปยัง Google Gemini และอาจใช้ Groq เป็นระบบสำรองเพื่อเสนอประเภทปัญหาและระดับความรุนแรง ท่านสามารถกรอกข้อมูลเองโดยไม่ส่งภาพให้ AI ได้</p>
                 <button type="button" onClick={() => analyzeImageFile(selectedFile)} className="mt-3 w-full rounded-xl bg-indigo-600 px-3 py-2.5 text-[12px] font-extrabold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
                   วิเคราะห์ภาพด้วย AI (ไม่บังคับ)
                 </button>
@@ -959,7 +961,7 @@ export default function ReportPage() {
                   <span className="bg-white px-2.5 py-1 rounded-lg border border-indigo-100 text-[11px] text-slate-600 shadow-sm">ภัย: <span className="font-bold text-indigo-700">{aiResult.type}</span></span>
                   <span className="bg-white px-2.5 py-1 rounded-lg border border-indigo-100 text-[11px] text-slate-600 shadow-sm">รุนแรง: <span className="font-bold text-rose-600">ระดับ {aiResult.severity}</span></span>
                 </div>
-                <p className="mt-2 text-[11px] leading-relaxed text-slate-600">ระบบใส่ประเภทภัยและระดับลงในแบบฟอร์มแล้ว AI อาจคลาดเคลื่อน โปรดตรวจสอบและแก้ไขให้ตรงกับเหตุจริงก่อนส่ง</p>
+                <p className="mt-2 text-[11px] leading-relaxed text-slate-600">ระบบใส่ประเภทปัญหาและระดับลงในแบบฟอร์มแล้ว AI อาจคลาดเคลื่อน โปรดตรวจสอบและแก้ไขให้ตรงกับเหตุจริงก่อนส่ง</p>
                 <button type="button" onClick={applyAiSuggestion} className="mt-3 w-full rounded-xl bg-indigo-600 px-3 py-2.5 text-[12px] font-extrabold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
                   ใช้คำแนะนำนี้อีกครั้ง
                 </button>
@@ -977,12 +979,7 @@ export default function ReportPage() {
               {submitAttempted && !formData.village_name && <p className="mt-1 text-[11px] font-bold text-rose-600" role="alert">กรุณาเลือกหมู่บ้าน</p>}
             </div>
 
-            <div>
-              <label className="text-[13px] font-bold text-slate-700 mb-1.5 flex items-center">ประเภทสาธารณภัย <span className="text-rose-500 ml-1">*</span></label>
-              <select name="risk_type" value={formData.risk_type} onChange={handleInputChange} className="w-full border-0 bg-white rounded-xl p-3.5 text-[13px] text-slate-700 shadow-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all">
-                {INCIDENT_RISK_TYPES.map(r => <option key={r} value={r}>{r}</option>)}
-              </select>
-            </div>
+            <TopicPicker value={formData.risk_type} choose={risk_type=>setFormData(prev=>({...prev,risk_type}))}/>
           </div>
 
           {/* 🌡️ 4. ระดับความรุนแรง */}

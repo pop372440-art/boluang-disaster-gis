@@ -1,3 +1,4 @@
+import {VIP_ID,groupName} from './vip.ts'
 import {localPoint} from '../hotspot/record.ts'
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -73,13 +74,14 @@ const levelLabel: Record<string, string> = { watch: 'เฝ้าระวัง
 
 export function buildEnvironmentFlex(candidate: CandidateRow, audience: 'staff' | 'public', context: FlexContext = { notificationKind: 'preliminary' }) {
   const isPublic = audience === 'public';
-  const incidentDescription = publicIncidentDescription(candidate.evidence?.incidentDescription);
-  const title = context.notificationKind === 'official_confirmed'
+  const incidentDescription = candidate.evidence?.reportChannel==='vip-v1' ? null : publicIncidentDescription(candidate.evidence?.incidentDescription);
+  const vip=candidate.source_kind==='citizen_report'&&candidate.evidence?.reportChannel==='vip-v1'&&context.notificationKind==='preliminary'
+  const title = vip?'เรื่องใหม่ · รอพิจารณาสั่งการ':context.notificationKind === 'official_confirmed'
     ? 'ยืนยันเหตุโดยเจ้าหน้าที่แล้ว'
     : context.notificationKind === 'official_rejected'
       ? 'แจ้งแก้ไข—ไม่ยืนยันเหตุ'
       : isPublic ? 'แจ้งเหตุเบื้องต้น—อยู่ระหว่างตรวจสอบ' : 'เหตุใหม่—ต้องตรวจสอบทันที';
-  const footer = context.notificationKind === 'preliminary'
+  const footer = vip?'โปรดพิจารณาและมอบหมายหน่วยงานรับผิดชอบ การรับแจ้งยังไม่ถือว่าอนุมัติ':context.notificationKind === 'preliminary'
     ? isPublic
       ? 'ข้อมูลอัตโนมัติเพื่อการเฝ้าระวัง ยังไม่ใช่ประกาศหรือคำสั่งจากเทศบาล'
       : 'โปรดตรวจข้อมูลต้นทางและเข้าตรวจสอบภาคสนามโดยเร็ว'
@@ -114,6 +116,7 @@ export function buildEnvironmentFlex(candidate: CandidateRow, audience: 'staff' 
       ] },
       footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
         ...actions,
+        ...(vip?[{type:'button',style:'primary',color:'#0F766E',action:{type:'uri',label:'เปิดระบบเจ้าหน้าที่',uri:'https://boluang-disaster-gis.vercel.app/admin'}}]:[]),
         { type: 'text', text: footer, size: 'xs', color: '#64748B', wrap: true },
       ] },
     },
@@ -169,7 +172,18 @@ export async function dispatchEnvironmentOutbox(client: SupabaseClient, limit = 
     const fallback = audience === 'staff'
       ? process.env.LINE_ALERT_STAFF_GROUP_ID
       : routingScope === 'wildfire' ? process.env.LINE_ALERT_PUBLIC_GROUP_ID : undefined;
-    const targets = resolveLineTargets(configured, fallback, routingScope);
+    const forVip=candidate.source_kind==='citizen_report'&&candidate.evidence?.reportChannel==='vip-v1'&&row.notification_kind==='preliminary'
+    let targets:string[]
+    if(forVip){
+      const {data:binding}=await client.from('line_group_destinations').select('line_target_id').eq('id',VIP_ID).eq('active',false).eq('audience','staff').maybeSingle()
+      const dest=binding?.line_target_id
+      if(!dest||audience!=='staff'||!await groupName(dest).catch(()=>'')){
+        await client.from('environment_notification_outbox').update({next_attempt_at:new Date(Date.now()+300000).toISOString(),last_error:'waiting for verified VIP group'}).eq('id',row.id)
+        failed++
+        continue
+      }
+      targets=[dest]
+    }else targets=resolveLineTargets(configured, fallback, routingScope);
     if (!targets.length) {
       await client.from('environment_notification_outbox').update({ status: 'dead', last_error: `no ${audience} destination`, attempt_count: row.attempt_count + 1 }).eq('id', row.id);
       failed += 1;
@@ -188,7 +202,7 @@ export async function dispatchEnvironmentOutbox(client: SupabaseClient, limit = 
     // short-lived signed URL therefore leaves a permanent blank hero after it
     // expires. Report object names are unguessable UUIDs and this bucket is
     // intentionally public for public-alert media, so use its stable URL.
-    const lineImageUrl = getLinePublicImageUrl(client, imagePath);
+    const lineImageUrl = forVip ? null : getLinePublicImageUrl(client, imagePath);
     const notificationKind = (['preliminary', 'official_confirmed', 'official_rejected'].includes(row.notification_kind)
       ? row.notification_kind : 'preliminary') as NotificationKind;
     const message = buildEnvironmentFlex(candidate, audience, {

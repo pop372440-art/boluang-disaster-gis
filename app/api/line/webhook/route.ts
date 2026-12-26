@@ -1,3 +1,4 @@
+import {validPair,VIP_ID,groupName} from '@/lib/environment/vip'
 import { environmentAdminClient } from '@/lib/environment/server/alert-store';
 import { verifyLineSignature } from '@/lib/environment/line-messaging';
 import { parseLineGroupRegistration, registrationSuccessText } from '@/lib/environment/line-registration';
@@ -31,14 +32,25 @@ export async function POST(request: Request) {
   }
   const payload = JSON.parse(rawBody || '{}') as { events?: LineEvent[] };
   const registrationSecret = process.env.LINE_GROUP_REGISTRATION_TOKEN;
-  if (!registrationSecret) return Response.json({ ok: true, registered: 0 }, { headers: { 'Cache-Control': 'no-store' } });
 
   const client = environmentAdminClient();
   let registered = 0;
   for (const event of payload.events ?? []) {
     const registration = parseLineGroupRegistration(event.message?.type === 'text' ? event.message.text : undefined);
     const targetId = event.source?.groupId ?? event.source?.roomId;
-    if (!registration || registration.token !== registrationSecret || !targetId) continue;
+    if(event.source?.groupId&&event.message?.type==='text'&&validPair((event.message.text||'').trim())){
+      const id=event.source.groupId
+      const name=await groupName(id)
+      if(name){
+        // A fixed key permits only the first binding. Keep it out of legacy broadcasts.
+        const {error}=await client.from('line_group_destinations').insert({id:VIP_ID,line_target_id:id,target_type:'group',audience:'staff',routing_scope:'all',active:false,display_name:name})
+        if(!error)registered++
+      }
+      continue
+    }
+    if (!registrationSecret || !registration || registration.token !== registrationSecret || !targetId) continue;
+    const existing=await client.from('line_group_destinations').select('id').eq('line_target_id',targetId).maybeSingle()
+    if(existing.error||existing.data?.id===VIP_ID)continue
     const { error } = await client.from('line_group_destinations').upsert({
       line_target_id: targetId,
       target_type: event.source?.groupId ? 'group' : 'room',

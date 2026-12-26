@@ -84,6 +84,7 @@ export async function POST(request: Request) {
         level: reportAlertLevel(severityLevel),
         reason: `รับแจ้งเหตุ ${riskType} ระดับ ${severityLevel} จาก ${villageName} — รอเจ้าหน้าที่ตรวจสอบ`,
         evidence: {
+          reportChannel: 'vip-v1',
           reportId: report.id,
           severityLevel,
           latitude,

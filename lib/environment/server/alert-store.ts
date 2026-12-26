@@ -55,7 +55,7 @@ export async function createEnvironmentalCandidate(
   }).select('id,status,source_kind,level,reason,evidence,village_name,risk_type,occurred_at,created_at').single();
   if (error) throw error;
 
-  const audiences = notificationAudiencesForCandidate(input.sourceKind, input.level);
+  const audiences = input.sourceKind==='citizen_report' && input.evidence.reportChannel==='vip-v1' ? ['staff' as const] : notificationAudiencesForCandidate(input.sourceKind, input.level);
   if (audiences.length) {
     const { error: outboxError } = await client.from('environment_notification_outbox').insert(audiences.map(audience => ({
       candidate_id: candidate.id,
