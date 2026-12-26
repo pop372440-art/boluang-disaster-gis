@@ -1,3 +1,4 @@
+import {permitted} from '@/lib/case-access'
 import { randomUUID } from 'node:crypto';
 import { authenticateStaff, staffErrorResponse, staffServerClient } from '@/lib/staff/security';
 import { safeImageExtension } from '@/lib/staff/report-data';
@@ -12,6 +13,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
   const uploadedPaths: string[] = [];
   try {
     const staff = await authenticateStaff(request, { minimumRole: 'operator' });
+    if(!(await permitted(staff.client,staff.user,[params.id])).has(params.id))return Response.json({error:'ไม่มีสิทธิ์ในงานนี้'},{status:403})
     const form = await request.formData();
     const details = String(form.get('details') || '').trim();
     if (details.length < 3 || details.length > 4000) {
@@ -25,8 +27,9 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
       .maybeSingle();
     if (reportError) throw reportError;
     if (!report) return Response.json({ ok: false, error: 'ไม่พบรายการแจ้งเหตุ' }, { status: 404 });
-    if (!['received', 'in_progress'].includes(report.workflow_state)) {
-      return Response.json({ ok: false, error: 'รายการนี้ปิดเหตุแล้วหรือกำลังรออนุมัติ' }, { status: 409 });
+    const assigned=await staff.client.from('gis_dispatch_orders').select('revision').eq('report_id',params.id).limit(1)
+    if(!assigned.data?.length||report.workflow_state!=='in_progress') {
+      return Response.json({ ok: false, error: 'ต้องมอบหมายและเริ่มงานก่อนส่งตรวจรับ' }, { status: 409 });
     }
 
     for (const key of ['image1', 'image2']) {
@@ -68,7 +71,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
       last_modified_role: staff.role,
       last_ip_hash: staff.ipHash,
       last_session_hash: staff.sessionHash,
-    }).eq('id', params.id).in('workflow_state', ['received', 'in_progress']).select('id').maybeSingle();
+    }).eq('id', params.id).eq('workflow_state','in_progress').select('id').maybeSingle();
     if (updateError || !updatedReport) {
       await staff.client.from('staff_case_actions').delete().eq('id', action.id);
       if (updateError) throw updateError;

@@ -1,3 +1,4 @@
+import {permitted} from '@/lib/case-access'
 import { authenticateStaff, staffErrorResponse } from '@/lib/staff/security';
 import { decorateStaffReports, STAFF_ACTION_SELECT, STAFF_REPORT_SELECT } from '@/lib/staff/report-data';
 
@@ -18,7 +19,8 @@ export async function GET(request: Request) {
 
     const { data, error } = await query;
     if (error) throw error;
-    const reports = (data ?? []) as unknown as Array<Record<string, unknown> & { id: string }>;
+    const allowed=await permitted(staff.client,staff.user,(data??[]).map(r=>r.id))
+    const reports = (data ?? []).filter(r=>allowed.has(r.id)) as unknown as Array<Record<string, unknown> & { id: string }>;
     const ids = reports.map(report => report.id);
     const actionsResult = ids.length
       ? await staff.client.from('staff_case_actions').select(STAFF_ACTION_SELECT).in('report_id', ids).order('created_at', { ascending: false })

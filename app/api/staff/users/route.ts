@@ -1,3 +1,4 @@
+import {departments} from '@/lib/gis-dispatch'
 import { authenticateStaff, isStaffRole, staffErrorResponse } from '@/lib/staff/security';
 
 export const runtime = 'nodejs';
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
     const emailById = new Map(usersResult.data.users.map(user => [user.id, user.email ?? null]));
     return Response.json({
       ok: true,
-      users: (profiles ?? []).map(profile => ({ ...profile, email: emailById.get(profile.user_id) ?? null })),
+      users: (profiles ?? []).map(profile => ({ ...profile, department:usersResult.data.users.find(u=>u.id===profile.user_id)?.app_metadata?.gis_department||'', email: emailById.get(profile.user_id) ?? null })),
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return staffErrorResponse(error);
@@ -25,7 +26,15 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const staff = await authenticateStaff(request, { minimumRole: 'admin' });
-    const payload = await request.json().catch(() => ({})) as { userId?: string; role?: unknown; active?: unknown };
+    const payload = await request.json().catch(() => ({})) as { department?:string; userId?: string; role?: unknown; active?: unknown };
+    if(payload.department!==undefined){
+      if(!payload.userId||payload.userId===staff.user.id||typeof payload.department!=='string'||(payload.department!==''&&!departments.includes(payload.department)))return Response.json({error:'ตรวจสอบหน่วยงาน'},{status:400})
+      const profile=await staff.client.from('staff_profiles').select('role').eq('user_id',payload.userId).single()
+      if(!profile.data||profile.data.role==='admin')return Response.json({error:'บัญชีนี้กำหนดกองไม่ได้'},{status:400})
+      const changed=await staff.client.auth.admin.updateUserById(payload.userId,{app_metadata:{gis_department:payload.department}})
+      if(changed.error)throw changed.error
+      return Response.json({ok:true})
+    }
     if (!payload.userId || !isStaffRole(payload.role) || typeof payload.active !== 'boolean') {
       return Response.json({ ok: false, error: 'ข้อมูลสิทธิ์ไม่ถูกต้อง' }, { status: 400 });
     }
