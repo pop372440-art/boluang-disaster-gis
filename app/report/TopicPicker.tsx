@@ -87,3 +87,4 @@ export default function TopicPicker({value,choose}:{value:string,choose:(s:strin
  <div className="space-y-1">{ids.map(i=><button key={i} type="button" aria-pressed={value===types[i]} onClick={()=>{choose(types[i]);search('')}} className={'block min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm '+(value===types[i]?'bg-teal-800 font-bold text-white':'bg-white text-slate-800 hover:bg-teal-50')}>{value===types[i]?'✓ ':''}{types[i]}</button>)}</div>
  </section>
 }
+export function incidentGroup(topic:string){return groups.find(g=>g.ids.some(i=>types[i]===topic))??groups[5]}

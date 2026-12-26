@@ -1,4 +1,5 @@
-'use client'; 
+'use client';
+import {incidentGroup} from './report/TopicPicker' 
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
@@ -989,26 +990,11 @@ export default function BoLuangDashboard() {
 
   const getIncidentIcon = (incident: any) => {
     if(!L) return null;
-    const isResolved = incident.status?.includes('เสร็จแล้ว') || incident.status?.includes('ปิดจ๊อบ');
-    const inProgress = incident.status?.includes('กำลัง') || incident.status?.includes('ระหว่าง');
-    const bgColor = isResolved ? 'bg-emerald-500' : inProgress ? 'bg-orange-500' : 'bg-red-600';
-    const borderColor = isResolved ? 'border-emerald-200' : inProgress ? 'border-orange-300' : 'border-red-200';
-    const shadowColor = isResolved ? '' : inProgress ? '' : '';
-    const pulseAnimation = (!isResolved) ? `<div class="absolute inset-0 rounded-full ${bgColor} opacity-60 animate-ping" style="animation-duration: 2s;"></div>` : '';
-
+    const {name,path,color}=incidentGroup(incident.risk_type)
     return L.divIcon({
-      className: 'custom-incident-icon bg-transparent border-none',
-      html: `
-        <div class="relative flex items-center justify-center w-10 h-10">
-          ${pulseAnimation}
-          <div class="relative z-10 w-8 h-8 ${bgColor} rounded-full border-2 ${borderColor} ${shadowColor} flex items-center justify-center transform transition-transform">
-            <span class="text-slate-900 text-sm" >
-              ${isResolved ? '✓' : inProgress ? '…' : '!'}
-            </span>
-          </div>
-          <div class="absolute -bottom-1 w-4 h-1.5 bg-slate-50 rounded-full blur-[2px]"></div>
-        </div>
-      `,
+      className:'custom-incident-icon bg-transparent border-none',
+      html:`<div title="${name}" style="background:${color};border:3px solid white;border-radius:50%;width:40px;height:40px;display:grid;place-items:center;box-shadow:0 2px 7px #0008">
+      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></div>`,
       iconSize: [40, 40], iconAnchor: [20, 20], popupAnchor: [0, -15],
     });
   };
@@ -1470,6 +1456,7 @@ className="w-full h-full z-0"
             })}
 
             {citizenReport && disasterReports.map((incident: any) => {
+              const group=incidentGroup(incident.risk_type)
               const severityColor = getSeverityColor(incident.severity_level);
               
               let statusColor = "bg-blue-100 text-blue-700 border-blue-200";
@@ -1490,12 +1477,10 @@ className="w-full h-full z-0"
                       
                       <div className="bg-white px-4 py-3 flex items-center justify-between shrink-0 border-b border-slate-200">
                         <div className="flex items-center space-x-2.5 w-full pr-6">
-                          <div className="w-8 h-8 bg-rose-500/10 rounded-lg flex items-center justify-center border border-rose-200 shrink-0">
-                            <svg className="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                            </svg>
-                          </div>
-                          <h3 className="text-base font-bold text-slate-900 break-words">
+                          <div title={group.name} className="h-10 w-10 shrink-0 rounded-lg border grid place-items-center" style={{color:group.color,backgroundColor:group.color+'10',borderColor:group.color+'40'}}>
+                          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><title>{group.name}</title><path d={group.path}/></svg>
+                        </div>
+                        <h3 className="text-base font-bold text-slate-900 break-words">
                             {incident.risk_type}
                           </h3>
                         </div>
