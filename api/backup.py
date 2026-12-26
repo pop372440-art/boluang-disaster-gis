@@ -67,10 +67,10 @@ def photo(db,pid,i):
  if i is None:expr='photo';table='public.fire_patrols where id=%s'
  else:
   check(i in range(5));expr=f'(images->>{i})';table='patrol_private.drive_outbox where patrol_id=%s'
- size=db.execute(f'select length({expr}) from {table}',(pid,)).fetchone()[0]
+ size=db.read("image",-1 if i is None else i) if isinstance(db,PatrolAPI) else db.execute(f'select length({expr}) from {table}',(pid,)).fetchone()[0]
  check(0<size<=5000000);parts=[]
  for start in range(1,size+1,12000):
-  part=db.execute(f'select substring({expr} from %s for 12000) from {table}',(start,pid)).fetchone()[0]
+  part=db.read("image",-1 if i is None else i,start) if isinstance(db,PatrolAPI) else db.execute(f'select substring({expr} from %s for 12000) from {table}',(start,pid)).fetchone()[0]
   check(len(part)==min(12000,size-start+1));parts.append(part)
  s=''.join(parts);check(len(s)==size)
  raw=base64.b64decode(s.removeprefix('data:image/jpeg;base64,'),validate=True)
@@ -107,20 +107,45 @@ def render(pid,t,r,team,obs,photos):
   for page in doc:
    pix=page.get_pixmap();check(pix.height>pix.width and min(pix.samples)<80)
  return pdf
+class PatrolAPI:
+ def __init__(self,q):
+  self.reviewer=str(uuid.UUID(q['reviewer']))
+  self.pid=str(uuid.UUID(q['id']))
+  key=os.environ['SUPABASE_SECRET_KEY']
+  self.http=requests.Session()
+  self.http.headers.update({'apikey':key})
+  if key.startswith('eyJ'):self.http.headers['Authorization']='Bearer '+key
+ def read(self,op,idx=-1,pos=0):
+  r=self.http.post('https://uvtjjhvvtaswzhwhowlj.supabase.co/rest/v1/rpc/patrol_backup_read',json=dict(pid=self.pid,reviewer=self.reviewer,op=op,idx=idx,pos=pos),timeout=12,allow_redirects=False)
+  check(r.status_code==200)
+  value=json.loads(r.content,parse_float=Decimal)
+  check(value is not None)
+  return value
+
 def process(db,d,q):
  pid=str(uuid.UUID(q['id']));check(pid==q['id'] and q['action'] in ('review','approve'))
  check(pid not in '41bb9f9a-98c1-4c16-8900-6a7e134f9a3a ad0b9fc4-0c94-4dd2-8e90-69052fc1ce7b 22abc5e4-8b3e-497d-ae86-79a16668d6da d34f2cc7-3986-4bbf-8d23-719294ce61dd c14e6eec-2499-45cf-8d69-fad7cc422f35'.split())
- users=db.execute("select u.id,u.email from auth.users u join public.staff_profiles s on s.user_id=u.id where u.email=any(%s) and s.active and s.role in ('admin','operator') and u.deleted_at is null and (u.banned_until is null or u.banned_until<now())",(list(USERS),)).fetchall()
- check(len(users)==2 and {x[1] for x in users}==USERS and q['reviewer'] in {str(x[0]) for x in users})
- t,lat,lng,result,damage=db.execute('select occurred_at,lat,lng,result,damage_rai from public.fire_patrols where id=%s',(pid,)).fetchone()
+ api=isinstance(db,PatrolAPI)
+ if api:
+  original=db.read('registry')
+  t,lat,lng,result,damage=original
+  t=datetime.fromisoformat(t)
+ else:
+  users=db.execute("select u.id,u.email from auth.users u join public.staff_profiles s on s.user_id=u.id where u.email=any(%s) and s.active and s.role in ('admin','operator') and u.deleted_at is null and (u.banned_until is null or u.banned_until<now())",(list(USERS),)).fetchall()
+  check(len(users)==2 and {x[1] for x in users}==USERS and q['reviewer'] in {str(x[0]) for x in users})
+  t,lat,lng,result,damage=db.execute('select occurred_at,lat,lng,result,damage_rai from public.fire_patrols where id=%s',(pid,)).fetchone()
  check(t.tzinfo and result in 'ไม่พบเหตุ พบกลุ่มควัน พบไฟป่า อยู่ระหว่างควบคุมเพลิง ควบคุมเพลิงได้แล้ว ขอสนับสนุนกำลังเพิ่มเติม เสร็จสิ้นการตรวจ'.split())
  t=t.astimezone(TZ);parent,r=registry(d,pid,t,lat,lng,result,damage)
- created,obs,team,_=db.execute('select created_at,obstacles,team_size,length(photo) from public.fire_patrols where id=%s',(pid,)).fetchone()
+ if api:
+  metadata=db.read('meta')
+  created,obs,team,_=metadata
+  created=datetime.fromisoformat(created)
+ else:created,obs,team,_=db.execute('select created_at,obstacles,team_size,length(photo) from public.fire_patrols where id=%s',(pid,)).fetchone()
  check(created>=datetime(2026,12,23,15,35,tzinfo=TZ) and obs in (None,'','-','ไม่มี','ไม่มีอุปสรรค','ไม่มีปัญหา','ไม่มีปัญหาและอุปสรรค','ทางลาดชัน','ถนนลื่น','ฝนตก','ลมแรง','สัญญาณโทรศัพท์ไม่เสถียร'))
  names=[str(t.year+543),MONTHS[t.month-1],f'{t:%d-%m}-{t.year+543}_{t:%H%M}_{pid}']
  context=dict(parent=parent,names=names,version=d.snapshot['version'])
  gas('check',**context)
- rows=db.execute('select jsonb_array_length(images) from patrol_private.drive_outbox where patrol_id=%s',(pid,)).fetchall()
+ rows=[(db.read("count"),)] if api else db.execute('select jsonb_array_length(images) from patrol_private.drive_outbox where patrol_id=%s',(pid,)).fetchall()
  check(len(rows)<=1);count=rows[0][0] if rows else 0;check(0<=count<=5)
  images=[photo(db,pid,i) for i in range(count)] if count else [photo(db,pid,None)]
  response=dict(id=pid,aclVerified=True,csvVerified=True,eligible=True)
@@ -135,6 +160,9 @@ def process(db,d,q):
  check(selected)
  files={f'ภาพที่ {i:02d}.jpg':b for i,b in selected}
  files['รายงานภารกิจ.pdf']=render(pid,t,r,team,obs,selected)
+ if api:
+  check(db.read('registry')==original and db.read('meta')==metadata and db.read('count')==count)
+  gas('check',**context)
  saved=gas('save',files={k:base64.b64encode(v).decode() for k,v in files.items()},**context)
  check(saved['verified']=={k:base64.b64encode(hashlib.sha256(v).digest()).decode() for k,v in files.items()})
  return dict(response,pdfVerified=True,verifiedDigests=[digest(b) for _,b in selected])
@@ -146,12 +174,16 @@ class handler(BaseHTTPRequestHandler):
    check(len(key)>=32 and hmac.compare_digest(self.headers.get('Authorization',''),'Bearer '+key))
    size=int(self.headers['Content-Length']);check(0<size<=4096)
    q=json.loads(self.rfile.read(size))
-   with psycopg.connect(os.environ['PATROL_DATABASE_URL'],sslmode='verify-full',sslrootcert='system',connect_timeout=10) as db:
-    db.read_only=True
-    db.isolation_level=psycopg.IsolationLevel.REPEATABLE_READ
-    if q['action']=='approve':
-     check(db.execute('select pg_try_advisory_xact_lock(hashtextextended(%s,0))',(str(uuid.UUID(q['id'])),)).fetchone()[0])
-    data=process(db,Drive(),q)
+   if not os.environ.get('PATROL_DATABASE_URL'):
+    api=PatrolAPI(q)
+    with api.http:data=process(api,Drive(),q)
+   else:
+    with psycopg.connect(os.environ['PATROL_DATABASE_URL'],sslmode='verify-full',sslrootcert='system',connect_timeout=10) as db:
+     db.read_only=True
+     db.isolation_level=psycopg.IsolationLevel.REPEATABLE_READ
+     if q['action']=='approve':
+      check(db.execute('select pg_try_advisory_xact_lock(hashtextextended(%s,0))',(str(uuid.UUID(q['id'])),)).fetchone()[0])
+     data=process(db,Drive(),q)
    status=200
   except Pending:status=409
   except Exception:status=503
