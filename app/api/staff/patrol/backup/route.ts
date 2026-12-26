@@ -10,6 +10,15 @@ export async function POST(req:Request){
   if(typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)||excluded.has(id)||!['review','approve'].includes(action)||!Array.isArray(decisions))return reply(400)
   const approve=action==='approve'
   if(approve?(decisions.length<1||decisions.length>5||!decisions.some(d=>d.approved===true)||decisions.some((d,i)=>d.index!==i||typeof d.approved!=='boolean'||typeof d.digest!=='string'||!/^[a-f0-9]{64}$/.test(d.digest))):decisions.length)return reply(400)
+  const key=process.env.SUPABASE_SECRET_KEY
+  if(!key)return reply(503)
+  const patrol=await fetch(`https://uvtjjhvvtaswzhwhowlj.supabase.co/rest/v1/fire_patrols?select=id,occurred_at,lat,lng,result,damage_rai&id=eq.${id}&limit=1`,{
+   headers:{apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})},cache:'no-store',redirect:'error'
+  })
+  if(!patrol.ok)return reply(503)
+  const rows=await patrol.json()
+  if(rows.length!==1||rows[0].id!==id)return reply(404)
+  if(!['ไม่พบเหตุ','พบกลุ่มควัน','พบไฟป่า','อยู่ระหว่างควบคุมเพลิง','ควบคุมเพลิงได้แล้ว','ขอสนับสนุนกำลังเพิ่มเติม','เสร็จสิ้นการตรวจ'].includes(rows[0].result))return reply(409)
   const url=process.env.PATROL_BACKUP_URL||(process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}/api/backup` : undefined),secret=process.env.PATROL_BACKUP_TOKEN
   if(!url||!secret||new URL(url).protocol!=='https:')return reply(503)
   // The private worker must verify both staff accounts, ACLs, exact CSV row,
