@@ -83,3 +83,13 @@ html.civic{--ink:#102238;--sea:#176b68;--paper:#f4f7fa;--line:#dbe4ea;--navy:#09
 .queue-actions button{padding-inline:8px}
 .queue-actions select{max-width:none}
 }
+.staff-work .queue-card{padding:16px 20px}
+.staff-work .queue-card>article>p{margin-top:10px;padding:10px 12px;font-size:16px}
+.staff-work .queue-card>article>div:first-child{gap:10px;align-items:center}
+.staff-work .queue-card>article>details,.staff-work .queue-card>details{margin-top:7px;padding:0 12px}
+.staff-work .queue-card summary{padding-block:9px;line-height:1.5}
+.staff-work .queue-card>details:has(>ol){background:#f5fcfa;border-color:#d5ebe5}
+.staff-work .queue-card .queue-due:only-of-type{width:auto}
+.staff-work .queue-card .queue-unit,.staff-work .queue-card .queue-due{margin-block:4px;padding:7px 10px}
+.staff-work .queue-actions button{border-radius:10px;font-size:16px;min-height:44px}
+@media(max-width:640px){.staff-work .queue-card{padding:12px}.staff-work .queue-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:5px}.staff-work .queue-actions select{grid-column:1/-1;width:100%}.staff-work .queue-actions button{padding-inline:3px;min-height:48px}}

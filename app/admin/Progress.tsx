@@ -23,7 +23,7 @@ export default function Progress({id,trial,call,edit}:{id:string;trial:boolean;c
  }catch(e){say(e instanceof Error?e.message:'โหลดข้อมูลไม่ได้')}finally{wait(false)}
  }
  return <><details className="my-3 rounded-xl border border-slate-200 p-3" onToggle={e=>{if(e.currentTarget.open)void run()}}>
- <summary className="cursor-pointer py-2 font-bold text-teal-800">ประวัติงานและภาพหลักฐาน</summary>
+ <summary className="cursor-pointer py-2 font-bold text-teal-800">ประวัติการดำเนินงานและหลักฐาน</summary>
  <History items={events}/>
  <button type="button" className="underline" disabled={busy} onClick={()=>run()}>โหลดประวัติและภาพใหม่</button>
  </details>{edit&&<details><summary className="cursor-pointer py-3 text-sky-800">อัปเดตความคืบหน้า (ถ้ามี)</summary><form className="mt-4 space-y-3" onSubmit={e=>{e.preventDefault();void run(e.currentTarget)}}>

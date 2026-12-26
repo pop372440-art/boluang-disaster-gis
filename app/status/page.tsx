@@ -14,12 +14,6 @@ type StatusResponse = { ok: true; report: PublicReportStatus } | {
   receivedLength?: number;
 };
 
-const statusStyle = (status: string) => {
-  if (status === 'ดำเนินการเสร็จแล้ว') return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-  if (status === 'กำลังดำเนินการ') return 'border-amber-200 bg-amber-50 text-amber-800';
-  return 'border-blue-200 bg-blue-50 text-blue-800';
-};
-
 const formatDate = (value: string | null) => value
   ? new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'medium', timeZone:'Asia/Bangkok' }).format(new Date(value))
   : 'ยังไม่มีข้อมูลเวลา';
@@ -83,7 +77,7 @@ export default function StatusPage() {
   const headline=phase==='unknown'?'ตรวจสอบสถานะรับเรื่องไม่ได้':phase==='pending'||phase==='pending_approval'?'รอตรวจรับ':['ส่งคำร้องแล้ว','รับเรื่องแล้ว','กำลังดำเนินการ','เสร็จสิ้น'][step]
   useEffect(()=>{
     if(!report||step===3||isSearching||errorMessage)return
-    const timer=setInterval(()=>{if(!document.hidden)void fetchStatus(token,true)},45000)
+    const timer=setInterval(()=>{if(!document.hidden)void fetchStatus(token,true)},30000)
     return ()=>clearInterval(timer)
   },[report,step,isSearching,errorMessage,token,fetchStatus])
   const handleSubmit = (event: React.FormEvent) => {
@@ -145,14 +139,14 @@ export default function StatusPage() {
                 <p className="text-[16px] font-bold uppercase tracking-wider text-slate-600">เลขอ้างอิงแบบปกปิด</p>
                 <p className="mt-1 font-mono text-base font-bold text-slate-800">{report.reference}</p>
               </div>
-              <span className={`rounded-full border px-4 py-2 text-base font-extrabold ${statusStyle(report.status)}`}>{headline}</span>
+              <span className={`rounded-full border px-4 py-2 text-base font-extrabold ${step===3?'border-teal-200 bg-teal-50 text-teal-800':step===2?'border-amber-200 bg-amber-50 text-amber-900':step===1?'border-blue-200 bg-blue-50 text-blue-800':'border-slate-200 bg-slate-50 text-slate-700'}`}>{headline}</span>
             </div>
 
             <div className="space-y-4 p-4 sm:p-6">
               <h1 className="text-xl font-bold">{report.riskType} · {report.villageName}</h1>
-              <ol className="grid grid-cols-4 gap-1 text-center text-sm font-semibold">{['ส่งคำร้อง','รับเรื่อง','ดำเนินการ','เสร็จสิ้น'].map((label,n)=><li key={label} aria-current={step===n?'step':undefined} className={n<=step?'text-teal-800':'text-slate-500'}><div className={'mb-2 h-2 rounded-full '+(n<=step?'bg-teal-700':'bg-slate-200')}/>{label}</li>)}</ol>
+              <ol aria-label="ความคืบหน้า 4 ขั้นตอน" className="grid grid-cols-4 gap-1 text-center text-sm font-semibold">{['ส่งคำร้อง','รับเรื่อง','ดำเนินการ','เสร็จสิ้น'].map((label,n)=><li key={label} aria-current={step===n?'step':undefined} className={n<=step?'text-teal-800':'text-slate-500'}><div className={'mb-2 h-1.5 rounded-full '+(n<=step?'bg-teal-700':'bg-slate-200')}/>{label}</li>)}</ol>
               <div className="rounded-xl bg-teal-50 p-4 text-base text-teal-950">{phase==='unknown'?headline:step===0?'ส่งคำร้องเรียบร้อยแล้ว รอเจ้าหน้าที่รับเรื่อง':report.publicUpdate}</div>
-              <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-slate-600">อัปเดต {updated}{step!==3&&!errorMessage?' · ทุก 45 วินาที':''}</span><button disabled={isSearching} className="rounded-xl border px-4 py-3 font-bold text-teal-800" onClick={()=>void fetchStatus(token,true)}>{isSearching?'กำลังโหลด…':'อัปเดต'}</button></div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-slate-600">อัปเดต {updated}{step!==3&&!errorMessage?' · อัปเดตอัตโนมัติทุก 30 วินาที':''}</span><button disabled={isSearching} className="rounded-xl border px-4 py-3 font-bold text-teal-800" onClick={()=>void fetchStatus(token,true)}>{isSearching?'กำลังโหลด…':'อัปเดต'}</button></div>
               {errorMessage&&<p role="alert" className="text-red-700">{errorMessage}</p>}
               <button className="py-2 font-bold text-blue-800" onClick={()=>{generation.current++;setIsSearching(false);setToken('');setReport(null);setErrorMessage('')}}>ค้นหาคำร้องอื่น</button>
               <details><summary className="cursor-pointer py-3 font-bold">รายละเอียดคำร้อง</summary>
@@ -160,16 +154,16 @@ export default function StatusPage() {
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">ประเภทภัย</p><p className="mt-1 font-extrabold text-slate-900">{report.riskType}</p></div>
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">พื้นที่ระดับหมู่บ้าน</p><p className="mt-1 font-extrabold text-slate-900">{report.villageName}</p></div>
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">ระดับความเร่งด่วน</p><p className="mt-1 font-extrabold text-slate-900">{report.severityLevel ? `ระดับ ${report.severityLevel}` : 'ไม่เปิดเผย'}</p></div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">รับเรื่องเมื่อ</p><p className="mt-1 font-semibold text-slate-800">{formatDate(report.createdAt)}</p></div>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">ส่งคำร้องเมื่อ</p><p className="mt-1 font-semibold text-slate-800">{formatDate(report.createdAt)}</p></div>
               </section>
 
               </details>
 
               <section className="rounded-2xl border border-slate-200 p-4 text-base leading-relaxed">
-                <h2 className="text-xl font-bold">ประวัติการดำเนินงาน</h2>
+                <h2 className="text-xl font-bold">ความคืบหน้าการดำเนินงาน</h2>
                 {report.resolvedAt&&<p className="mt-2 font-semibold text-teal-800">{elapsed(report.createdAt,report.resolvedAt)}</p>}
                 {report.events==null?<p>โหลดประวัติไม่ได้ กรุณาตรวจสอบสถานะอีกครั้ง</p>:<History items={[
-                  ...(report.createdAt?[{title:'รับเรื่องแล้ว',time:report.createdAt,photo:report.beforeImageUrl||undefined}]:[]),
+                  ...(report.createdAt?[{title:'ส่งคำร้อง',time:report.createdAt,photo:report.beforeImageUrl||undefined}]:[]),
                   ...report.events,
                   ...(report.resolvedAt&&!report.events.some(x=>['อนุมัติปิดงาน','ดำเนินการเสร็จแล้ว'].includes(x.title))?[{title:'ปิดงานแล้ว',time:report.resolvedAt}]:[])
                 ]}/>}
@@ -179,7 +173,7 @@ export default function StatusPage() {
                 const before=report.beforeImageUrl||report.events?.find(x=>x.title==='ภาพรับแจ้ง'&&x.photo)?.photo
                 const after=report.afterImageUrl||report.events?.slice().reverse().find(x=>['ตรวจรับและปิดงาน','รายงานผล'].includes(x.title)&&x.photo)?.photo
                 return after&& (
-                <section aria-labelledby="evidence-title">
+                <details><summary className="cursor-pointer py-2 font-semibold text-teal-800">ดูภาพเปรียบเทียบและผลการดำเนินงาน</summary><section aria-labelledby="evidence-title">
                   <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
                     <h2 id="evidence-title" className="text-base font-extrabold text-slate-800">{before?'ภาพก่อนและหลังดำเนินการ':'ภาพผลการดำเนินงาน'}</h2>
                     <p className="text-base text-slate-600">ลิงก์ภาพมีอายุชั่วคราว 5 นาที</p>
@@ -188,7 +182,7 @@ export default function StatusPage() {
                     {before && <figure><img src={before} alt="ภาพเหตุการณ์ก่อนดำเนินการ" className="aspect-video w-full rounded-2xl border border-slate-200 object-contain" /><figcaption className="mt-2 text-[16px] font-bold text-slate-600">ก่อนดำเนินการ</figcaption></figure>}
                     {after && <figure><img src={after} alt="ภาพผลหลังดำเนินการ" className="aspect-video w-full rounded-2xl border border-emerald-200 object-contain" /><figcaption className="mt-2 text-[16px] font-bold text-emerald-700">หลังดำเนินการ</figcaption></figure>}
                   </div>
-                </section>
+                </section></details>
               )})()}
 
               <div className="rounded-2xl border border-slate-200 p-4 text-[16px] leading-relaxed text-slate-600">
