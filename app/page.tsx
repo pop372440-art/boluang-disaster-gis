@@ -1117,10 +1117,10 @@ export default function BoLuangDashboard() {
         .popup-water .leaflet-popup-close-button:hover { color: #ffffff !important; background: transparent !important; }
 
         .custom-popup .leaflet-popup-content-wrapper { background: transparent !important; box-shadow: none; padding: 0 !important; border-radius: 24px; }
-        .custom-popup .leaflet-popup-content { margin: 0 !important; width: 320px !important; }
+        .custom-popup .leaflet-popup-content { margin: 0 !important; width: min(320px, calc(100vw - 48px)) !important; max-height: 62dvh; overflow-y:auto; }
         .custom-popup .leaflet-popup-tip-container { display: none !important; }
-        .custom-popup .leaflet-popup-close-button { color: rgba(255, 255, 255, 0.8) !important; font-weight: normal !important; font-size: 22px !important; top: 6px !important; right: 12px !important; z-index: 50 !important; }
-        .custom-popup .leaflet-popup-close-button:hover { background: transparent !important; color: white !important; }
+        .custom-popup .leaflet-popup-close-button { width:36px!important;height:36px!important;line-height:36px!important;color: #334155 !important; font-weight: normal !important; font-size: 22px !important; top: 6px !important; right: 12px !important; z-index: 50 !important; }
+        .custom-popup .leaflet-popup-close-button:hover { background: transparent !important; color: #be123c !important; }
 
         .custom-scrollbar::-webkit-scrollbar { width: 5px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
@@ -1470,17 +1470,83 @@ className="w-full h-full z-0"
             })}
 
             {citizenReport && disasterReports.map((incident: any) => {
-              return <Marker key={incident.id} position={[incident.latitude,incident.longitude]} icon={getIncidentIcon(incident)}>
-                <Popup minWidth={200} maxWidth={270}>
-                  <div className="space-y-2 text-base text-slate-800">
-                    <strong>{incident.risk_type}</strong>
-                    <div>{incident.village_name} · ระดับ {incident.severity_level}</div>
-                    <div className="font-bold text-blue-800">{incident.status}</div>
-                    <div>รับแจ้ง {new Date(incident.created_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})}</div>
-                    <div className="text-sm text-slate-600">ตำแหน่งโดยประมาณ · ไม่ใช้สำหรับนำทาง</div>
-                  </div>
-                </Popup>
-              </Marker>
+              const severityColor = getSeverityColor(incident.severity_level);
+              
+              let statusColor = "bg-blue-100 text-blue-700 border-blue-200";
+              let statusText = incident.status || "รับเรื่องแล้ว";
+              
+              if (statusText.includes("เสร็จแล้ว") || statusText.includes("ปิดจ๊อบ")) {
+                statusColor = "bg-emerald-100 text-emerald-700 border-emerald-200";
+                statusText = "ดำเนินการเสร็จแล้ว";
+              } else if (statusText.includes("กำลัง") || statusText.includes("ระหว่าง")) {
+                statusColor = "bg-orange-100 text-orange-700 border-orange-200";
+                statusText = "อยู่ระหว่างดำเนินการ";
+              }
+
+              return (
+                <Marker key={`report-${incident.id}`} position={[incident.latitude, incident.longitude]} icon={getIncidentIcon(incident)}>
+                  <Popup className="custom-popup" minWidth={320} maxWidth={320}>
+                    <div className="w-full bg-white rounded-xl overflow-hidden flex flex-col shadow-xl border border-slate-200">
+                      
+                      <div className="bg-white px-4 py-3 flex items-center justify-between shrink-0 border-b border-slate-200">
+                        <div className="flex items-center space-x-2.5 w-full pr-6">
+                          <div className="w-8 h-8 bg-rose-500/10 rounded-lg flex items-center justify-center border border-rose-200 shrink-0">
+                            <svg className="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            </svg>
+                          </div>
+                          <h3 className="text-base font-bold text-slate-900 break-words">
+                            {incident.risk_type}
+                          </h3>
+                        </div>
+                      </div>
+
+                      <div className="p-4 flex-1 space-y-3.5">
+                        <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
+                          <div className="flex items-center space-x-2">
+                            <span className="text-sm font-bold text-slate-600 uppercase">ความรุนแรง:</span>
+                            <span className={`px-2 py-0.5 rounded text-sm font-bold text-slate-900  ${severityColor}`}>
+                              ระดับ {incident.severity_level}
+                            </span>
+                          </div>
+                          <span className={`px-2.5 py-0.5 rounded text-sm font-bold border  ${statusColor}`}>
+                            {statusText}
+                          </span>
+                        </div>
+
+                        <div className="space-y-3 text-base">
+                          <div className="flex items-start">
+                            <svg className="w-4 h-4 text-rose-500 mt-0.5 mr-2 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                            <div>
+                              <span className="text-slate-500 font-bold text-sm block leading-none mb-1">พื้นที่เกิดเหตุ</span>
+                              <span className="text-slate-800 font-bold">{incident.village_name}</span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-start">
+                            <svg className="w-4 h-4 text-emerald-500 mt-0.5 mr-2 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" /></svg>
+                            <div>
+                              <span className="text-slate-500 font-bold text-sm block leading-none mb-1">พิกัดโดยประมาณ · ไม่ใช้สำหรับนำทาง</span>
+                              <span className="text-emerald-600 font-mono font-bold select-all cursor-text bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100">
+                                {incident.latitude.toFixed(3)}, {incident.longitude.toFixed(3)}
+                              </span>
+                            </div>
+                          </div>
+                          
+                          <div className="flex items-start bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                            <svg className="w-4 h-4 text-slate-500 mt-0.5 mr-2 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                            <div className="flex-1">
+                              <span className="text-slate-500 font-bold text-sm block leading-none mb-1">วันและเวลารับแจ้ง</span>
+                              <div className="text-slate-800 font-bold">{new Date(incident.created_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})} น.</div>
+                            </div>
+                          </div>
+
+                        </div>
+                      </div>
+                    </div>
+                  </Popup>
+                </Marker>
+              )
             })}
 
             {hotspot && hotspotData && hotspotData.features && hotspotData.features.map((feature: any, i: number) => {
