@@ -1,0 +1,50 @@
+html.civic{--ink:#102238;--sea:#176b68;--paper:#f4f7fa;--line:#dbe4ea;--navy:#093f70;--background:var(--paper);--foreground:var(--ink);color-scheme:light;font-family:var(--bl-body),sans-serif}
+.civic body{font-family:var(--bl-body),sans-serif;background:var(--paper);color:var(--ink);line-height:1.65}
+.civic .bl-ui{--bl-ink:var(--ink);--bl-accent:var(--sea);--bl-line:var(--line)}
+.civic :is(h1,h2,h3,h4,.swal2-title,.bl-brand){font-family:var(--bl-title),sans-serif;font-weight:600;line-height:1.4;letter-spacing:normal;text-wrap:balance}
+.civic :is(button,input,textarea,select,.leaflet-popup-content,.swal2-popup){font-family:var(--bl-body),sans-serif}
+.civic :is(button,a,summary,select):not(:disabled){touch-action:manipulation;cursor:pointer}
+.civic :is(button,a,summary,input,select,textarea):focus-visible{outline:3px solid #15877f;outline-offset:3px}
+.civic :is(button,a):disabled{cursor:not-allowed}
+@media screen{
+.civic :is(main.min-h-screen,.bo-stats,.staff-work):not(.bl-map){background-color:var(--paper);color:var(--ink)}
+.civic :is(article.bg-white,section.bg-white.rounded-2xl,.bo-stats .card,.firebrief .box,.staff-login,.swal2-popup){border-radius:20px;border-color:var(--line);box-shadow:0 3px 12px #10223808}
+.civic :is(form,main:not(.bl-map),.staff-work,.swal2-popup) :is(input:not([type]),input:is([type=email],[type=password],[type=text],[type=search],[type=tel]),select,textarea):not(.leaflet-container *){font-size:1rem;border-radius:12px;min-height:46px;max-width:100%}
+.civic :is(.bl-toolbar-button,.bl-nav-qr,button.rounded-xl,a.rounded-xl,.swal2-confirm){border-radius:12px}
+.civic :is(.bl-toolbar-button,.bl-nav-qr,nav a,nav button) svg:not(.leaflet-container *){width:20px;height:20px;flex-shrink:0}
+.civic .bl-map nav a[href="/status"]{color:#116561;background:#e6f6f2}
+.civic .staff-login{border-top:5px solid var(--sea);box-shadow:0 16px 50px #163c5412}
+.staff-login input{background:#f8fafc;min-height:54px}
+.staff-login p:first-child{letter-spacing:.02em}
+.staff-login button,.staff-login input{font-size:1rem}
+.staff-work>header{background:white;border-color:var(--line)}
+.staff-work header>div,.staff-work nav{flex-wrap:wrap}
+.staff-work nav button,.staff-work header a,.staff-work header button{display:inline-flex;gap:8px;align-items:center;justify-content:center}
+.staff-work :is(button,summary,header a){min-height:44px}
+.staff-work :is(button,summary){font-size:1rem}
+.staff-work summary{align-content:center}
+.staff-work :is(select,textarea,input:not([type=checkbox],[type=radio],[type=file])){background:#fff;color:var(--ink);border:1px solid #ccd9e1;padding:10px 14px}
+.staff-work article article{padding:6px;box-shadow:none!important;border:0}
+.staff-work article{overflow-wrap:anywhere;min-width:0}
+.staff-work article details{border-color:var(--line);border-radius:12px}
+.staff-work article details>summary{color:var(--sea);font-weight:600}
+.staff-work section[aria-label="รายการแจ้งเหตุ"]>.grid>div{background:white;color:#486274;border:1px solid var(--line);border-radius:16px}
+.staff-work section[aria-label="รายการแจ้งเหตุ"]>.grid strong{color:var(--navy);font-family:var(--bl-title)}
+.staff-work .case-search{display:flex;align-items:center;position:relative;flex:1 1 260px;max-width:480px}
+.case-search svg{position:absolute;left:14px;color:var(--sea);pointer-events:none}
+.staff-work .case-search input[type=search]{width:100%;padding-left:44px}
+.civic .swal2-popup{color:var(--ink);background:white}
+.civic .swal2-confirm{background:var(--sea)}
+@media(max-width:640px){
+.staff-work>header{position:static}
+.staff-work main{padding:14px}
+.staff-work nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.staff-work nav select{grid-column:1/-1;width:100%}
+.staff-work nav button{font-size:15px;padding:8px 4px;gap:4px}
+.staff-work :is(.case-search,select[aria-label="กรองรายการคำร้อง"]){width:100%;max-width:none}
+.staff-work article p,.staff-login label,.staff-login p{font-size:16px}
+.staff-work article button{min-height:48px}
+.staff-work section[aria-label="รายการแจ้งเหตุ"]>.grid>div{padding:10px 4px}
+.civic .staff-login{padding:22px}
+}
+}

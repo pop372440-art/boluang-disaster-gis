@@ -1,7 +1,10 @@
 import type { SVGProps } from 'react';
 
-export type IconName = 'map' | 'layers' | 'weather' | 'water' | 'external' | 'report' | 'chart' | 'download' | 'close' | 'search' | 'help';
+export type IconName = 'map' | 'layers' | 'weather' | 'water' | 'external' | 'report' | 'chart' | 'download' | 'close' | 'search' | 'help' | 'check' | 'refresh' | 'clock';
 const paths: Record<IconName, string> = {
+  check: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
+  refresh: 'M20 5v6h-6M20 11a8 8 0 1 0-1 6',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
   map: 'm3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15',
   layers: 'm3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4',
   weather: 'M7 16a4 4 0 1 1 1-7 5 5 0 0 1 10 1 3 3 0 0 1 0 6H7Zm2 3-1 2m6-2-1 2',

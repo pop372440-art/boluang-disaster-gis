@@ -31,6 +31,7 @@ const PRIMARY_NAV = [
   { href: '/patrol', label: 'ลาดตระเวนไฟป่า', icon: 'report' },
   { href: '/center', label: 'ศูนย์สถานการณ์', icon: 'chart' },
   { href: '/report', label: 'แจ้งเหตุ', icon: 'report' },
+  { href: '/status', label: 'ติดตามคำร้อง', icon: 'search' },
   { href: '/dashboard', label: 'สถิติการแจ้งเหตุ', icon: 'chart' },
   { href: '/daily-report', label: 'รายงานประจำวัน', icon: 'chart' },
   { href: '/open-data', label: 'ข้อมูลเปิด', icon: 'download' },

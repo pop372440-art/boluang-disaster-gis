@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { Noto_Sans_Thai } from "next/font/google";
+import { Prompt, Sarabun } from "next/font/google";
 import "./globals.css";
+import "./civic.css";
 
 // 🚨 1. Import ผู้ช่วยบ่อหลวงเข้ามาใช้งาน
 import SmartHelper from '@/components/SmartHelper';
@@ -8,12 +9,8 @@ import SmartHelper from '@/components/SmartHelper';
 // 📈 2. Import Vercel Analytics (เก็บสถิติผู้ใช้งาน)
 import { Analytics } from "@vercel/analytics/react";
 
-// 🌟 เปลี่ยนมาใช้ฟอนต์ Noto Sans Thai ที่ Next.js 14 รู้จักแน่นอน
-const notoSansThai = Noto_Sans_Thai({
-  subsets: ["thai", "latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  display: "swap",
-});
+const bodyFont = Sarabun({subsets:['thai','latin'],weight:['400','500','600','700'],display:'swap',variable:'--bl-body'})
+const titleFont = Prompt({subsets:['thai','latin'],weight:['500','600','700'],display:'swap',variable:'--bl-title'})
 
 // 🌟 ตั้งค่า SEO และ Social Sharing (OG Image) + เก็บค่า PWA เดิมไว้
 const gisTitle = 'บ่อหลวง GIS | ระบบสารสนเทศเพื่อการบริหารจัดการสาธารณภัย'
@@ -57,7 +54,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" className={`${notoSansThai.className} h-full antialiased`}>
+    <html lang="th" className={`${bodyFont.variable} ${titleFont.variable} civic h-full antialiased`}>
       <head>
         {/* 🚀 เปิดท่อเชื่อมต่อล่วงหน้าสำหรับโหลดแผนที่ OSM และ Esri เพื่อลด LCP ลงให้ผ่านเกณฑ์ */}
         <link rel="preconnect" href="https://tile.openstreetmap.org" crossOrigin="anonymous" />

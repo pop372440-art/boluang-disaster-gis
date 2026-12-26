@@ -95,7 +95,7 @@ export default function StatusPage() {
     <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:py-12">
       <div className="mx-auto w-full max-w-2xl">
         {!report&&<header className="mb-7 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-2xl text-white shadow-lg shadow-blue-200" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></div>
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#176b68] text-2xl text-white shadow-lg shadow-teal-200" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></div>
           <h1 className="text-2xl font-black tracking-tight sm:text-3xl">ติดตามสถานะคำร้อง</h1>
           <p className="mt-2 text-base text-slate-600">เทศบาลตำบลบ่อหลวง จังหวัดเชียงใหม่</p>
         </header>}
@@ -125,7 +125,7 @@ export default function StatusPage() {
             <button
               type="submit"
               disabled={isSearching || !token.trim()}
-              className="flex w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-3.5 font-bold text-white shadow-md shadow-blue-100 transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+              className="flex w-full items-center justify-center rounded-xl bg-[#176b68] px-4 py-3.5 font-bold text-white shadow-md shadow-teal-100 transition hover:bg-teal-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
             >
               {isSearching ? 'กำลังตรวจสอบอย่างปลอดภัย…' : 'ตรวจสอบสถานะ'}
             </button>
