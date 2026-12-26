@@ -231,7 +231,7 @@ export default function StaffPortal() {
   if (!session) return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-white">
       <form onSubmit={handleLogin} className="w-full max-w-md space-y-5 rounded-2xl border border-slate-700 bg-slate-900 p-7 shadow-2xl">
-        <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-400">Staff Portal</p><h1 className="mt-2 text-2xl font-black">ระบบปฏิบัติการเจ้าหน้าที่</h1><p className="mt-1 text-sm text-slate-400">ใช้อีเมลและรหัสผ่านของบัญชีที่เทศบาลอนุมัติ</p></div>
+        <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-400">ระบบบริหารจัดการสาธารณภัย</p><h1 className="mt-2 text-2xl font-black">ระบบปฏิบัติการเจ้าหน้าที่</h1><p className="mt-1 text-sm text-slate-400">ใช้อีเมลและรหัสผ่านของบัญชีที่เทศบาลอนุมัติ</p></div>
         {authError ? <p role="alert" className="rounded-lg border border-rose-800 bg-rose-950/50 p-3 text-sm text-rose-200">{authError}</p> : null}
         <label className="block text-sm font-bold text-slate-300">อีเมล<input type="email" required autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 px-4 py-3 text-white" /></label>
         <label className="block text-sm font-bold text-slate-300">รหัสผ่าน<input type="password" required autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 px-4 py-3 text-white" /></label>
@@ -246,7 +246,7 @@ export default function StaffPortal() {
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <header className="sticky top-0 z-40 border-b border-slate-800 bg-slate-900/95 px-4 py-4 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-black">Staff Portal</h1><p className="text-xs text-slate-400">{staff.email} · {ROLE_LABELS[staff.role]}</p></div><div className="flex gap-2"><Link className="rounded-lg bg-teal-700 px-3 py-2 text-sm" href="/patrol">ลาดตระเวนไฟป่า</Link><Link href="/" className="rounded-lg border border-slate-600 px-3 py-2 text-sm">หน้าหลัก</Link><button onClick={() => supabase?.auth.signOut()} className="rounded-lg border border-rose-700 px-3 py-2 text-sm text-rose-300">ออกจากระบบ</button></div></div>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-black">ระบบบริหารจัดการสาธารณภัย</h1><p className="text-xs text-slate-400">{ROLE_LABELS[staff.role]}</p></div><div className="flex gap-2"><Link className="rounded-lg bg-teal-700 px-3 py-2 text-sm" href="/patrol">ลาดตระเวนไฟป่า</Link><Link href="/" className="rounded-lg border border-slate-600 px-3 py-2 text-sm">หน้าหลัก</Link><button onClick={() => supabase?.auth.signOut()} className="rounded-lg border border-rose-700 px-3 py-2 text-sm text-rose-300">ออกจากระบบ</button></div></div>
       </header>
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
         {staff.role==="admin"&&<Devices/>}
@@ -254,7 +254,7 @@ export default function StaffPortal() {
         <Link className="block p-3 font-bold underline" href="/admin/daily-report">รายงานประจำวันสำหรับเจ้าหน้าที่</Link>
         {["approver","admin"].includes(staff.role)&&<Register/>}
         <div className="rounded-xl border border-sky-800/60 bg-sky-950/30 p-4 text-xs leading-5 text-sky-100">ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งาน {staff.idleTimeoutMinutes} นาที · ตรวจสิทธิ์ตามบทบาททุกครั้ง · ลิงก์รูปภาพมีอายุ 5 นาที</div>
-        <nav className="flex flex-wrap gap-2" aria-label="เมนู Staff Portal">{visibleTabs.map(tab => <button key={tab.id} onClick={() => setActiveTab(tab.id)} aria-pressed={activeTab === tab.id} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${activeTab === tab.id ? 'bg-sky-600 text-white' : 'border border-slate-700 bg-slate-900 text-slate-300'}`}>{tab.label}</button>)}<button onClick={() => void loadData()} className="rounded-xl border border-slate-700 px-4 py-2.5 text-sm">รีเฟรช</button></nav>
+        <nav className="flex flex-wrap gap-2" aria-label="เมนู ระบบบริหารจัดการสาธารณภัย">{visibleTabs.map(tab => <button key={tab.id} onClick={() => setActiveTab(tab.id)} aria-pressed={activeTab === tab.id} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${activeTab === tab.id ? 'bg-sky-600 text-white' : 'border border-slate-700 bg-slate-900 text-slate-300'}`}>{tab.label}</button>)}<button onClick={() => void loadData()} className="rounded-xl border border-slate-700 px-4 py-2.5 text-sm">รีเฟรช</button></nav>
         {loadingData ? <p role="status" className="py-12 text-center text-slate-400">กำลังโหลดข้อมูล...</p> : null}
         {!loadingData && activeTab === 'audit' ? <AuditTable events={auditEvents} /> : null}
         {!loadingData && activeTab === 'users' ? <UsersTable users={staffUsers} currentUserId={staff.id} onChange={updateStaffRole} /> : null}
@@ -265,7 +265,7 @@ export default function StaffPortal() {
   );
 }
 
-function AccessMessage({ message, onLogout }: { message: string; onLogout: () => void }) { return <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-white"><div className="max-w-md rounded-2xl border border-rose-800 bg-slate-900 p-7 text-center"><h1 className="text-xl font-black">ไม่สามารถเข้า Staff Portal</h1><p className="mt-3 text-sm text-rose-200">{message}</p><button onClick={onLogout} className="mt-5 rounded-xl bg-slate-700 px-4 py-2 font-bold">ออกจากระบบ</button></div></div>; }
+function AccessMessage({ message, onLogout }: { message: string; onLogout: () => void }) { return <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-white"><div className="max-w-md rounded-2xl border border-rose-800 bg-slate-900 p-7 text-center"><h1 className="text-xl font-black">ไม่สามารถเข้า ระบบบริหารจัดการสาธารณภัย</h1><p className="mt-3 text-sm text-rose-200">{message}</p><button onClick={onLogout} className="mt-5 rounded-xl bg-slate-700 px-4 py-2 font-bold">ออกจากระบบ</button></div></div>; }
 
 function ReportCard({ report, role, onAction, onDecision }: { report: StaffReport; role: StaffRole; onAction: (report: StaffReport) => void; onDecision: (report: StaffReport, decision: 'approve' | 'reject') => void }) {
   const images = [report.beforeImageUrl, report.resultImageUrl, report.resultImageUrl2].filter((value): value is string => Boolean(value));
@@ -274,7 +274,7 @@ function ReportCard({ report, role, onAction, onDecision }: { report: StaffRepor
 
 function EnvironmentAlerts({ events, role, lineDeliveryConfigured, onDecision, onRetry }: { events: EnvironmentAlert[]; role: StaffRole; lineDeliveryConfigured: boolean | null; onDecision: (event: EnvironmentAlert, decision: 'approve' | 'reject') => void; onRetry: (event: EnvironmentAlert) => void }) {
   return <section className="space-y-4" aria-labelledby="environment-alerts-title">
-    <div className="rounded-2xl border border-violet-700/50 bg-violet-950/20 p-5"><h2 id="environment-alerts-title" className="text-lg font-black">เหตุจากประชาชน ดาวเทียม และประวัติการตรวจสอบ</h2><p className="mt-2 text-sm leading-6 text-slate-300">เหตุไฟป่าและ Hotspot ส่งไปกลุ่มสิงห์ไฟ ส่วนเหตุประเภทอื่นส่งไปเครือข่ายแจ้งเตือนเพียงกลุ่มเดียว กลุ่มเจ้าหน้าที่ใช้เฉพาะการยกระดับวิกฤต โดยทุกเหตุยังติดตามและตรวจสอบย้อนหลังได้ใน Staff Portal</p></div>
+    <div className="rounded-2xl border border-violet-700/50 bg-violet-950/20 p-5"><h2 id="environment-alerts-title" className="text-lg font-black">เหตุจากประชาชน ดาวเทียม และประวัติการตรวจสอบ</h2><p className="mt-2 text-sm leading-6 text-slate-300">เหตุไฟป่าและ Hotspot ส่งไปกลุ่มสิงห์ไฟ ส่วนเหตุประเภทอื่นส่งไปเครือข่ายแจ้งเตือนเพียงกลุ่มเดียว กลุ่มเจ้าหน้าที่ใช้เฉพาะการยกระดับวิกฤต โดยทุกเหตุยังติดตามและตรวจสอบย้อนหลังได้ใน ระบบบริหารจัดการสาธารณภัย</p></div>
     {lineDeliveryConfigured === false ? <div role="alert" className="rounded-2xl border border-rose-700 bg-rose-950/50 p-4 text-sm leading-6 text-rose-100"><strong>การส่ง LINE ของ deployment นี้ยังไม่พร้อม:</strong> ไม่พบ LINE_CHANNEL_ACCESS_TOKEN รายงานยังถูกบันทึกและเข้าคิว แต่จะส่งไม่ได้จนกว่าจะตั้งค่า Environment Variable และ Redeploy</div> : null}
     {events.length ? events.map(event => {
       const preliminary = (event.environment_notification_outbox ?? []).filter(item => item.notification_kind === 'preliminary');

@@ -6,7 +6,7 @@ import FireMap from './FireMap'
 import './fire.css'
 
 type Stats=ReturnType<typeof summary>&{from:string,to:string,covered:boolean,reference?:string}
-export type Data={now:Stats,last:Stats,villages:(Stats&{name:string})[],rows:Incident[],backlog:Incident[],at:string,carry:number,edit:boolean,staff:boolean}
+export type Data={now:Stats,last:Stats,villages:(Stats&{name:string})[],rows:Incident[],backlog:Incident[],at:string,unlinked?:number,carry:number,edit:boolean,staff:boolean}
 const stamp=(t:string)=>new Date(t).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'short',timeStyle:'short'})
 const date=(d:string)=>new Date(d).toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok'})
 const range=(s:Stats)=>date(s.from)+' – '+date(s.to)
@@ -77,7 +77,7 @@ export default function FireBrief({admin=false,panel:Panel}:{admin?:boolean,pane
  {err?<p role="alert">ยังสรุปยอดไม่ได้ · {err}</p>:!data||!n||!p?<p role="status">กำลังอ่านทะเบียน…</p>:<>
  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
  {[[ 'ไฟป่ายืนยัน',n.fires+' เหตุ','รอตรวจ '+n.pending+' รายการ'],['กำลังควบคุมไฟ',n.active+' เหตุ','มีทีมระบุ '+n.assigned+'/'+n.fires+' เหตุ'],['เสียหายรับรอง',n.rai===null?'ยังไม่มียอด':n.rai+' ไร่','ประมาณ '+(n.estimate??'—')+' ไร่ · ไม่ทราบ '+n.unknown+' เหตุ'],['หลักฐานครบ 6 ด้าน',n.fires?n.complete+'/'+n.fires+' เหตุ':'—','พื้นที่รับรอง '+n.verified+'/'+n.fires+' เหตุ']].map(([title,val,note])=><div className="box" key={title}>{title}<b className="block text-xl text-teal-800">{val}</b><small>{note}</small></div>)}</div>
- <p className="text-sm">นับตามวันที่เริ่มเหตุ เวลาไทย · จุดดาวเทียมและเบาะแสยังต้องตรวจสอบ · {to===today&&'งานค้างก่อนช่วงนี้ '+data.carry+' รายการ'} {!n.covered&&' · ข้อมูลยังไม่รับรองครบช่วง ยอดศูนย์อาจเกิดจากข้อมูลยังไม่เข้า'}</p>
+ <p className="text-sm">นับตามวันที่เริ่มเหตุ เวลาไทย · จุดดาวเทียมและเบาะแสยังต้องตรวจสอบ · {to===today&&'งานค้างก่อนช่วงนี้ '+data.carry+' รายการ'} {!!data.unlinked&&<strong className="text-amber-800"> · ภารกิจลาดตระเวนที่ไม่พบรายงานต้นทาง {data.unlinked} รายการ โปรดตรวจสอบในหน้าภารกิจ (ไม่นับรวมในงานค้าง)</strong>} {!n.covered&&' · ข้อมูลยังไม่รับรองครบช่วง ยอดศูนย์อาจเกิดจากข้อมูลยังไม่เข้า'}</p>
  {Panel?<Panel data={data} village={village} select={s=>s?select(s):V('')} dates={(a,b)=>{F(a);T(b)}} comparison={compare(n,p)}/>:<div className="lggrid grid gap-4 lg:grid-cols-[3fr_2fr]"><div className="box"><b>พื้นที่เกิดเหตุ</b> · สีส้มแสดงหมู่บ้านที่มีเหตุยืนยัน
  <FireMap rows={data.rows} selection={village} counts={counts} select={select}/>
  <small>{data.staff?'จุดแดง ยืนยัน · จุดน้ำตาล รอตรวจ · กดจุดเพื่อดูหลักฐาน':'แสดงระดับหมู่บ้านเท่านั้น · เข้าระบบเจ้าหน้าที่เพื่อดูทีมและหลักฐาน'}</small></div>

@@ -34,12 +34,18 @@ async function registry(db:DB){
   all<{start_day:string,end_day:string,evidence:string,recorded:string}>(db,'fire_coverage')
  ])
  const names=new Map([...devices.map(r=>[r.id,r.leader] as const),...profiles.map(r=>[r.user_id,r.display_name] as const),...teams.map(r=>[r.user_id,r.leader] as const)])
+ const patrolKeys=new Set(inputs.filter(r=>r.kind==='ลาดตระเวน').map(r=>r.key))
+ let unlinked=0
  const groups=new Map<string,Input[]>()
  const add=(r:Input)=>{if(within(r.lat,r.lng))groups.set(r.key,[...(groups.get(r.key)||[]),r])}
  const blocked=new Set(inputs.filter(r=>isTestReport(r.test_name,r.test_text)||/mock|ทดสอบ|จำลอง/i.test(r.test_name+' '+r.test_text)).map(r=>r.key))
  for(const {test_name,test_text,...r} of inputs)if(!blocked.has(r.key)&&!isTestReport(test_name,test_text))add({...r,team:r.kind==='ลาดตระเวน'?test_name:''})
  for(const m of missions){
   if(blocked.has(m.event_key))continue
+  if(m.event_key?.startsWith('patrol:')&&!patrolKeys.has(m.event_key)){
+   if(!['done','clear'].includes(m.status))unlinked++
+   continue
+  }
   const team=names.get(m.owner_id)||''
   const p={key:m.event_key,lat:m.lat,lng:m.lng,team}
   add({...p,at_time:m.updated_at,kind:'ภารกิจ',detail:team+' · '+statusText[m.status],active:!['done','clear'].includes(m.status)})
@@ -85,7 +91,7 @@ export async function GET(req:Request){
   const villages=zones.map(v=>({name:villageName(v),lat:v.lat,lng:v.lng,...summary(current.list.filter(r=>r.village===villageName(v)))}))
   const carry=scoped.filter(r=>day(Date.parse(r.occurred_at))<from&&(['fighting','checking'].includes(r.state)||r.inputs.some(i=>i.active)))
   return json({now:current.stats,last:last.stats,villages,at:new Date().toISOString(),carry:to===day()?carry.length:0,
-   rows:auth?current.list:[],backlog:auth&&to===day()?carry:[],edit:!!auth&&roleAtLeast(auth.role,'approver'),staff:!!auth})
+   unlinked:auth?unlinked:0,rows:auth?current.list:[],backlog:auth&&to===day()?carry:[],edit:!!auth&&roleAtLeast(auth.role,'approver'),staff:!!auth})
  }catch(e){return staffErrorResponse(e)}
 }
 export async function POST(req:Request){
