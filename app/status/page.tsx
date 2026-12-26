@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import {History,elapsed,type EventRow} from './History'
-type PublicReportStatus=BaseReport & {events?:EventRow[]|null}
+type PublicReportStatus=BaseReport & {phase?:string;events?:EventRow[]|null}
 import type { PublicReportStatus as BaseReport } from '@/lib/report-status/security';
 
 type StatusResponse = { ok: true; report: PublicReportStatus } | {
@@ -30,12 +30,15 @@ export default function StatusPage() {
   const [isSearching, setIsSearching] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const fetchStatus = useCallback(async (value: string) => {
+  const [updated,stamp]=useState('')
+  const generation=React.useRef(0)
+  const fetchStatus = useCallback(async (value: string,quiet=false) => {
     const normalized = value.trim();
     if (!normalized) return;
     setIsSearching(true);
     setErrorMessage('');
-    setReport(null);
+    const seq=++generation.current
+    if(!quiet)setReport(null);
 
     try {
       const response = await fetch('/api/report-status', {
@@ -54,11 +57,11 @@ export default function StatusPage() {
         }
         throw new Error(payload.ok ? 'ไม่สามารถค้นหาคำร้องได้' : payload.error);
       }
-      setReport(payload.report);
+      if(seq===generation.current){setReport(payload.report);stamp(new Date().toLocaleTimeString('th-TH',{timeZone:'Asia/Bangkok'}))}
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'ระบบติดตามขัดข้องชั่วคราว กรุณาลองใหม่');
+      if(seq===generation.current)setErrorMessage(error instanceof Error ? error.message : 'ระบบติดตามขัดข้องชั่วคราว กรุณาลองใหม่');
     } finally {
-      setIsSearching(false);
+      if(seq===generation.current)setIsSearching(false);
     }
   }, []);
 
@@ -75,6 +78,14 @@ export default function StatusPage() {
     }
   }, [fetchStatus]);
 
+  const phase=report?.phase
+  const step=phase==='closed'?3:['working','in_progress','pending','pending_approval','returned'].includes(phase||'')?2:phase==='assigned'?1:0
+  const headline=phase==='unknown'?'ตรวจสอบสถานะรับเรื่องไม่ได้':phase==='pending'||phase==='pending_approval'?'รอตรวจรับ':['ส่งคำร้องแล้ว','รับเรื่องแล้ว','กำลังดำเนินการ','เสร็จสิ้น'][step]
+  useEffect(()=>{
+    if(!report||step===3||isSearching||errorMessage)return
+    const timer=setInterval(()=>{if(!document.hidden)void fetchStatus(token,true)},45000)
+    return ()=>clearInterval(timer)
+  },[report,step,isSearching,errorMessage,token,fetchStatus])
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     void fetchStatus(token);
@@ -83,13 +94,13 @@ export default function StatusPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:py-12">
       <div className="mx-auto w-full max-w-2xl">
-        <header className="mb-7 text-center">
+        {!report&&<header className="mb-7 text-center">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-2xl text-white shadow-lg shadow-blue-200" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></div>
           <h1 className="text-2xl font-black tracking-tight sm:text-3xl">ติดตามสถานะคำร้อง</h1>
           <p className="mt-2 text-base text-slate-600">เทศบาลตำบลบ่อหลวง จังหวัดเชียงใหม่</p>
-        </header>
+        </header>}
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="lookup-title">
+        {!report&&<section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="lookup-title">
           <div className="mb-5 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-base leading-relaxed text-blue-900">
             <p className="font-bold">ใช้รหัสจากสลิปหรือเปิดผ่าน QR Code</p>
             <p className="mt-1 text-[16px] text-blue-700">รหัสเป็นกุญแจดูข้อมูลคำร้อง กรุณาเก็บเป็นความลับและไม่เผยแพร่ในที่สาธารณะ</p>
@@ -125,19 +136,26 @@ export default function StatusPage() {
               {errorMessage}
             </div>
           )}
-        </section>
+        </section>}
 
         {report && (
-          <article className="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm" aria-live="polite">
+          <article className="mt-1 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm" aria-live="polite">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-5 py-4 sm:px-7">
               <div>
                 <p className="text-[16px] font-bold uppercase tracking-wider text-slate-600">เลขอ้างอิงแบบปกปิด</p>
                 <p className="mt-1 font-mono text-base font-bold text-slate-800">{report.reference}</p>
               </div>
-              <span className={`rounded-full border px-4 py-2 text-base font-extrabold ${statusStyle(report.status)}`}>{report.status}</span>
+              <span className={`rounded-full border px-4 py-2 text-base font-extrabold ${statusStyle(report.status)}`}>{headline}</span>
             </div>
 
-            <div className="space-y-6 p-5 sm:p-7">
+            <div className="space-y-4 p-4 sm:p-6">
+              <h1 className="text-xl font-bold">{report.riskType} · {report.villageName}</h1>
+              <ol className="grid grid-cols-4 gap-1 text-center text-sm font-semibold">{['ส่งคำร้อง','รับเรื่อง','ดำเนินการ','เสร็จสิ้น'].map((label,n)=><li key={label} aria-current={step===n?'step':undefined} className={n<=step?'text-teal-800':'text-slate-500'}><div className={'mb-2 h-2 rounded-full '+(n<=step?'bg-teal-700':'bg-slate-200')}/>{label}</li>)}</ol>
+              <div className="rounded-xl bg-teal-50 p-4 text-base text-teal-950">{phase==='unknown'?headline:step===0?'ส่งคำร้องเรียบร้อยแล้ว รอเจ้าหน้าที่รับเรื่อง':report.publicUpdate}</div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-slate-600">อัปเดต {updated}{step!==3&&!errorMessage?' · ทุก 45 วินาที':''}</span><button disabled={isSearching} className="rounded-xl border px-4 py-3 font-bold text-teal-800" onClick={()=>void fetchStatus(token,true)}>{isSearching?'กำลังโหลด…':'อัปเดต'}</button></div>
+              {errorMessage&&<p role="alert" className="text-red-700">{errorMessage}</p>}
+              <button className="py-2 font-bold text-blue-800" onClick={()=>{generation.current++;setIsSearching(false);setToken('');setReport(null);setErrorMessage('')}}>ค้นหาคำร้องอื่น</button>
+              <details><summary className="cursor-pointer py-3 font-bold">รายละเอียดคำร้อง</summary>
               <section className="grid gap-3 sm:grid-cols-2" aria-label="ข้อมูลสาธารณะของคำร้อง">
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">ประเภทภัย</p><p className="mt-1 font-extrabold text-slate-900">{report.riskType}</p></div>
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">พื้นที่ระดับหมู่บ้าน</p><p className="mt-1 font-extrabold text-slate-900">{report.villageName}</p></div>
@@ -145,11 +163,7 @@ export default function StatusPage() {
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4"><p className="text-[16px] font-bold text-slate-600">รับเรื่องเมื่อ</p><p className="mt-1 font-semibold text-slate-800">{formatDate(report.createdAt)}</p></div>
               </section>
 
-              <section className="rounded-2xl border border-blue-100 bg-blue-50 p-4" aria-labelledby="public-update-title">
-                <h2 id="public-update-title" className="text-base font-extrabold text-blue-900">ข้อมูลความคืบหน้าที่เปิดเผยได้</h2>
-                <p className="mt-2 text-base leading-relaxed text-blue-800">{report.publicUpdate}</p>
-                {report.resolvedAt && <p className="mt-2 text-[16px] font-semibold text-blue-700">ปิดงานเมื่อ {formatDate(report.resolvedAt)}</p>}
-              </section>
+              </details>
 
               <section className="rounded-2xl border border-slate-200 p-4 text-base leading-relaxed">
                 <h2 className="text-xl font-bold">ประวัติการดำเนินงาน</h2>

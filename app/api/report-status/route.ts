@@ -117,7 +117,7 @@ export async function POST(request: NextRequest) {
 
   const { data, error }:any = await client
     .from('boluang_disaster_reports')
-    .select('id,'+REPORT_STATUS_SELECT)
+    .select('id,workflow_state,'+REPORT_STATUS_SELECT)
     .eq('tracking_code', token)
     .maybeSingle();
 
@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
       report.publicUpdate='จำลองเท่านั้น ไม่มีการส่งทีมจริง · '+(event?[event.department,...event.partners].join(' / ')+' · '+status:'รอสั่งการ')
       audit({requestId,ipHash,tokenHash,result:'found'})
       const events=await history(client,trial.data.id,true).catch(()=>null)
-      return json({ok:true,report:{...report,events}},200)
+      return json({ok:true,report:{...report,events,phase:event?.trial_stage||"sent"}},200)
     }
   }
   if (!data) {
@@ -160,5 +160,5 @@ export async function POST(request: NextRequest) {
 
   audit({ requestId, ipHash, tokenHash, result: 'found' });
   const events=await history(client,data.id,false).catch(()=>null)
-  return json({ ok: true, report:{...report,events} }, 200);
+  return json({ ok: true, report:{...report,events,phase:data.workflow_state==="received"?(events?.some(e=>e.title==="มอบหมายแล้ว")?"assigned":events?"sent":"unknown"):data.workflow_state} }, 200);
 }
