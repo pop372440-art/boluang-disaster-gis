@@ -13,7 +13,8 @@ export async function GET(request: Request) {
       // Confirmed field test, 2026-12-26. Preserve audit history and attachments.
       .neq('id', '9d16b564-1ed4-46d2-ae40-76c0735a4633')
       .order('created_at', { ascending: false }).limit(500);
-    if (scope === 'closed') query = query.eq('workflow_state', 'closed');
+    if (scope === 'latest') query = query.in('workflow_state',['received','in_progress','pending_approval','closed']);
+    else if (scope === 'closed') query = query.eq('workflow_state', 'closed');
     else if (scope === 'pending_approval') query = query.eq('workflow_state', 'pending_approval');
     else query = query.in('workflow_state', ['received', 'in_progress']);
 
