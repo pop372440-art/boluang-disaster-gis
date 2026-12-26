@@ -5,7 +5,7 @@ export async function POST(req:Request){
  try{
  const form=await req.formData(),read=(key:string)=>String(form.get(key)||'').trim()
  const list=read('action')==='list',trial=read('trial')==='true',id=read('id')
- const {client,user}=await authenticateStaff(req,{minimumRole:list?'viewer':'operator'})
+ const {client,user}=await authenticateStaff(req,{minimumRole:trial?'admin':list?'viewer':'operator'})
  const bad=()=>Response.json({error:'ตรวจสอบข้อมูลและขนาดภาพอีกครั้ง'},{status:400})
  if(!/^[a-f0-9-]{36}$/i.test(id))return bad()
  const parent=await client.from(trial?'gis_report_trials':'boluang_disaster_reports').select('created_at').eq('id',id).single()

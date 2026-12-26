@@ -5,7 +5,7 @@ const bad=()=>reply({error:'ข้อมูลไม่ถูกต้องห�
 export async function POST(req:Request){
  try{
   const b=await req.json()
-  const {client,user}=await authenticateStaff(req,{minimumRole:b.action==='clear'?'admin':b.action==='list'?'viewer':b.action==='stage'&&['working','pending'].includes(b.stage)?'operator':'approver'})
+  const {client,user}=await authenticateStaff(req,{minimumRole:b.trial===true||b.action==='clear'?'admin':b.action==='list'?'viewer':b.action==='stage'&&['working','pending'].includes(b.stage)?'operator':'approver'})
   const trial=b.trial===true
   const key=trial?'trial_id':'report_id'
   if(b.action==='list'){

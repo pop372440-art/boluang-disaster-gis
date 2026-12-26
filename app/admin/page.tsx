@@ -261,7 +261,7 @@ export default function StaffPortal() {
         {!loadingData && activeTab === 'audit' ? <AuditTable events={auditEvents} /> : null}
         {!loadingData && activeTab === 'users' ? <UsersTable users={staffUsers} currentUserId={staff.id} onChange={updateStaffRole} /> : null}
         {!loadingData && activeTab === 'environment_alerts' ? <EnvironmentAlerts events={environmentAlerts} role={staff.role} lineDeliveryConfigured={lineDeliveryConfigured} onDecision={decideEnvironmentAlert} onRetry={retryEnvironmentAlert} /> : null}
-        {!loadingData && !['environment_alerts', 'audit', 'users'].includes(activeTab) ? <DispatchBoard key={activeTab} reports={reports} role={staff.role} active={activeTab==='active'} call={apiFetch} render={report=><ReportCard report={report} role={staff.role} onAction={submitAction} onDecision={decideClosure}/>}/> : null}
+        {!loadingData && !['environment_alerts', 'audit', 'users'].includes(activeTab) ? <DispatchBoard key={staff.id+':'+staff.role+':'+activeTab} reports={reports} role={staff.role} active={activeTab==='active'} call={apiFetch} render={report=><ReportCard report={report} role={staff.role} onAction={submitAction} onDecision={decideClosure}/>}/> : null}
       </main>
     </div>
   );
@@ -397,7 +397,7 @@ function DispatchBoard({reports,role,active,call,render}:{reports:StaffReport[],
  }
  const shown=all.filter(r=>match(r,filter))
  return <section aria-label="รายการแจ้งเหตุ" className="space-y-4">
- {active&&<button type="button" className="rounded-xl bg-amber-100 p-3 font-bold text-amber-950" onClick={()=>{wait(true);mode(!trial);select('ทั้งหมด')}}>{trial?'กลับไปงานจริง':'ข้อมูลทดสอบ'}</button>}
+ {active&&role==='admin'&&<button type="button" className="rounded-xl bg-amber-100 p-3 font-bold text-amber-950" onClick={()=>{wait(true);mode(!trial);select('ทั้งหมด')}}>{trial?'กลับไปงานจริง':'ข้อมูลทดสอบ'}</button>}
  {trial&&<p className="rounded-xl bg-amber-300 p-3 font-bold text-black">ข้อมูลทดสอบ · ห้ามออกปฏิบัติการ · ไม่ส่ง LINE</p>}
  {busy?<p>กำลังโหลด…</p>:error?<><p>{error}</p>{!trial&&reports.map(r=><div key={r.id}>{render(r)}</div>)}</>:<>
  <div className="flex flex-wrap gap-2">{['ทั้งหมด',...(active?['รอสั่งการ']:[]),...departments,'รอจำแนก'].map(k=><button key={k} aria-pressed={filter===k} onClick={()=>select(k)} className={'rounded-xl border border-slate-600 px-3 py-2 text-sm '+(filter===k?'bg-teal-700':'bg-slate-800')}>{k} · {all.filter(r=>match(r,k)).length}</button>)}</div>
