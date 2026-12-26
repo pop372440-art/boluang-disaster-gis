@@ -19,8 +19,9 @@ export async function GET(request: Request) {
 
     const { data, error } = await query;
     if (error) throw error;
-    const allowed=await permitted(staff.client,staff.user,(data??[]).map(r=>r.id))
-    const reports = (data ?? []).filter(r=>allowed.has(r.id)) as unknown as Array<Record<string, unknown> & { id: string }>;
+    const loaded = (data ?? []) as unknown as Array<Record<string, unknown> & { id: string }>;
+    const allowed=await permitted(staff.client,staff.user,loaded.map(r=>r.id))
+    const reports=loaded.filter(r=>allowed.has(r.id))
     const ids = reports.map(report => report.id);
     const actionsResult = ids.length
       ? await staff.client.from('staff_case_actions').select(STAFF_ACTION_SELECT).in('report_id', ids).order('created_at', { ascending: false })
