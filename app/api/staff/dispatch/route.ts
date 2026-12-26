@@ -44,12 +44,12 @@ export async function POST(req:Request){
   if(b.action!=='assign'||!departments.includes(b.department)||!Array.isArray(b.partners)||b.partners.length>5||b.partners.some((x:string)=>!departments.includes(x)||x===b.department)||typeof b.instruction!=='string'||!b.instruction.trim()||b.instruction.length>500||!Number.isSafeInteger(b.revision)||b.revision<1)return bad()
   if(!trial&&!(await permitted(client,user,[b.id])).has(b.id))return bad()
   const lookup=client.from(trial?'gis_report_trials':'boluang_disaster_reports').select('id').eq('id',b.id)
-  if(!trial)lookup.in('workflow_state',['received','in_progress'])
+  if(!trial)lookup.eq('workflow_state','received')
   const found=await lookup.maybeSingle()
   if(found.error||!found.data)return bad()
   const last=await client.from('gis_dispatch_orders').select('revision,trial_stage').eq(key,b.id).order('revision',{ascending:false}).limit(1)
   if(last.error)throw last.error
-  if(trial&&['pending','closed'].includes(last.data[0]?.trial_stage))return bad()
+  if(last.data.length)return reply({error:'รับเรื่องแล้ว กรุณารีเฟรชรายการ'},409)
   if((last.data[0]?.revision??0)+1!==b.revision)return reply({error:'มีคำสั่งใหม่ กรุณารีเฟรช'},409)
   const {error}=await client.from('gis_dispatch_orders').insert({trial_stage:trial?'assigned':null,[key]:b.id,actor:user.id,department:b.department,partners:[...new Set(b.partners)],instruction:b.instruction.trim(),revision:b.revision})
   if(error)throw error

@@ -414,7 +414,7 @@ function DispatchBoard({reports,role,active,call,render,reload}:{reload:()=>void
  const result=await Swal.fire({title:'จำลอง · '+stages[stage],input:'textarea',inputPlaceholder:'ระบุผลดำเนินการหรือเหตุผล',inputAttributes:{maxlength:'500'},showCancelButton:true,confirmButtonText:'ยืนยัน',cancelButtonText:'ยกเลิก',inputValidator:v=>v.trim()?undefined:'กรุณาระบุรายละเอียด'})
  if(result.isConfirmed)await submit({action:'stage',id:r.id,stage,note:result.value,revision:last.revision+1})
  }}>{stage==='closed'?'อนุมัติปิดงาน':stage==='pending'?'รายงานผลและส่งตรวจรับ':stage==='working'?'เริ่มดำเนินการ':stages[stage]}</button>)}</div>}
- {active&&canOperate(role)&&<Actions key={r.id+last?.revision} r={r} last={last} state={trial?last?.trial_stage||'received':(r as StaffReport).workflow_state} approve={canApprove(role)} trial={trial} call={call} done={()=>trial?refresh(v=>v+1):reload()}/>}
+ {active&&canOperate(role)&&<Actions key={r.id+'-'+(last?.revision||0)+'-'+(trial?last?.trial_stage:(r as StaffReport).workflow_state)} r={r} last={last} state={trial?last?.trial_stage||'received':(r as StaffReport).workflow_state} approve={canApprove(role)} trial={trial} call={call} done={()=>trial?refresh(v=>v+1):reload()}/>}
  <Progress id={r.id} trial={trial} call={call} edit={false}/>
  {trial&&role==='admin'&&<button className="mt-3 text-rose-300" onClick={()=>{if(confirm('ลบข้อมูลทดสอบนี้และประวัติจำลองทั้งหมดของรายการนี้?'))void submit({action:'clear',id:r.id})}}>ลบรายการทดสอบนี้</button>}
  </article>
@@ -449,10 +449,13 @@ function PreviewPhoto({id,slot,index}:{id:string;slot:number;index:number}){
 
 function Actions({r,last,state,approve,trial,call,done}:{r:Trial;last?:Order;state:string;approve:boolean;trial:boolean;call:(url:string,init:RequestInit)=>Promise<any>;done:()=>void}){
  const [unit,setUnit]=useState(last?.department||suggest(r.risk_type))
+ const [saved,lock]=useState(false)
  const working=['working','in_progress'].includes(state)
- if(!working&&!['received','assigned','returned'].includes(state))return null
+ const next=working&&last?2:last&&['received','assigned','returned'].includes(state)?1:!last&&approve&&state==='received'?0:-1
+ if(saved||next<0)return null
  const labels=['รับเรื่อง','ดำเนินการ','เสร็จสิ้น']
  async function open(n:number){
+ if(saved||n!==next)return
  const preset=['เจ้าหน้าที่รับเรื่องแล้ว และกำลังตรวจสอบเพื่อดำเนินการ','เจ้าหน้าที่กำลังดำเนินการตามคำร้องของท่าน','ดำเนินการเรียบร้อยแล้ว ขอบคุณที่แจ้งข้อมูล'][n]
  let changed=false
  const result=await Swal.fire({
@@ -497,10 +500,10 @@ function Actions({r,last,state,approve,trial,call,done}:{r:Trial;last?:Order;sta
  return 'ok'
  }catch{if(changed)return 'partial';Swal.showValidationMessage('บันทึกไม่ได้ ตรวจสอบสถานะงานและขนาดภาพอีกครั้ง');return false}
  }})
- if(changed||result.isConfirmed){done();if(result.value==='partial'||!result.isConfirmed)void Swal.fire('สถานะเปลี่ยนแล้ว กรุณาตรวจสอบข้อความและภาพที่อาจบันทึกไม่ครบ')}
+ if(changed||result.isConfirmed){lock(true);done();if(result.value==='partial'||!result.isConfirmed)void Swal.fire('สถานะเปลี่ยนแล้ว กรุณาตรวจสอบข้อความและภาพที่อาจบันทึกไม่ครบ')}
  }
  return <div className="my-3 flex flex-wrap gap-2">
- {approve&&!working&&<select aria-label="หน่วยงานหลัก" className="w-full rounded-xl bg-white p-3 text-black sm:w-auto" value={unit} onChange={e=>setUnit(e.target.value)}><option value="รอจำแนก">เลือกหน่วยงาน</option>{departments.map(x=><option key={x}>{x}</option>)}</select>}
- {labels.map((x,n)=><button key={x} disabled={![approve&&!working&&departments.includes(unit),!!last,!!last&&working][n]} onClick={()=>void open(n)} className={'min-h-12 flex-1 rounded-xl px-2 font-bold disabled:opacity-40 '+['bg-blue-100 text-blue-900','bg-amber-100 text-amber-900','bg-emerald-100 text-emerald-900'][n]}>{!n&&last?'เปลี่ยนกอง':x}</button>)}
+ {next===0&&<select aria-label="หน่วยงานหลัก" className="w-full rounded-xl bg-white p-3 text-black sm:w-auto" value={unit} onChange={e=>setUnit(e.target.value)}><option value="รอจำแนก">เลือกหน่วยงาน</option>{departments.map(x=><option key={x}>{x}</option>)}</select>}
+ {labels.map((x,n)=>n!==next?null:<button key={x} disabled={n===0&&!departments.includes(unit)} onClick={()=>void open(n)} className={'min-h-12 flex-1 rounded-xl px-2 font-bold disabled:opacity-40 '+['bg-blue-100 text-blue-900','bg-amber-100 text-amber-900','bg-emerald-100 text-emerald-900'][n]}>{x}</button>)}
  </div>
 }
