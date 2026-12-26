@@ -16,7 +16,10 @@ export async function GET(request: Request) {
       .select('line_target_id,routing_scope').eq('active', true);
     if (destinationError) throw destinationError;
     const scopeByTarget = new Map((destinations ?? []).map(destination => [destination.line_target_id, destination.routing_scope]));
-    const candidates = (data ?? []).map(candidate => ({
+    const archive = await staff.client.from('gis_test_archive').select('report_id').in('report_id',(data??[]).map(c=>c.report_id).filter(Boolean).concat(['00000000-0000-0000-0000-000000000000']))
+    if(archive.error)throw archive.error
+    const hidden=new Set(archive.data.map(a=>a.report_id))
+    const candidates = (data ?? []).filter(c=>!hidden.has(c.report_id)).map(candidate => ({
       ...candidate,
       public_routing_scope: publicRoutingScopeForCandidate(candidate),
       environment_notification_outbox: (candidate.environment_notification_outbox ?? []).map(outbox => ({

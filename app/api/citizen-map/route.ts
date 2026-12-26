@@ -8,7 +8,7 @@ export async function GET(){
  try{
  const db=staffServerClient(),points=[]
  for(let offset=0;;offset+=300){
- const {data,error}=await db.from('boluang_disaster_reports').select('id,workflow_state,risk_type,village_name,severity_level,latitude,longitude,created_at,reporter_name,description').in('workflow_state',['received','in_progress','pending_approval']).order('id').range(offset,offset+299)
+ const {data,error}=await db.from('gis_live_reports').select('id,workflow_state,risk_type,village_name,severity_level,latitude,longitude,created_at,reporter_name,description').in('workflow_state',['received','in_progress','pending_approval']).order('id').range(offset,offset+299)
  if(error||!data)throw Error()
  const units=new Map<string,string>()
  for(let n=0;n<data.length;n+=50){

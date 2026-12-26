@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
   }
 
   const { data, error }:any = await client
-    .from('boluang_disaster_reports')
+    .from('gis_live_reports')
     .select('id,workflow_state,'+REPORT_STATUS_SELECT)
     .eq('tracking_code', token)
     .maybeSingle();

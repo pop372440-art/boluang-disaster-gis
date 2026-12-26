@@ -87,7 +87,7 @@ export async function fetchPublicIncidents(client: SupabaseClient, maximum = 10_
 
   while (offset < maximum) {
     const { data, error } = await client
-      .from('boluang_disaster_reports')
+      .from('gis_live_reports')
       .select(OPEN_DATA_INCIDENT_SELECT)
       .order('created_at', { ascending: false })
       .range(offset, Math.min(offset + pageSize - 1, maximum - 1));

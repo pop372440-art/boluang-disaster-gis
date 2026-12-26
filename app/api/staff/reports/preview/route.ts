@@ -10,7 +10,7 @@ export async function GET(req:Request){
  const id=params.get('id'),slot=params.get('slot')
  if(!id||!slot||!/^([012])$/.test(slot)||!/^[a-f0-9-]{36}$/i.test(id))return new Response(null,{status:400})
  if(!(await permitted(staff.client,staff.user,[id])).has(id))return new Response(null,{status:403})
- const {data}=await staff.client.from('boluang_disaster_reports').select('image_url,resolved_image_url,resolved_image_url_2').eq('id',id).maybeSingle()
+ const {data}=await staff.client.from('gis_live_reports').select('image_url,resolved_image_url,resolved_image_url_2').eq('id',id).maybeSingle()
  const path=data&&storageObjectPath([data.image_url,data.resolved_image_url,data.resolved_image_url_2][Number(slot)])
  if(!path)return new Response(null,{status:404})
  const file=await staff.client.storage.from('disaster_images').download(path)

@@ -6,7 +6,16 @@ const bad=()=>reply({error:'ข้อมูลไม่ถูกต้องห�
 export async function POST(req:Request){
  try{
   const b=await req.json()
-  const {client,user}=await authenticateStaff(req,{minimumRole:b.trial===true||b.action==='clear'?'admin':b.action==='list'?'viewer':b.action==='stage'&&['working','pending'].includes(b.stage)?'operator':'approver'})
+  const {client,user}=await authenticateStaff(req,{minimumRole:b.trial===true||b.action==='clear'||b.action==='archiveTest'?'admin':b.action==='list'?'viewer':b.action==='stage'&&['working','pending'].includes(b.stage)?'operator':'approver'})
+  if(b.action==='archiveTest'){
+   if(b.trial!==false||typeof b.id!=='string'||!/^[-a-f0-9]{36}$/i.test(b.id)||b.confirm!==b.id.slice(-6))return bad()
+   const check=await client.from('gis_live_reports').select('id').eq('id',b.id).eq('workflow_state','closed').maybeSingle()
+   if(check.error)throw check.error
+   if(!check.data)return reply({error:'ไม่พบรายการปิดงานที่ยกเลิกได้'},409)
+   const saved=await client.from('gis_test_archive').insert({report_id:b.id,actor:user.id,reason:'Admin confirmed field test'})
+   if(saved.error)throw saved.error
+   return reply({ok:true})
+  }
   const trial=b.trial===true
   const key=trial?'trial_id':'report_id'
   if(b.action==='list'){

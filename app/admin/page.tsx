@@ -388,7 +388,7 @@ function DispatchBoard({reports,role,active,call,render,reload}:{reload:()=>void
   return ()=>{live=false}
  },[trial,version,reports,call])
  async function submit(body:Record<string,unknown>){
-  try{await call('/api/staff/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,trial})});select('ทั้งหมด');refresh(v=>v+1)}
+  try{await call('/api/staff/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,trial})});if(body.action==="archiveTest")reload();select('ทั้งหมด');refresh(v=>v+1)}
   catch(e){await Swal.fire({icon:'error',text:e instanceof Error?e.message:'บันทึกไม่ได้'})}
  }
  const all:Trial[]=trial?tests:reports
@@ -421,6 +421,11 @@ function DispatchBoard({reports,role,active,call,render,reload}:{reload:()=>void
  }}>{stage==='closed'?'อนุมัติปิดงาน':stage==='pending'?'รายงานผลและส่งตรวจรับ':stage==='working'?'เริ่มดำเนินการ':stages[stage]}</button>)}</div>}
  {active&&canOperate(role)&&<Actions key={r.id+'-'+(last?.revision||0)+'-'+(trial?last?.trial_stage:(r as StaffReport).workflow_state)} r={r} last={last} state={trial?last?.trial_stage||'received':(r as StaffReport).workflow_state} approve={canApprove(role)} trial={trial} call={call} done={()=>trial?refresh(v=>v+1):reload()}/>}
  <Progress id={r.id} trial={trial} call={call} edit={false}/>
+ {!trial&&role==='admin'&&statusOf(r)==='closed'&&<details className="mt-3"><summary className="cursor-pointer text-slate-300">จัดการรายการทดสอบ</summary><button type="button" className="mt-2 rounded-xl border border-rose-400 p-3 text-rose-200" onClick={async()=>{
+ const suffix=r.id.slice(-6)
+ const result=await Swal.fire({icon:'warning',title:'ยกเลิกรายการทดสอบนี้?',text:'เฉพาะงานทดสอบเท่านั้น รายการจะหายจากงานจริงและสถิติ ประวัติยังอยู่ พิมพ์ '+suffix+' เพื่อยืนยัน',input:'text',showCancelButton:true,cancelButtonText:'กลับ',confirmButtonText:'ยืนยันยกเลิกรายการทดสอบ',inputValidator:(v:string)=>v.trim()===suffix?undefined:'เลขท้ายไม่ตรงกัน'})
+ if(result.isConfirmed)await submit({action:'archiveTest',id:r.id,confirm:suffix})
+ }}>ยกเลิกรายการทดสอบ</button></details>}
  {trial&&role==='admin'&&<button className="mt-3 text-rose-300" onClick={()=>{if(confirm('ลบข้อมูลทดสอบนี้และประวัติจำลองทั้งหมดของรายการนี้?'))void submit({action:'clear',id:r.id})}}>ลบรายการทดสอบนี้</button>}
  </article>
  })}

@@ -37,7 +37,7 @@ export async function GET() {
   }
 
   const { data, error } = await client
-    .from('boluang_disaster_reports')
+    .from('gis_live_reports')
     .select(PUBLIC_DASHBOARD_SELECT)
     .order('created_at', { ascending: false })
     .limit(1000);
