@@ -1,5 +1,5 @@
 'use client';
-import {departments,suggest,type Order} from '@/lib/gis-dispatch'
+import {stages,transitions,departments,suggest,type Order} from '@/lib/gis-dispatch'
 import {Register} from '../executive/FireBrief'
 import Devices from './Devices'
 
@@ -407,8 +407,13 @@ function DispatchBoard({reports,role,active,call,render}:{reports:StaffReport[],
  return <article key={r.id} className="rounded-2xl border border-slate-600 bg-slate-900 p-3">
  {trial?<div className="space-y-2 p-3"><b>นายทดสอบ · {r.reporter_role}</b><p>{r.risk_type} · {r.village_name} · ระดับ {r.severity_level}</p><p className="whitespace-pre-wrap break-words">{r.description}</p></div>:render(r as StaffReport)}
  <p className="my-3 font-bold text-teal-200">{last?'มอบหมายแล้ว · '+[last.department,...last.partners].join(' + '):'หน่วยงานที่แนะนำ · '+suggest(r.risk_type)}</p>
- {last&&<><p className="whitespace-pre-wrap break-words">{last.instruction}</p><details><summary className="cursor-pointer py-2">ประวัติคำสั่ง ({history.length})</summary>{history.map(x=><p className="break-words py-1" key={x.revision}>{new Date(x.created_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} · {[x.department,...x.partners].join(' + ')} · {x.instruction}</p>)}</details></>}
- {active&&canApprove(role)&&<details><summary className="cursor-pointer rounded-lg bg-teal-800 p-3">{trial?'จำลองการสั่งการ':last?'เปลี่ยนการมอบหมาย':'สั่งการและมอบหมาย'}</summary>
+ {last&&<><p className="whitespace-pre-wrap break-words">{last.instruction}</p><details><summary className="cursor-pointer py-2">ประวัติคำสั่ง ({history.length})</summary>{history.map(x=><p className="break-words py-1" key={x.revision}>{new Date(x.created_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} · {[x.department,...x.partners].join(' + ')} · {trial?stages[x.trial_stage||'assigned']:''} {x.instruction}</p>)}</details></>}
+ {trial&&last&&<div className="my-3 space-y-3"><strong>ทดสอบ · {stages[last.trial_stage||'assigned']}</strong>
+ {transitions(last.trial_stage||'assigned').filter(stage=>['closed','returned'].includes(stage)?canApprove(role):role!=='viewer').map(stage=><button className="block rounded-lg bg-teal-700 p-3" key={stage} onClick={async()=>{
+ const result=await Swal.fire({title:'จำลอง · '+stages[stage],input:'textarea',inputPlaceholder:'ระบุผลดำเนินการหรือเหตุผล',inputAttributes:{maxlength:'500'},showCancelButton:true,confirmButtonText:'ยืนยัน',cancelButtonText:'ยกเลิก',inputValidator:v=>v.trim()?undefined:'กรุณาระบุรายละเอียด'})
+ if(result.isConfirmed)await submit({action:'stage',id:r.id,stage,note:result.value,revision:last.revision+1})
+ }}>{stage==='closed'?'อนุมัติปิดงาน':stage==='pending'?'เสนอปิดงาน':stages[stage]}</button>)}</div>}
+ {active&&canApprove(role)&&(!trial||!['closed','pending'].includes(last?.trial_stage||''))&&<details><summary className="cursor-pointer rounded-lg bg-teal-800 p-3">{trial?'จำลองการสั่งการ':last?'เปลี่ยนการมอบหมาย':'สั่งการและมอบหมาย'}</summary>
  <form className="space-y-3 py-3" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget),department=data.get('department');void submit({action:'assign',id:r.id,department,partners:data.getAll('partner').filter(x=>x!==department),instruction:data.get('instruction'),revision:(last?.revision??0)+1})}}>
  <label>หน่วยงานหลัก<select required name="department" className="block w-full rounded-lg bg-white p-3 text-black" defaultValue={last?.department||(departments.includes(suggest(r.risk_type))?suggest(r.risk_type):'')}><option value="">เลือกหน่วยงาน</option>{departments.map(k=><option key={k}>{k}</option>)}</select></label>
  <fieldset><legend>หน่วยงานร่วม</legend>{departments.map(k=><label className="inline-block p-2" key={k}><input type="checkbox" name="partner" value={k} defaultChecked={last?.partners.includes(k)}/> {k}</label>)}</fieldset>

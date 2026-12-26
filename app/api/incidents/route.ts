@@ -1,5 +1,5 @@
 import {isTrial} from '@/lib/gis-dispatch'
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { INCIDENT_RISK_TYPES } from '@/lib/incident-ai';
 import { takeRateLimit } from '@/lib/report-status/rate-limit';
 import { safeImageExtension } from '@/lib/staff/report-data';
@@ -56,9 +56,10 @@ export async function POST(request: Request) {
 
     const client = staffServerClient();
     if(isTrial(reporterName)){
-      const {error}=await client.from('gis_report_trials').insert({risk_type:riskType,village_name:villageName,reporter_role:reporterRole,severity_level:severityLevel,description})
+      const trackingToken='BL_'+randomBytes(24).toString('base64url')
+      const {error}=await client.from('gis_report_trials').insert({tracking_hash:createHash('sha256').update(trackingToken).digest('hex'),risk_type:riskType,village_name:villageName,reporter_role:reporterRole,severity_level:severityLevel,description})
       if(error)throw error
-      return noStore({ok:true,trial:true},201)
+      return noStore({ok:true,trial:true,trackingToken},201)
     }
     uploadedPath = `reports/${randomUUID()}.${extension}`;
     const { error: uploadError } = await client.storage.from('disaster_images').upload(uploadedPath, image, {

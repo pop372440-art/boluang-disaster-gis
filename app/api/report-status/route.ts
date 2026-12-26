@@ -1,3 +1,4 @@
+import {stages} from '@/lib/gis-dispatch'
 import { createHash, randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
@@ -122,6 +123,22 @@ export async function POST(request: NextRequest) {
   if (error) {
     audit({ requestId, ipHash, tokenHash, result: 'database_error', code: error.code });
     return json({ ok: false, code: 'DATABASE_ERROR', error: 'ระบบติดตามขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง' }, 503);
+  }
+  if(!data && isOpaqueTrackingToken(token)){
+    const trial=await client.from('gis_report_trials').select('id,risk_type,village_name,severity_level,created_at').eq('tracking_hash',createHash('sha256').update(token).digest('hex')).maybeSingle()
+    const unavailable=()=>json({ok:false,error:'กรุณาลองใหม่อีกครั้ง'},503)
+    if(trial.error)return unavailable()
+    if(trial.data){
+      const latest=await client.from('gis_dispatch_orders').select('department,partners,trial_stage,created_at').eq('trial_id',trial.data.id).order('revision',{ascending:false}).limit(1)
+      if(latest.error)return unavailable()
+      const event=latest.data[0]
+      const status=event?stages[event.trial_stage||'assigned']:'รับเรื่องแล้ว'
+      const report=toPublicReportStatus({...trial.data,tracking_code:token,status,image_url:null,resolved_image_url:null,resolved_at:event?.trial_stage==='closed'?event.created_at:null},{before:null,after:null,expiresAt:null})
+      report.riskType='ข้อมูลทดสอบ · '+report.riskType
+      report.publicUpdate='จำลองเท่านั้น ไม่มีการส่งทีมจริง · '+(event?[event.department,...event.partners].join(' / ')+' · '+status:'รอสั่งการ')
+      audit({requestId,ipHash,tokenHash,result:'found'})
+      return json({ok:true,report},200)
+    }
   }
   if (!data) {
     audit({ requestId, ipHash, tokenHash, result: 'not_found' });

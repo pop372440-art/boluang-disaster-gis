@@ -57,7 +57,7 @@ const checkPointInFeature = (lng: number, lat: number, feature: any) => {
 };
 
 // 🌟 ฟังก์ชันสร้างรูปภาพและเรียกหน้าต่างแชร์ (Share Sheet)
-const downloadSlipImage = async (trackingCode: string, qrUrlStr: string) => {
+const downloadSlipImage = async (trackingCode: string, qrUrlStr: string, trial=false) => {
   try {
     const qrImage = new Image();
     qrImage.crossOrigin = "Anonymous"; 
@@ -89,7 +89,7 @@ const downloadSlipImage = async (trackingCode: string, qrUrlStr: string) => {
     ctx.fillStyle = '#64748b';
     ctx.font = 'bold 16px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('หมายเลขติดตามคำร้องของคุณ', width / 2, 60);
+    ctx.fillText(trial?'ข้อมูลทดสอบ · รหัสติดตาม':'หมายเลขติดตามคำร้องของคุณ', width / 2, 60);
 
     ctx.fillStyle = '#059669';
     roundRect(ctx, 40, 80, width - 80, 80, 16);
@@ -637,10 +637,6 @@ export default function ReportPage() {
 
       const response = await fetch('/api/incidents', { method: 'POST', body: submission });
       const result = await response.json().catch(() => ({})) as { trial?:boolean; trackingToken?: string; error?: string };
-      if(response.ok&&result.trial){
-        await Swal.fire({icon:'success',title:'บันทึกข้อมูลทดสอบแล้ว',text:'ดูได้ที่หน้าเจ้าหน้าที่ › ข้อมูลทดสอบ ไม่มีการส่ง LINE เก็บภาพ หรือสร้างภารกิจจริง'})
-        return
-      }
       if (!response.ok || !result.trackingToken) throw new Error(result.error || 'ส่งข้อมูลไม่สำเร็จ');
       const trackingCode = result.trackingToken;
 
@@ -650,12 +646,12 @@ export default function ReportPage() {
       const { default: QRCode } = await import('qrcode');
       const qrCodeImageUrl = await QRCode.toDataURL(statusUrl, { width: 200, margin: 1, errorCorrectionLevel: 'M' });
 
-      localStorage.setItem('bl_latest_tracking_code', trackingCode);
-      localStorage.setItem('bl_last_submit_time', Date.now().toString());
+      try{localStorage.setItem('bl_latest_tracking_code', trackingCode);
+      localStorage.setItem('bl_last_submit_time', Date.now().toString())}catch{/* receipt remains available */}
       setCooldownTime(60);
 
       Swal.fire({
-        title: 'ส่งข้อมูลสำเร็จ!',
+        title: result.trial?'ข้อมูลทดสอบ · รับเรื่องแล้ว':'ส่งข้อมูลสำเร็จ!',
         html: `
           <div style="font-family: Arial, sans-serif; color: #1e293b; background: #ffffff; padding: 10px 0;">
             <div style="font-size: 13px; color: #64748b; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">
@@ -678,7 +674,7 @@ export default function ReportPage() {
                 สแกนเพื่อตรวจสอบสถานะแทนคุณได้ทันที
               </div>
             </div>
-            <div id="slip-image-result"></div>
+            <a style="display:block;color:#0369a1;padding:12px;font-weight:bold" href="${statusUrl}">ติดตามคำร้องนี้</a><div id="slip-image-result"></div>
             <div style="margin-top: 15px; font-size: 10px; color: #94a3b8; text-align: center; border-top: 1px dashed #e2e8f0; padding-top: 10px;">
               เทศบาลตำบลบ่อหลวง จ.เชียงใหม่
             </div>
@@ -707,7 +703,7 @@ export default function ReportPage() {
         }
       });
 
-      downloadSlipImage(trackingCode, qrCodeImageUrl);
+      downloadSlipImage(trackingCode, qrCodeImageUrl, result.trial);
 
     } catch (error: any) {
       console.error('Error:', error.message);

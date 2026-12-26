@@ -1,22 +1,22 @@
 import {authenticateStaff,staffErrorResponse} from '@/lib/staff/security'
-import {departments} from '@/lib/gis-dispatch'
+import {departments,transitions} from '@/lib/gis-dispatch'
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 const bad=()=>reply({error:'ข้อมูลไม่ถูกต้องหรือเรื่องนี้ปิดแล้ว'},400)
 export async function POST(req:Request){
  try{
   const b=await req.json()
-  const {client,user}=await authenticateStaff(req,{minimumRole:b.action==='clear'?'admin':b.action==='list'?'viewer':'approver'})
+  const {client,user}=await authenticateStaff(req,{minimumRole:b.action==='clear'?'admin':b.action==='list'?'viewer':b.action==='stage'&&['working','pending'].includes(b.stage)?'operator':'approver'})
   const trial=b.trial===true
   const key=trial?'trial_id':'report_id'
   if(b.action==='list'){
-   const tests=trial?await client.from('gis_report_trials').select('*').order('created_at',{ascending:false}).limit(100):{data:[],error:null}
+   const tests=trial?await client.from('gis_report_trials').select('id,created_at,risk_type,village_name,severity_level,reporter_role,description').order('created_at',{ascending:false}).limit(100):{data:[],error:null}
    if(tests.error)throw tests.error
    const ids:string[]=trial?tests.data!.map(t=>t.id):b.ids
    if(!Array.isArray(ids)||ids.length>500||ids.some(x=>typeof x!=='string'||!/^[-0-9a-f]{36}$/i.test(x)))return bad()
    const orders=[]
    for(let i=0;i<ids.length;i+=60){
     for(let start=0;;start+=500){
-     const {data,error}=await client.from('gis_dispatch_orders').select('report_id,trial_id,department,partners,instruction,revision,created_at').in(key,ids.slice(i,i+60)).order('revision',{ascending:false}).order('id').range(start,start+499)
+     const {data,error}=await client.from('gis_dispatch_orders').select('report_id,trial_id,trial_stage,department,partners,instruction,revision,created_at').in(key,ids.slice(i,i+60)).order('revision',{ascending:false}).order('id').range(start,start+499)
      if(error)throw error
      orders.push(...data)
      if(data.length<500)break
@@ -30,15 +30,25 @@ export async function POST(req:Request){
    if(error)throw error
    return reply({ok:true})
   }
+  if(b.action==='stage'&&trial){
+   const {data,error}=await client.from('gis_dispatch_orders').select('department,partners,revision,trial_stage').eq('trial_id',b.id).order('revision',{ascending:false}).limit(1)
+   if(error)throw error
+   const last=data[0]
+   if(!last||last.revision+1!==b.revision||!transitions(last.trial_stage||'assigned').includes(b.stage)||typeof b.note!=='string'||!b.note.trim()||b.note.length>500)return bad()
+   const saved=await client.from('gis_dispatch_orders').insert({trial_id:b.id,actor:user.id,department:last.department,partners:last.partners,revision:b.revision,trial_stage:b.stage,instruction:b.note.trim()})
+   if(saved.error)return reply({error:'บันทึกไม่ได้ กรุณารีเฟรช'},409)
+   return reply({ok:true})
+  }
   if(b.action!=='assign'||!departments.includes(b.department)||!Array.isArray(b.partners)||b.partners.length>5||b.partners.some((x:string)=>!departments.includes(x)||x===b.department)||typeof b.instruction!=='string'||!b.instruction.trim()||b.instruction.length>500||!Number.isSafeInteger(b.revision)||b.revision<1)return bad()
   const lookup=client.from(trial?'gis_report_trials':'boluang_disaster_reports').select('id').eq('id',b.id)
   if(!trial)lookup.in('workflow_state',['received','in_progress'])
   const found=await lookup.maybeSingle()
   if(found.error||!found.data)return bad()
-  const last=await client.from('gis_dispatch_orders').select('revision').eq(key,b.id).order('revision',{ascending:false}).limit(1)
+  const last=await client.from('gis_dispatch_orders').select('revision,trial_stage').eq(key,b.id).order('revision',{ascending:false}).limit(1)
   if(last.error)throw last.error
+  if(trial&&['pending','closed'].includes(last.data[0]?.trial_stage))return bad()
   if((last.data[0]?.revision??0)+1!==b.revision)return reply({error:'มีคำสั่งใหม่ กรุณารีเฟรช'},409)
-  const {error}=await client.from('gis_dispatch_orders').insert({[key]:b.id,actor:user.id,department:b.department,partners:[...new Set(b.partners)],instruction:b.instruction.trim(),revision:b.revision})
+  const {error}=await client.from('gis_dispatch_orders').insert({trial_stage:trial?'assigned':null,[key]:b.id,actor:user.id,department:b.department,partners:[...new Set(b.partners)],instruction:b.instruction.trim(),revision:b.revision})
   if(error)throw error
   return reply({ok:true})
  }catch(e){return staffErrorResponse(e)}
