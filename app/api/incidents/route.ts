@@ -31,7 +31,8 @@ export async function POST(request: Request) {
     const villageName = String(form.get('village_name') || '').trim();
     const riskType = String(form.get('risk_type') || '').trim();
     const severityLevel = Number(form.get('severity_level'));
-    const description = String(form.get('description') || '').trim();
+    const note = String(form.get('description') || '').trim();
+    const description = note.length >= 5 ? note : [riskType, villageName, note].filter(Boolean).join(' · ');
     const reporterName = String(form.get('reporter_name') || '').trim() || 'ไม่ระบุชื่อ';
     const reporterRole = String(form.get('reporter_role') || '').trim();
     const latitude = Number(form.get('latitude'));
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
       return noStore({ ok: false, error: 'หมู่บ้านหรือประเภทเหตุไม่ถูกต้อง' }, 400);
     }
     if (!Number.isInteger(severityLevel) || severityLevel < 1 || severityLevel > 5) return noStore({ ok: false, error: 'ระดับความรุนแรงไม่ถูกต้อง' }, 400);
-    if (description.length < 5 || description.length > 2000 || reporterName.length > 120 || !REPORTER_ROLES.has(reporterRole)) {
+    if (description.length > 2000 || reporterName.length > 120 || !REPORTER_ROLES.has(reporterRole)) {
       return noStore({ ok: false, error: 'รายละเอียดหรือข้อมูลผู้แจ้งไม่ถูกต้อง' }, 400);
     }
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < 17.9 || latitude > 18.4 || longitude < 98.1 || longitude > 98.6) {

@@ -12,6 +12,7 @@ import {
   parseIncidentAiResult,
   type IncidentAiResult
 } from '@/lib/incident-ai';
+import {options,labels,toggle,summary} from '@/lib/report-details'
 import TopicPicker from './TopicPicker';
 
 const SEVERITY_OPTIONS = [
@@ -427,13 +428,15 @@ export default function ReportPage() {
     setFormData(prev => ({ ...prev, severity_level: level }));
   };
 
-  const descriptionLength = formData.description.trim().length;
+  const [picked,setPicked]=useState<string[]>([])
+  const [expanded,expand]=useState(false)
+  useEffect(()=>{setPicked([])},[formData.risk_type])
+  const details=summary(formData.risk_type,picked)
   const validationItems = [
     { id: 'location-section', label: 'ปักหมุดตำแหน่ง', valid: Boolean(position) },
     { id: 'image-section', label: 'แนบรูปภาพ', valid: Boolean(selectedFile) },
     { id: 'village-name', label: 'เลือกหมู่บ้าน', valid: Boolean(formData.village_name) },
     { id: 'report-topic', label: 'เลือกประเภทเหตุหรือปัญหา', valid: Boolean(formData.risk_type) },
-    { id: 'description', label: 'รายละเอียดอย่างน้อย 10 ตัวอักษร', valid: descriptionLength >= 10 },
     { id: 'privacy-notice', label: 'รับทราบประกาศความเป็นส่วนตัว', valid: privacyAcknowledged }
   ];
   const completedRequired = validationItems.filter(item => item.valid).length;
@@ -624,7 +627,7 @@ export default function ReportPage() {
       submission.set('village_name', formData.village_name);
       submission.set('risk_type', formData.risk_type);
       submission.set('severity_level', String(formData.severity_level));
-      submission.set('description', formData.description);
+      submission.set('description', [details,formData.description.trim()].filter(Boolean).join('\n'));
       submission.set('reporter_name', formData.reporter_name || 'ไม่ระบุชื่อ');
       submission.set('reporter_role', formData.reporter_role);
       submission.set('latitude', String(position.lat));
@@ -686,7 +689,7 @@ export default function ReportPage() {
         if (result.isConfirmed) {
           window.location.href = '/';
         } else {
-          setFormData({ ...formData, risk_type: '', description: '', reporter_name: '' });
+          setPicked([]);expand(false);setFormData({ ...formData, risk_type: '', description: '', reporter_name: '' });
           setPosition(null);
           setGpsAccuracy(null);
           setSelectedFile(null); 
@@ -979,7 +982,7 @@ export default function ReportPage() {
               {submitAttempted && !formData.village_name && <p className="mt-1 text-[11px] font-bold text-rose-600" role="alert">กรุณาเลือกหมู่บ้าน</p>}
             </div>
 
-            <TopicPicker value={formData.risk_type} choose={risk_type=>setFormData(prev=>({...prev,risk_type}))}/>
+            <TopicPicker value={formData.risk_type} choose={risk_type=>setFormData(prev=>({...prev,risk_type,description:prev.risk_type!==risk_type&&prev.description===aiResult?.description?'':prev.description}))}/>
           </div>
 
           {/* 🌡️ 4. ระดับความรุนแรง */}
@@ -1000,13 +1003,22 @@ export default function ReportPage() {
 
           {/* 📝 5. รายละเอียด */}
           <div>
-            <label className="text-[13px] font-bold text-slate-700 mb-1.5 flex items-center">รายละเอียดเหตุการณ์ <span className="text-rose-500 ml-1">*</span></label>
-            <textarea id="description" name="description" value={formData.description} onChange={handleInputChange} rows={4} maxLength={1000} aria-invalid={submitAttempted && descriptionLength < 10} aria-describedby="description-help description-count" placeholder="เช่น ก่อนถึงวัด 100 เมตร มีต้นไม้ล้มขวางถนน รถผ่านไม่ได้ ต้องการเจ้าหน้าที่ตัดต้นไม้" className={`w-full border bg-white rounded-xl p-3.5 text-[13px] text-slate-700 shadow-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none transition-all ${submitAttempted && descriptionLength < 10 ? 'border-rose-400' : 'border-slate-200'}`}></textarea>
-            <div className="mt-1 flex items-start justify-between gap-3 text-[10px]">
-              <p id="description-help" className="leading-relaxed text-slate-500">ระบุจุดสังเกต ผลกระทบ และความช่วยเหลือที่ต้องการ</p>
-              <span id="description-count" className={`shrink-0 font-bold ${descriptionLength >= 10 ? 'text-emerald-600' : 'text-slate-400'}`}>{descriptionLength}/1000</span>
-            </div>
-            {submitAttempted && descriptionLength < 10 && <p className="mt-1 text-[11px] font-bold text-rose-600" role="alert">กรุณาระบุรายละเอียดอย่างน้อย 10 ตัวอักษร</p>}
+            <h2 className="text-sm font-bold text-slate-800">รายละเอียดเหตุการณ์ <span className="font-normal text-slate-500">(ไม่บังคับ)</span></h2>
+            <p className="mt-1 text-xs text-slate-500">{formData.risk_type?'เลือกได้หลายข้อ แตะซ้ำเพื่อยกเลิก':'เลือกประเภทปัญหาด้านบนเพื่อดูตัวเลือก'}</p>
+            {options[formData.risk_type]?.map((group,i)=><fieldset key={i} className="mt-4">
+              <legend className="mb-2 text-xs font-bold text-slate-700">{labels[i]}</legend>
+              <div className="flex flex-wrap gap-2">{group.map(item=>{
+                const active=picked.includes(item)
+                return <button type="button" key={item} aria-pressed={active} onClick={()=>setPicked(prev=>toggle(prev,item))}
+                  className={'min-h-11 rounded-full border px-3 py-2 text-[13px] font-semibold '+(active?'bg-teal-800 border-teal-800 text-white':'bg-white border-slate-300 text-slate-700')}>{active?'✓ ':''}{item}</button>
+              })}</div>
+            </fieldset>)}
+            <details className="mt-4" open={expanded||!!formData.description} onToggle={e=>expand(e.currentTarget.open)}>
+              <summary className="cursor-pointer py-2 text-sm font-bold text-teal-800">เพิ่มรายละเอียดอื่น ๆ (ถ้ามี)</summary>
+              <textarea id="description" aria-label="รายละเอียดเพิ่มเติม" name="description" value={formData.description} onChange={handleInputChange} rows={3} maxLength={1000} placeholder="เช่น จุดสังเกตใกล้เคียง" className="w-full rounded-xl border border-slate-200 p-3 text-base"/>
+              <p className="text-right text-xs text-slate-500">{formData.description.length}/1000</p>
+            </details>
+            {details&&<p aria-live="polite" className="mt-3 whitespace-pre-line rounded-xl bg-teal-50 p-3 text-xs leading-6 text-teal-900">{details}</p>}
           </div>
 
           {/* Divider */}
