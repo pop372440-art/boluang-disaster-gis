@@ -164,32 +164,6 @@ export default function StaffPortal() {
     setIsLoggingIn(false);
   };
 
-  const submitAction = async (report: StaffReport) => {
-    const result = await Swal.fire({
-      title: 'รายงานผลและส่งตรวจรับ',
-      html: ['เข้าตรวจสอบพื้นที่แล้ว',...(/ไฟป่า|เผา|อัคคี/.test(report.risk_type)?['ควบคุมสถานการณ์ได้แล้ว','ระงับเหตุเรียบร้อยแล้ว']:/ถนน|สะพาน|ไฟฟ้า|ประปา/.test(report.risk_type)?['ซ่อมแซมเรียบร้อยแล้ว','เปิดใช้งานได้ตามปกติ']:['แก้ไขปัญหาเรียบร้อยแล้ว']),'ประสานหน่วยงานที่เกี่ยวข้องแล้ว','ไม่พบเหตุในพื้นที่'].map(v=>'<label style="display:block;text-align:left;padding:10px"><input type="checkbox" name="outcome" value="'+v+'"> '+v+'</label>').join('')+'<textarea id="action-details" class="swal2-textarea" placeholder="รายละเอียดเพิ่มเติม (ไม่บังคับ)"></textarea><input id="action-image-1" type="file" accept="image/jpeg,image/png,image/webp" class="swal2-file"><input id="action-image-2" type="file" accept="image/jpeg,image/png,image/webp" class="swal2-file">',
-      showCancelButton: true, confirmButtonText: 'บันทึกและส่งอนุมัติ', cancelButtonText: 'ยกเลิก',
-      preConfirm: () => {
-        const details=[...Array.from(document.querySelectorAll<HTMLInputElement>('.swal2-popup input[name=outcome]:checked')).map(x=>x.value),(document.getElementById('action-details') as HTMLTextAreaElement)?.value.trim()].filter(Boolean).join(' · ');
-        if (!details || details.length < 3) { Swal.showValidationMessage('เลือกผลการดำเนินงานหรือระบุรายละเอียด'); return false; }
-        return {
-          details,
-          image1: (document.getElementById('action-image-1') as HTMLInputElement)?.files?.[0],
-          image2: (document.getElementById('action-image-2') as HTMLInputElement)?.files?.[0],
-        };
-      },
-    });
-    if (!result.value) return;
-    const form = new FormData(); form.set('details', result.value.details);
-    try {
-    if (result.value.image1) form.set('image1', await compressImage(result.value.image1));
-    if (result.value.image2) form.set('image2', await compressImage(result.value.image2));
-      await apiFetch(`/api/staff/reports/${report.id}/action`, { method: 'POST', body: form });
-      await Swal.fire({ icon: 'success', title: 'ส่งให้ผู้อนุมัติแล้ว', text: 'รายการยังไม่ถูกปิดจนกว่าผู้มีสิทธิ์จะอนุมัติ' });
-      void loadData();
-    } catch (error) { Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: error instanceof Error ? error.message : 'กรุณาลองใหม่' }); }
-  };
-
   const decideClosure = async (report: StaffReport, decision: 'approve' | 'reject') => {
     const result = await Swal.fire({
       icon: decision === 'approve' ? 'question' : 'warning',
@@ -287,7 +261,7 @@ export default function StaffPortal() {
         {!loadingData && activeTab === 'audit' ? <AuditTable events={auditEvents} /> : null}
         {!loadingData && activeTab === 'users' ? <UsersTable assign={async(user,department)=>{try{await apiFetch('/api/staff/users',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:user.user_id,department})});void loadData()}catch{void Swal.fire('บันทึกสังกัดไม่ได้')}}} users={staffUsers} currentUserId={staff.id} onChange={updateStaffRole} /> : null}
         {!loadingData && activeTab === 'environment_alerts' ? <EnvironmentAlerts events={environmentAlerts} role={staff.role} lineDeliveryConfigured={lineDeliveryConfigured} onDecision={decideEnvironmentAlert} onRetry={retryEnvironmentAlert} /> : null}
-        {!loadingData && !['environment_alerts', 'audit', 'users'].includes(activeTab) ? <DispatchBoard reload={()=>void loadData()} key={staff.id+':'+staff.role+':'+activeTab} reports={reports} role={staff.role} active={activeTab==='active'} call={apiFetch} render={(report,assigned)=><ReportCard assigned={assigned} report={report} role={staff.role} onAction={submitAction} onDecision={decideClosure}/>}/> : null}
+        {!loadingData && !['environment_alerts', 'audit', 'users'].includes(activeTab) ? <DispatchBoard reload={()=>void loadData()} key={staff.id+':'+staff.role+':'+activeTab} reports={reports} role={staff.role} active={activeTab==='active'} call={apiFetch} render={(report,assigned)=><ReportCard assigned={assigned} report={report} role={staff.role} onDecision={decideClosure}/>}/> : null}
       </main>
     </div>
   );
@@ -295,9 +269,9 @@ export default function StaffPortal() {
 
 function AccessMessage({ message, onLogout }: { message: string; onLogout: () => void }) { return <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-white"><div className="max-w-md rounded-2xl border border-rose-800 bg-slate-900 p-7 text-center"><h1 className="text-xl font-black">ไม่สามารถเข้า ระบบบริหารจัดการสาธารณภัย</h1><p className="mt-3 text-sm text-rose-200">{message}</p><button onClick={onLogout} className="mt-5 rounded-xl bg-slate-700 px-4 py-2 font-bold">ออกจากระบบ</button></div></div>; }
 
-function ReportCard({ report, role, onAction, onDecision,assigned }: {assigned?:boolean; report: StaffReport; role: StaffRole; onAction: (report: StaffReport) => void; onDecision: (report: StaffReport, decision: 'approve' | 'reject') => void }) {
+function ReportCard({ report, role, onDecision,assigned }: {assigned?:boolean; report: StaffReport; role: StaffRole; onDecision: (report: StaffReport, decision: 'approve' | 'reject') => void }) {
   const images = [report.beforeImageUrl, report.resultImageUrl, report.resultImageUrl2].map((src,slot)=>({src,slot})).filter(x=>!!x.src);
-  return <article className="rounded-2xl border border-slate-700 bg-slate-900 p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-slate-500">{new Date(report.created_at).toLocaleString('th-TH')} · {report.village_name}</p><h2 className="mt-1 text-lg font-extrabold">{report.risk_type}</h2><p className="mt-1 text-sm text-slate-300">ระดับ {report.severity_level ?? '-'}</p></div><span className="rounded-full border border-sky-700 bg-sky-950 px-3 py-1 text-xs font-bold text-sky-200">{report.workflow_state==='received'?(assigned?'รอเริ่มงาน':'รอสั่งการ'):report.workflow_state==='pending_approval'?'รอตรวจรับ':report.workflow_state==='closed'?'ปิดงานแล้ว':'กำลังดำเนินการ'}</span></div><p className="mt-4 rounded-xl bg-slate-950 p-4 text-sm leading-6 text-slate-200">{report.description || 'ไม่มีรายละเอียด'}</p><details open={report.workflow_state==="pending_approval"}><summary className="cursor-pointer py-3 font-bold text-sky-200">ดูรายละเอียด ภาพ และแผนที่</summary><p className="mt-3 text-xs text-slate-400">ผู้แจ้ง: {report.reporter_name || 'ไม่ระบุ'} ({report.reporter_role || '-'})</p><div className="mt-4 grid gap-4 rounded-xl border border-slate-700 bg-slate-950 p-3 md:grid-cols-2"><div><h3 className="mb-2 font-bold">ภาพเหตุการณ์</h3><div className="flex flex-wrap gap-3">{images.length?images.map(({src,slot},index)=><a key={slot} href={src!} target="_blank" rel="noreferrer" className="text-sm text-sky-200"><PreviewPhoto id={report.id} slot={slot} index={index}/>{slot?'ผลดำเนินงาน '+slot:'เมื่อรับแจ้ง'} ↗</a>):'ไม่มีภาพแนบ'}</div></div><FieldMap key={report.id} lat={Number(report.latitude)} lng={Number(report.longitude)} title={report.risk_type+' · '+report.village_name} level={Number(report.severity_level)} active={report.workflow_state!=='closed'}/></div>{report.actions?.length ? <div className="mt-4 border-t border-slate-700 pt-4"><h3 className="text-sm font-bold">ลำดับการดำเนินงาน</h3><ul className="mt-2 space-y-2">{report.actions.map(action => <li key={action.id} className="rounded-lg bg-slate-950 p-3 text-xs leading-5 text-slate-300"><strong>{ACTION_LABELS[action.action_kind] || action.action_kind}</strong> · {ROLE_LABELS[action.actor_role]} · {new Date(action.created_at).toLocaleString('th-TH')}<br />{action.details}<div className="flex flex-wrap gap-3">{action.imageUrls?.map((url,n)=>url?<a className="py-2 text-base text-sky-300 underline" key={n} href={url} target="_blank" rel="noreferrer">ดูภาพขั้นตอนนี้ {n+1}</a>:null)}</div></li>)}</ul></div> : null}</details><div className="flex flex-wrap gap-2">{canOperate(role) && assigned && report.workflow_state==='in_progress' ? <button onClick={() => onAction(report)} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold">บันทึกผลและส่งอนุมัติ</button> : null}{canApprove(role) && report.workflow_state === 'pending_approval' ? <><button onClick={() => onDecision(report, 'approve')} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold">อนุมัติปิดเหตุ</button><button onClick={() => onDecision(report, 'reject')} className="rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold">ส่งกลับ</button></> : null}{role === 'viewer' ? <span className="text-xs text-slate-500">สิทธิ์ดูข้อมูลเท่านั้น</span> : null}</div></article>;
+  return <article className="rounded-2xl border border-slate-700 bg-slate-900 p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-slate-500">{new Date(report.created_at).toLocaleString('th-TH')} · {report.village_name}</p><h2 className="mt-1 text-lg font-extrabold">{report.risk_type}</h2><p className="mt-1 text-sm text-slate-300">ระดับ {report.severity_level ?? '-'}</p></div><span className="rounded-full border border-sky-700 bg-sky-950 px-3 py-1 text-xs font-bold text-sky-200">{report.workflow_state==='received'?(assigned?'รอเริ่มงาน':'รอสั่งการ'):report.workflow_state==='pending_approval'?'รอตรวจรับ':report.workflow_state==='closed'?'ปิดงานแล้ว':'กำลังดำเนินการ'}</span></div><p className="mt-4 rounded-xl bg-slate-950 p-4 text-sm leading-6 text-slate-200">{report.description || 'ไม่มีรายละเอียด'}</p><details open={report.workflow_state==="pending_approval"}><summary className="cursor-pointer py-3 font-bold text-sky-200">ดูรายละเอียด ภาพ และแผนที่</summary><p className="mt-3 text-xs text-slate-400">ผู้แจ้ง: {report.reporter_name || 'ไม่ระบุ'} ({report.reporter_role || '-'})</p><div className="mt-4 grid gap-4 rounded-xl border border-slate-700 bg-slate-950 p-3 md:grid-cols-2"><div><h3 className="mb-2 font-bold">ภาพเหตุการณ์</h3><div className="flex flex-wrap gap-3">{images.length?images.map(({src,slot},index)=><a key={slot} href={src!} target="_blank" rel="noreferrer" className="text-sm text-sky-200"><PreviewPhoto id={report.id} slot={slot} index={index}/>{slot?'ผลดำเนินงาน '+slot:'เมื่อรับแจ้ง'} ↗</a>):'ไม่มีภาพแนบ'}</div></div><FieldMap key={report.id} lat={Number(report.latitude)} lng={Number(report.longitude)} title={report.risk_type+' · '+report.village_name} level={Number(report.severity_level)} active={report.workflow_state!=='closed'}/></div>{report.actions?.length ? <div className="mt-4 border-t border-slate-700 pt-4"><h3 className="text-sm font-bold">ลำดับการดำเนินงาน</h3><ul className="mt-2 space-y-2">{report.actions.map(action => <li key={action.id} className="rounded-lg bg-slate-950 p-3 text-xs leading-5 text-slate-300"><strong>{ACTION_LABELS[action.action_kind] || action.action_kind}</strong> · {ROLE_LABELS[action.actor_role]} · {new Date(action.created_at).toLocaleString('th-TH')}<br />{action.details}<div className="flex flex-wrap gap-3">{action.imageUrls?.map((url,n)=>url?<a className="py-2 text-base text-sky-300 underline" key={n} href={url} target="_blank" rel="noreferrer">ดูภาพขั้นตอนนี้ {n+1}</a>:null)}</div></li>)}</ul></div> : null}</details><div className="flex flex-wrap gap-2">{canApprove(role) && report.workflow_state === 'pending_approval' ? <><button onClick={() => onDecision(report, 'approve')} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold">อนุมัติปิดเหตุ</button><button onClick={() => onDecision(report, 'reject')} className="rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold">ส่งกลับ</button></> : null}{role === 'viewer' ? <span className="text-xs text-slate-500">สิทธิ์ดูข้อมูลเท่านั้น</span> : null}</div></article>;
 }
 
 function EnvironmentAlerts({ events, role, lineDeliveryConfigured, onDecision, onRetry }: { events: EnvironmentAlert[]; role: StaffRole; lineDeliveryConfigured: boolean | null; onDecision: (event: EnvironmentAlert, decision: 'approve' | 'reject') => void; onRetry: (event: EnvironmentAlert) => void }) {
@@ -434,23 +408,14 @@ function DispatchBoard({reports,role,active,call,render,reload}:{reload:()=>void
  {trial?<div className="space-y-2 p-3"><b>นายทดสอบ · {r.reporter_role}</b><p>{r.risk_type} · {r.village_name} · ระดับ {r.severity_level}</p><p className="whitespace-pre-wrap break-words">{r.description}</p></div>:render(r as StaffReport,!!last)}
  <p className="my-3 font-bold text-teal-200">{last?'มอบหมายแล้ว · '+[last.department,...last.partners].join(' + '):'หน่วยงานที่แนะนำ · '+suggest(r.risk_type)}</p>
  {last&&<><p className="whitespace-pre-wrap break-words">{last.instruction}</p><details><summary className="cursor-pointer py-2">รายละเอียดคำสั่ง ({history.length})</summary>{history.map(x=><p className="break-words py-1" key={x.revision}>{new Date(x.created_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} · {[x.department,...x.partners].join(' + ')} · {trial?stages[x.trial_stage||'assigned']:''} {x.instruction}</p>)}</details></>}
- {trial&&last&&<div className="my-3 space-y-3"><strong>ทดสอบ · {stages[last.trial_stage||'assigned']}</strong>
+ {trial&&last&&last.trial_stage==="pending"&&<div className="my-3 space-y-3"><strong>ทดสอบ · {stages[last.trial_stage||'assigned']}</strong>
  {transitions(last.trial_stage||'assigned').filter(stage=>['closed','returned'].includes(stage)?canApprove(role):role!=='viewer').map(stage=><button className="block rounded-lg bg-teal-700 p-3" key={stage} onClick={async()=>{
  if(stage==='working'){await submit({action:'stage',id:r.id,stage,note:'เริ่มดำเนินการ',revision:last.revision+1});return}
  const result=await Swal.fire({title:'จำลอง · '+stages[stage],input:'textarea',inputPlaceholder:'ระบุผลดำเนินการหรือเหตุผล',inputAttributes:{maxlength:'500'},showCancelButton:true,confirmButtonText:'ยืนยัน',cancelButtonText:'ยกเลิก',inputValidator:v=>v.trim()?undefined:'กรุณาระบุรายละเอียด'})
  if(result.isConfirmed)await submit({action:'stage',id:r.id,stage,note:result.value,revision:last.revision+1})
  }}>{stage==='closed'?'อนุมัติปิดงาน':stage==='pending'?'รายงานผลและส่งตรวจรับ':stage==='working'?'เริ่มดำเนินการ':stages[stage]}</button>)}</div>}
- {active&&canApprove(role)&&(!trial||!['closed','pending'].includes(last?.trial_stage||''))&&<details key={last?.revision||0} open={!last}><summary className="cursor-pointer rounded-lg bg-teal-800 p-3">{trial?'จำลองการสั่งการ':last?'เปลี่ยนการมอบหมาย':'รับเรื่องและมอบหมาย'}</summary>
- <form className="space-y-3 py-3" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget),department=data.get('department');void submit({action:'assign',id:r.id,department,partners:data.getAll('partner').filter(x=>x!==department),instruction:String(data.get('instruction')||'').trim()||'ตรวจสอบและดำเนินการตามภารกิจ',revision:(last?.revision??0)+1})}}>
- <label>หน่วยงานหลัก<select required name="department" className="block w-full rounded-lg bg-white p-3 text-black" defaultValue={last?.department||(departments.includes(suggest(r.risk_type))?suggest(r.risk_type):'')}><option value="">เลือกหน่วยงาน</option>{departments.map(k=><option key={k}>{k}</option>)}</select></label>
- <details open={!last&&/ขอรถดับเพลิง|ขอให้ระงับเหตุ/.test(r.description||"")}><summary className="cursor-pointer py-2">หน่วยงานร่วมและคำสั่งเพิ่มเติม</summary><fieldset><legend>หน่วยงานร่วม</legend>{departments.map(k=><label className="inline-block p-2" key={k}><input type="checkbox" name="partner" value={k} defaultChecked={last?last.partners.includes(k):k==='งานป้องกันฯ'&&/ขอรถดับเพลิง|ขอให้ระงับเหตุ/.test(r.description||'')}/> {k}</label>)}</fieldset>
- <textarea className="block w-full rounded-lg p-3 text-black bg-white" name="instruction" maxLength={500} placeholder="คำสั่งเพิ่มเติม (ไม่บังคับ)"/></details>
- <button className="rounded-lg bg-teal-700 p-3">{trial?'บันทึกคำสั่งทดสอบ':'รับเรื่องและมอบหมาย'}</button></form></details>}
- {!trial&&active&&last&&(r as StaffReport).workflow_state==='received'&&canOperate(role)&&<button className="my-3 w-full rounded-xl bg-teal-700 p-4 font-bold" onClick={async e=>{
- const button=e.currentTarget;button.disabled=true
- try{const result=await call('/api/staff/reports/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:r.id,revision:last.revision})});reload();if(result.warning)void Swal.fire(result.warning)}catch(err){void Swal.fire(err instanceof Error?err.message:'เริ่มงานไม่ได้')}finally{button.disabled=false}
- }}>ดำเนินการ</button>}
- <Progress id={r.id} trial={trial} call={call} edit={role!=='viewer'&&!!last&&(trial?last.trial_stage==='working':(r as StaffReport).workflow_state==='in_progress')}/>
+ {active&&canOperate(role)&&<Actions key={r.id+last?.revision} r={r} last={last} state={trial?last?.trial_stage||'received':(r as StaffReport).workflow_state} approve={canApprove(role)} trial={trial} call={call} done={()=>trial?refresh(v=>v+1):reload()}/>}
+ <Progress id={r.id} trial={trial} call={call} edit={false}/>
  {trial&&role==='admin'&&<button className="mt-3 text-rose-300" onClick={()=>{if(confirm('ลบข้อมูลทดสอบนี้และประวัติจำลองทั้งหมดของรายการนี้?'))void submit({action:'clear',id:r.id})}}>ลบรายการทดสอบนี้</button>}
  </article>
  })}
@@ -480,4 +445,62 @@ function PreviewPhoto({id,slot,index}:{id:string;slot:number;index:number}){
    return ()=>{live=false;observer.disconnect();if(object)URL.revokeObjectURL(object)}
  },[id,slot])
  return <span ref={ref} className="grid h-24 w-24 place-items-center rounded-lg border border-slate-600 text-sm">{url?<img src={url} alt={'ภาพประกอบ '+(index+1)} className="h-24 w-24 rounded-lg object-cover"/>:'เปิดภาพ '+(index+1)}</span>
+}
+
+function Actions({r,last,state,approve,trial,call,done}:{r:Trial;last?:Order;state:string;approve:boolean;trial:boolean;call:(url:string,init:RequestInit)=>Promise<any>;done:()=>void}){
+ const [unit,setUnit]=useState(last?.department||suggest(r.risk_type))
+ const working=['working','in_progress'].includes(state)
+ if(!working&&!['received','assigned','returned'].includes(state))return null
+ const labels=['รับเรื่อง','ดำเนินการ','เสร็จสิ้น']
+ async function open(n:number){
+ const preset=['เจ้าหน้าที่รับเรื่องแล้ว และกำลังตรวจสอบเพื่อดำเนินการ','เจ้าหน้าที่กำลังดำเนินการตามคำร้องของท่าน','ดำเนินการเรียบร้อยแล้ว ขอบคุณที่แจ้งข้อมูล'][n]
+ let changed=false
+ const result=await Swal.fire({
+ titleText:(trial?'ทดสอบ · ':'')+labels[n]+' · '+r.village_name,
+ showCloseButton:true,showLoaderOnConfirm:true,allowOutsideClick:()=>!Swal.isLoading(),allowEscapeKey:()=>!Swal.isLoading(),
+ confirmButtonColor:'#0f766e',confirmButtonText:n===2?'บันทึกและส่งตรวจรับ':'บันทึกและอัปเดตสถานะ',
+ html:`<div style="text-align:left;font-size:16px;color:#173449">
+ ${n===0?'<details><summary>หน่วยงานร่วม</summary>'+departments.filter(x=>x!==unit).map(x=>'<label style="display:block;padding:8px"><input type="checkbox" name="partner" value="'+x+'" '+(last?.partners.includes(x)?'checked':'')+'> '+x+'</label>').join('')+'</details>':''}
+ <label>รายละเอียดภายใน (ไม่บังคับ)<textarea id="inside" maxlength="500" rows="3" style="width:100%;padding:12px;border:1px solid #ccd6db;border-radius:12px;margin:6px 0 14px"></textarea></label>
+ <label>ข้อความที่ผู้แจ้งเห็นผ่าน QR ${n===2?'หลังอนุมัติ':''}<textarea id="outside" maxlength="600" rows="3" style="width:100%;padding:12px;border:1px solid #ccd6db;border-radius:12px;margin:6px 0 14px">${preset}</textarea></label>
+ <label>ภาพประกอบ (ไม่เกิน 2 รูป รูปละ 5 MB)<input id="pics" multiple type="file" accept="image/jpeg,image/png,image/webp" style="width:100%;border:1px dashed #94a3b8;padding:12px;margin:8px 0 14px;border-radius:12px"></label>
+ <label><input id="share" type="checkbox"> ตรวจภาพแล้ว อนุญาตให้ผู้แจ้งดูผ่าน QR</label></div>`,
+ preConfirm:async()=>{
+ try{
+ const root=Swal.getPopup()!
+ const note=root.querySelector<HTMLTextAreaElement>('#inside')!.value.trim()
+ const pub=root.querySelector<HTMLTextAreaElement>('#outside')!.value.trim()||preset
+ const share=root.querySelector<HTMLInputElement>('#share')!.checked
+ const files=Array.from(root.querySelector<HTMLInputElement>('#pics')!.files||[])
+ if(files.length>2||files.some(x=>x.size>5242880||!['image/jpeg','image/png','image/webp'].includes(x.type)))throw Error()
+ const photos:File[]=[]
+ for(const file of files){const pic=await compressImage(file);if(pic.size>1200000)throw Error();photos.push(pic)}
+ const revision=last?.revision||0
+ const send=(body:object,path='/api/staff/dispatch')=>call(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:r.id,trial,...body})})
+ if(n===0){
+ await send({action:'assign',revision:revision+1,department:unit,partners:Array.from(root.querySelectorAll<HTMLInputElement>('input[name=partner]:checked')).map(x=>x.value),instruction:note||'ตรวจสอบและดำเนินการตามภารกิจ'})
+ changed=true
+ }else if(n===2||!working){
+ if(trial)await send({action:'stage',revision:revision+1,stage:n===2?'pending':'working',note:note||labels[n]})
+ else if(n===1)await send({revision,withNote:true},'/api/staff/reports/start')
+ else{
+ const body=new FormData();body.set('details',note||'ดำเนินการแล้ว ขอส่งตรวจรับ')
+ photos.forEach((pic,i)=>body.set('image'+(i+1),pic))
+ await call('/api/staff/reports/'+r.id+'/action',{method:'POST',body})
+ }
+ changed=true
+ }
+ const b=new FormData();b.set('id',r.id);b.set('trial',String(trial));b.set('step',['มอบหมายงาน','ระหว่างดำเนินการ','ผลรอตรวจรับ'][n]);b.set('private',n===1?note:'');b.set('public',pub)
+ if(share)b.set('publish','yes')
+ if(n!==2||trial||share)photos.forEach(p=>b.append('photo',p))
+ await call('/api/staff/progress',{method:'POST',body:b})
+ return 'ok'
+ }catch{if(changed)return 'partial';Swal.showValidationMessage('บันทึกไม่ได้ ตรวจสอบสถานะงานและขนาดภาพอีกครั้ง');return false}
+ }})
+ if(changed||result.isConfirmed){done();if(result.value==='partial'||!result.isConfirmed)void Swal.fire('สถานะเปลี่ยนแล้ว กรุณาตรวจสอบข้อความและภาพที่อาจบันทึกไม่ครบ')}
+ }
+ return <div className="my-3 flex flex-wrap gap-2">
+ {approve&&!working&&<select aria-label="หน่วยงานหลัก" className="w-full rounded-xl bg-white p-3 text-black sm:w-auto" value={unit} onChange={e=>setUnit(e.target.value)}><option value="รอจำแนก">เลือกหน่วยงาน</option>{departments.map(x=><option key={x}>{x}</option>)}</select>}
+ {labels.map((x,n)=><button key={x} disabled={![approve&&!working&&departments.includes(unit),!!last,!!last&&working][n]} onClick={()=>void open(n)} className={'min-h-12 flex-1 rounded-xl px-2 font-bold disabled:opacity-40 '+['bg-blue-100 text-blue-900','bg-amber-100 text-amber-900','bg-emerald-100 text-emerald-900'][n]}>{!n&&last?'เปลี่ยนกอง':x}</button>)}
+ </div>
 }

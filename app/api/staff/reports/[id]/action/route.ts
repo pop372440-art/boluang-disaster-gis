@@ -39,7 +39,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
       if (!extension || value.size > MAX_IMAGE_BYTES) {
         return Response.json({ ok: false, error: 'รองรับเฉพาะ JPG, PNG หรือ WebP ขนาดไม่เกิน 10 MB' }, { status: 400 });
       }
-      const path = `staff-results/${params.id}/${randomUUID()}.${extension}`;
+      const path = `staff-results/${params.id}/internal-${randomUUID()}.${extension}`;
       const { error: uploadError } = await staff.client.storage.from('disaster_images').upload(path, value, { contentType: value.type, upsert: false });
       if (uploadError) throw uploadError;
       uploadedPaths.push(path);

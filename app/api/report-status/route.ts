@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
 
   const [before, after] = await Promise.all([
     signedImageUrl(client, data.image_url),
-    signedImageUrl(client, data.resolved_image_url),
+    String(data.resolved_image_url).includes('/internal-')?null:signedImageUrl(client, data.resolved_image_url),
   ]);
   const hasSignedImage = Boolean(before || after);
   const report = toPublicReportStatus(data as ReportStatusRow, {
