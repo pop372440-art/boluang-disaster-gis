@@ -13,6 +13,7 @@ import {
   type IncidentAiResult
 } from '@/lib/incident-ai';
 import {options,labels,toggle,summary} from '@/lib/report-details'
+import {isTrial} from '@/lib/gis-dispatch'
 import TopicPicker from './TopicPicker';
 
 const SEVERITY_OPTIONS = [
@@ -635,7 +636,11 @@ export default function ReportPage() {
       submission.set('image', selectedFile);
 
       const response = await fetch('/api/incidents', { method: 'POST', body: submission });
-      const result = await response.json().catch(() => ({})) as { trackingToken?: string; error?: string };
+      const result = await response.json().catch(() => ({})) as { trial?:boolean; trackingToken?: string; error?: string };
+      if(response.ok&&result.trial){
+        await Swal.fire({icon:'success',title:'บันทึกข้อมูลทดสอบแล้ว',text:'ดูได้ที่หน้าเจ้าหน้าที่ › ข้อมูลทดสอบ ไม่มีการส่ง LINE เก็บภาพ หรือสร้างภารกิจจริง'})
+        return
+      }
       if (!response.ok || !result.trackingToken) throw new Error(result.error || 'ส่งข้อมูลไม่สำเร็จ');
       const trackingCode = result.trackingToken;
 
@@ -1032,6 +1037,7 @@ export default function ReportPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1.5">ชื่อ-สกุล (ไม่บังคับ)</label>
+              {isTrial(formData.reporter_name)&&<p className="rounded-lg bg-amber-100 p-2 text-sm text-amber-950">ข้อมูลทดสอบ · ไม่ส่ง LINE และไม่เก็บภาพ</p>}
               <input type="text" name="reporter_name" value={formData.reporter_name} onChange={handleInputChange} placeholder="ระบุชื่อ..." className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 text-[13px] text-slate-700 outline-none focus:border-indigo-400 focus:bg-white transition-all" />
             </div>
             <div>

@@ -1,4 +1,5 @@
 'use client';
+import {departments,suggest,type Order} from '@/lib/gis-dispatch'
 import {Register} from '../executive/FireBrief'
 import Devices from './Devices'
 
@@ -259,7 +260,7 @@ export default function StaffPortal() {
         {!loadingData && activeTab === 'audit' ? <AuditTable events={auditEvents} /> : null}
         {!loadingData && activeTab === 'users' ? <UsersTable users={staffUsers} currentUserId={staff.id} onChange={updateStaffRole} /> : null}
         {!loadingData && activeTab === 'environment_alerts' ? <EnvironmentAlerts events={environmentAlerts} role={staff.role} lineDeliveryConfigured={lineDeliveryConfigured} onDecision={decideEnvironmentAlert} onRetry={retryEnvironmentAlert} /> : null}
-        {!loadingData && !['environment_alerts', 'audit', 'users'].includes(activeTab) ? <section className="space-y-4" aria-label="รายการแจ้งเหตุ">{reports.length ? reports.map(report => <ReportCard key={report.id} report={report} role={staff.role} onAction={submitAction} onDecision={decideClosure} />) : <p className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center text-slate-400">ไม่พบรายการในสถานะนี้</p>}</section> : null}
+        {!loadingData && !['environment_alerts', 'audit', 'users'].includes(activeTab) ? <DispatchBoard key={activeTab} reports={reports} role={staff.role} active={activeTab==='active'} call={apiFetch} render={report=><ReportCard report={report} role={staff.role} onAction={submitAction} onDecision={decideClosure}/>}/> : null}
       </main>
     </div>
   );
@@ -367,4 +368,55 @@ function VipLink({call}:{call:(url:string,init:RequestInit)=>Promise<{status:str
  <p aria-live="polite">{info?.status}</p>
  {info?.code&&<button className="my-2 break-all rounded-lg bg-teal-50 p-3 text-left" onClick={async()=>{try{await navigator.clipboard.writeText(info.code!);set({...info,status:'คัดลอกแล้ว ส่งเฉพาะในกลุ่ม VIP แล้วกดตรวจสอบอีกครั้ง'})}catch{set({...info,status:'กรุณาคัดลอกรหัสด้วยตนเอง'})}}}>คัดลอกรหัส · {info.code}</button>}
  </details>
+}
+
+type Trial=Pick<StaffReport,'id'|'village_name'|'description'|'reporter_role'|'created_at'|'severity_level'|'risk_type'>
+function DispatchBoard({reports,role,active,call,render}:{reports:StaffReport[],role:StaffRole,active:boolean,call:(url:string,init:RequestInit)=>Promise<any>,render:(r:StaffReport)=>React.ReactNode}){
+ const [trial,mode]=useState(false),[filter,select]=useState('ทั้งหมด'),[tests,setTests]=useState<Trial[]>([])
+ const [orders,setOrders]=useState<Record<string,Order[]>>({}),[version,refresh]=useState(0),[busy,wait]=useState(true),[error,fail]=useState('')
+ useEffect(()=>{
+  let live=true
+  wait(true);fail('');setOrders({})
+  call('/api/staff/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list',trial,ids:reports.map(r=>r.id)})}).then(res=>{
+   if(!live)return
+   const map:Record<string,Order[]>={}
+   for(const x of res.orders)(map[x.trial_id||x.report_id]??=[]).push(x)
+   setOrders(map);setTests(res.tests)
+  }).catch(()=>{if(live)fail('โหลดข้อมูลสั่งการไม่ได้ กรุณารีเฟรช')}).finally(()=>{if(live)wait(false)})
+  return ()=>{live=false}
+ },[trial,version,reports,call])
+ async function submit(body:Record<string,unknown>){
+  try{await call('/api/staff/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,trial})});select('ทั้งหมด');refresh(v=>v+1)}
+  catch(e){await Swal.fire({icon:'error',text:e instanceof Error?e.message:'บันทึกไม่ได้'})}
+ }
+ const all:Trial[]=trial?tests:reports
+ function match(r:Trial,k:string){
+  const last=orders[r.id]?.[0]
+  return k==='ทั้งหมด'||(k==='รอสั่งการ'&&!last)||(last?last.department===k||last.partners.includes(k):suggest(r.risk_type)===k)
+ }
+ const shown=all.filter(r=>match(r,filter))
+ return <section aria-label="รายการแจ้งเหตุ" className="space-y-4">
+ {active&&<button type="button" className="rounded-xl bg-amber-100 p-3 font-bold text-amber-950" onClick={()=>{wait(true);mode(!trial);select('ทั้งหมด')}}>{trial?'กลับไปงานจริง':'ข้อมูลทดสอบ'}</button>}
+ {trial&&<p className="rounded-xl bg-amber-300 p-3 font-bold text-black">ข้อมูลทดสอบ · ห้ามออกปฏิบัติการ · ไม่ส่ง LINE</p>}
+ {busy?<p>กำลังโหลด…</p>:error?<><p>{error}</p>{!trial&&reports.map(r=><div key={r.id}>{render(r)}</div>)}</>:<>
+ <div className="flex flex-wrap gap-2">{['ทั้งหมด',...(active?['รอสั่งการ']:[]),...departments,'รอจำแนก'].map(k=><button key={k} aria-pressed={filter===k} onClick={()=>select(k)} className={'rounded-xl border border-slate-600 px-3 py-2 text-sm '+(filter===k?'bg-teal-700':'bg-slate-800')}>{k} · {all.filter(r=>match(r,k)).length}</button>)}</div>
+ <p className="text-xs text-slate-300">จำนวนในรายการที่โหลดของแท็บนี้ รวมงานร่วมและงานที่ระบบแนะนำ {trial?'(ล่าสุด 100 เรื่อง)':'(สูงสุด 500 เรื่อง)'}</p>
+ {!shown.length&&<p>ไม่พบรายการ</p>}
+ {shown.map(r=>{
+ const history=orders[r.id]||[],last=history[0]
+ return <article key={r.id} className="rounded-2xl border border-slate-600 bg-slate-900 p-3">
+ {trial?<div className="space-y-2 p-3"><b>นายทดสอบ · {r.reporter_role}</b><p>{r.risk_type} · {r.village_name} · ระดับ {r.severity_level}</p><p className="whitespace-pre-wrap break-words">{r.description}</p></div>:render(r as StaffReport)}
+ <p className="my-3 font-bold text-teal-200">{last?'มอบหมายแล้ว · '+[last.department,...last.partners].join(' + '):'หน่วยงานที่แนะนำ · '+suggest(r.risk_type)}</p>
+ {last&&<><p className="whitespace-pre-wrap break-words">{last.instruction}</p><details><summary className="cursor-pointer py-2">ประวัติคำสั่ง ({history.length})</summary>{history.map(x=><p className="break-words py-1" key={x.revision}>{new Date(x.created_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} · {[x.department,...x.partners].join(' + ')} · {x.instruction}</p>)}</details></>}
+ {active&&canApprove(role)&&<details><summary className="cursor-pointer rounded-lg bg-teal-800 p-3">{trial?'จำลองการสั่งการ':last?'เปลี่ยนการมอบหมาย':'สั่งการและมอบหมาย'}</summary>
+ <form className="space-y-3 py-3" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget),department=data.get('department');void submit({action:'assign',id:r.id,department,partners:data.getAll('partner').filter(x=>x!==department),instruction:data.get('instruction'),revision:(last?.revision??0)+1})}}>
+ <label>หน่วยงานหลัก<select required name="department" className="block w-full rounded-lg bg-white p-3 text-black" defaultValue={last?.department||(departments.includes(suggest(r.risk_type))?suggest(r.risk_type):'')}><option value="">เลือกหน่วยงาน</option>{departments.map(k=><option key={k}>{k}</option>)}</select></label>
+ <fieldset><legend>หน่วยงานร่วม</legend>{departments.map(k=><label className="inline-block p-2" key={k}><input type="checkbox" name="partner" value={k} defaultChecked={last?.partners.includes(k)}/> {k}</label>)}</fieldset>
+ <textarea className="block w-full rounded-lg p-3 text-black bg-white" name="instruction" required maxLength={500} placeholder="ระบุคำสั่งหรือแนวทางดำเนินงาน"/>
+ <button className="rounded-lg bg-teal-700 p-3">{trial?'บันทึกคำสั่งทดสอบ':'ยืนยันมอบหมาย'}</button></form></details>}
+ {trial&&role==='admin'&&<button className="mt-3 text-rose-300" onClick={()=>{if(confirm('ลบข้อมูลทดสอบนี้และประวัติจำลองทั้งหมดของรายการนี้?'))void submit({action:'clear',id:r.id})}}>ลบรายการทดสอบนี้</button>}
+ </article>
+ })}
+ </>}
+ </section>
 }

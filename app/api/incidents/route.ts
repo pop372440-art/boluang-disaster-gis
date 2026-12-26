@@ -1,3 +1,4 @@
+import {isTrial} from '@/lib/gis-dispatch'
 import { randomBytes, randomUUID } from 'node:crypto';
 import { INCIDENT_RISK_TYPES } from '@/lib/incident-ai';
 import { takeRateLimit } from '@/lib/report-status/rate-limit';
@@ -54,6 +55,11 @@ export async function POST(request: Request) {
     if (!extension || image.size > MAX_IMAGE_BYTES) return noStore({ ok: false, error: 'รองรับเฉพาะ JPG, PNG หรือ WebP ขนาดไม่เกิน 10 MB' }, 400);
 
     const client = staffServerClient();
+    if(isTrial(reporterName)){
+      const {error}=await client.from('gis_report_trials').insert({risk_type:riskType,village_name:villageName,reporter_role:reporterRole,severity_level:severityLevel,description})
+      if(error)throw error
+      return noStore({ok:true,trial:true},201)
+    }
     uploadedPath = `reports/${randomUUID()}.${extension}`;
     const { error: uploadError } = await client.storage.from('disaster_images').upload(uploadedPath, image, {
       contentType: image.type,
