@@ -24,9 +24,9 @@ export async function history(db:any,id:string,trial:boolean,staff=false){
  const labels:Record<string,string>={closure_request:'เสนอปิดงาน',closure_approval:'อนุมัติปิดงาน',closure_rejection:'ส่งกลับแก้ไข'}
  const expiry=Date.now()+300000
  const events=[
- ...orders.map(o=>({time:o.created_at,title:stages[o.trial_stage||'assigned'],team:[o.department,...o.partners].join(' / '),internal:o.instruction})),
- ...actions.map(a=>({time:a.created_at,title:labels[a.action_kind]||'บันทึกการดำเนินงาน',internal:a.details})),
- ...notes.filter(n=>staff||n.public_note||n.show_photo).map(n=>({time:n.created_at,title:n.step,note:n.public_note,internal:n.private_note,photo:n.has_photo&&(staff||n.show_photo)?'/api/report-status/photo?id='+n.id+'&expires='+expiry+'&sig='+signature(n.id,expiry):undefined}))
+ ...orders.map(o=>({time:o.created_at,title:stages[o.trial_stage||'assigned'],team:[o.department,...o.partners].join(' / '),internal:staff?o.instruction:undefined})),
+ ...actions.map(a=>({time:a.created_at,title:labels[a.action_kind]||'บันทึกการดำเนินงาน',internal:staff?a.details:undefined})),
+ ...notes.filter(n=>staff||n.public_note||n.show_photo).map(n=>({time:n.created_at,title:n.step,note:n.public_note,internal:staff?n.private_note:undefined,photo:n.has_photo&&(staff||n.show_photo)?'/api/report-status/photo?id='+n.id+'&expires='+expiry+'&sig='+signature(n.id,expiry):undefined}))
  ]
  return events.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time))
 }
