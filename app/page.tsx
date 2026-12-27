@@ -1634,6 +1634,22 @@ className="w-full h-full z-0"
                 <span>{item.label}</span>
               </Link>
             ))}
+            <a
+              href="https://script.google.com/macros/s/AKfycbxukUmQ7Q8Ymg697D1FaAIOIbmPKwMJM7spKmWyqpHHNFm3UkN4bPhfZvKMjxKUuNuWrQ/exec"
+              target="_blank" rel="noopener noreferrer"
+              aria-label="ติดตามโครงการก่อสร้าง กองช่าง BoLuang SmartTrack (เปิดแท็บใหม่)"
+              title="กองช่าง · BoLuang SmartTrack (เปิดแท็บใหม่)"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-bold text-blue-900 transition-colors hover:bg-blue-100 focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
+              <svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32" fill="none">
+                <rect width="32" height="32" rx="9" fill="#173D79" />
+                <path d="M6 20a10 10 0 0 1 20 0Z" fill="#FBBF24" />
+                <path d="M13 16 12 9Q16 7 20 9L19 16" fill="#FDE68A" stroke="#173D79" strokeWidth="1.5" strokeLinecap="round" />
+                <rect x="4" y="20" width="24" height="4" rx="2" fill="#FDE68A" stroke="#173D79" />
+              </svg>
+              <span>ติดตามโครงการก่อสร้าง</span>
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 13 13 3M4 3h9v9" /></svg>
+            </a>
             <button type="button" className="bl-nav-qr" onClick={() => setShowScanModal(true)} aria-haspopup="dialog">QR แบบฟอร์มแจ้งเหตุ</button>
             <span className="mx-1 h-5 w-px bg-white" aria-hidden="true" />
             <Link href="/admin" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
