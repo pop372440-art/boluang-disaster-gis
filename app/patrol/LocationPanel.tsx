@@ -16,8 +16,8 @@ import blocks from '../../public/geojson/block.json'
 const MapView=dynamic(()=>import('./PatrolMap'),{ssr:false,loading:()=><p>กำลังเปิดแผนที่…</p>})
 export const villages=villageContexts(blocks)
 type Row=Record<string,unknown>
-type Props={latest?:Patrol|null;records?:Patrol[];overview:boolean;closeOverview:()=>void;offline:boolean;board:Board;current?:Mission;update:(id?:string)=>Promise<void>;mode:string;switchMode:(m:string)=>void;selected:Target|null;pick:(t:Target)=>void;reports:()=>Promise<Row[]>;busy:boolean}
-export default function LocationPanel({latest,records,overview,closeOverview,offline,board,current,update,mode,switchMode,selected,pick,reports,busy}:Props){
+type Props={aerial:boolean;latest?:Patrol|null;records?:Patrol[];overview:boolean;closeOverview:()=>void;offline:boolean;board:Board;current?:Mission;update:(id?:string)=>Promise<void>;mode:string;switchMode:(m:string)=>void;selected:Target|null;pick:(t:Target)=>void;reports:()=>Promise<Row[]>;busy:boolean}
+export default function LocationPanel({aerial,latest,records,overview,closeOverview,offline,board,current,update,mode,switchMode,selected,pick,reports,busy}:Props){
  const dialog=useRef<HTMLDialogElement>(null)
  useEffect(()=>{
   if(!overview)return
@@ -133,7 +133,7 @@ export default function LocationPanel({latest,records,overview,closeOverview,off
  const items=citizen?calls:sat?local:[]
  const visible=items.filter(t=>!board.missions.some(m=>m.event_key===eventKey(t)&&m.mine&&!active(m)))
  const status=citizen?reportStatus:satStatus
- const hint=citizen?'เลือกเหตุจากรายการหรือแตะจุดสีน้ำเงิน':sat?'เลือกจุดจากรายการหรือแผนที่':'ใช้ GPS หรือแตะแผนที่เพื่อปักหมุด'
+ const hint=aerial?'แตะแผนที่เพื่อระบุเป้าหมายที่สำรวจ':citizen?'เลือกเหตุจากรายการหรือแตะจุดสีน้ำเงิน':sat?'เลือกจุดจากรายการหรือแผนที่':'ใช้ GPS หรือแตะแผนที่เพื่อปักหมุด'
  function age(t:Target){
   if(!t.timestamp)return ''
   const hours=Math.floor((Date.now()-t.timestamp)/3600000)
@@ -148,11 +148,11 @@ export default function LocationPanel({latest,records,overview,closeOverview,off
  </div>
  <div className="flex items-center justify-between"><h2 className="font-bold text-lg">ที่มาของภารกิจ</h2><button type="button" disabled={busy} className="min-h-10 px-2 font-semibold text-indigo-800" onClick={()=>{setLoading(false);setRefresh(v=>v+1)}}>โหลดเหตุใหม่</button></div>
  <div role="group" aria-label="ที่มาของภารกิจ" className="grid grid-cols-3 gap-2">
- {[[ 'ประชาชนแจ้งเหตุ','ประชาชน','แจ้งเหตุ'],['ลาดตระเวน','ลาดตระเวน','พบเอง'],['ดาวเทียม','ดาวเทียม','ตรวจพบ']].map(([id,line,sub])=>
+ {[[ 'ประชาชนแจ้งเหตุ','ประชาชน','แจ้งเหตุ'],['ลาดตระเวน','ลาดตระเวน','พบเอง'],['ดาวเทียม','ดาวเทียม','ตรวจพบ'],['โดรนลาดตระเวน','โดรน','ลาดตระเวน'],['คำสั่ง/ประสานหน่วยงาน','คำสั่ง /','ประสานงาน']].map(([id,line,sub])=>
  <button type="button" key={id} disabled={busy} aria-label={line+sub} aria-pressed={mode===id} onClick={()=>{
   if(mode===id)return
   seq.current++;setLoading(false);setError('');setCoords('');setNotice(null);switchMode(id)
- }} className={'rounded-xl border py-2 text-sm font-bold shadow-sm '+(mode===id?'bg-indigo-700 text-white border-indigo-700':'bg-white text-slate-800 border-slate-200')}>{line}<br/>{sub}<span className="mt-1 block text-xs">{id==='ลาดตระเวน'?'GPS':id==='ดาวเทียม'?(satStatus.includes('พร้อม')||satStatus.includes('กำลัง')?'ตรวจข้อมูล':local.length+' ในเขต'):(reportStatus.includes('จุด')?calls.length+' เหตุ':reportStatus)}</span></button>)}
+ }} className={'rounded-xl border py-2 text-sm font-bold shadow-sm '+(mode===id?'bg-indigo-700 text-white border-indigo-700':'bg-white text-slate-800 border-slate-200')}>{line}<br/>{sub}<span className="mt-1 block text-xs">{id==='ลาดตระเวน'?'GPS':id==='ดาวเทียม'?(satStatus.includes('พร้อม')||satStatus.includes('กำลัง')?'ตรวจข้อมูล':local.length+' ในเขต'):id!=='ประชาชนแจ้งเหตุ'?'ปักหมุด':(reportStatus.includes('จุด')?calls.length+' เหตุ':reportStatus)}</span></button>)}
  </div>
  {sat&&cached&&<p className="text-sm font-bold text-amber-900">ข้อมูลที่เก็บไว้ · {cached} · อาจไม่เป็นปัจจุบัน</p>}
  {citizen||sat?<div className="space-y-2 text-sm">
@@ -185,7 +185,7 @@ export default function LocationPanel({latest,records,overview,closeOverview,off
  if(pair)choose({...pair,source:mode,label:'พิกัดจากภายนอก'})
  else setError('ใส่ละติจูดและลองจิจูด เช่น 18.147371, 98.348538')
  }}>ใช้พิกัด</button></div>}
- </details></div>:<button disabled={busy||loading} type="button" onClick={gps} className="min-h-12 w-full rounded-xl bg-indigo-600 font-bold text-white shadow disabled:opacity-70">{loading?'กำลังหาตำแหน่ง…':'ใช้พิกัด GPS ปัจจุบัน'}</button>}
+ </details></div>:aerial?null:<button disabled={busy||loading} type="button" onClick={gps} className="min-h-12 w-full rounded-xl bg-indigo-600 font-bold text-white shadow disabled:opacity-70">{loading?'กำลังหาตำแหน่ง…':'ใช้พิกัด GPS ปัจจุบัน'}</button>}
  {sat&&!board.device&&<details><summary className="cursor-pointer py-2 text-sm font-semibold">ทะเบียนดาวเทียม / นำเข้า Excel</summary><Satellite zones={villages} choose={choose} selected={selected} refresh={refresh} busy={busy}/></details>}
  {selected&&<div id="chosen-target" role="status" className={'rounded-xl p-3 '+(village?'bg-teal-50 text-teal-950':'bg-amber-50 text-amber-950')}>
  <strong>{village?villageName(village):selectedBand?.inside?'ในเขต · โปรดระบุชื่อพื้นที่':selectedBand?.label}</strong>
@@ -218,3 +218,4 @@ export default function LocationPanel({latest,records,overview,closeOverview,off
  </div></div></dialog>}
  </section>
 }
+

@@ -2,6 +2,8 @@
 import {useEffect,useState,useRef} from 'react'
 import './patrol.css'
 import PatrolMenu from "./PatrolMenu"
+import Operation from './Operation'
+import {initial,parseOp} from '@/lib/staff/operation'
 import {useDraft} from "./useDraft"
 import {Activation,device,fieldHeaders,fieldData,saved,remember} from './device'
 import {assessment} from '@/lib/hotspot/boundary'
@@ -79,8 +81,9 @@ export default function PatrolPage(){
    setLatest(p)
   }catch{if(lastRequest.current===id)setSyncNote('บันทึกแล้ว แต่เปิดหมุดไม่ได้ กรุณาตรวจประวัติภารกิจ')}
  }
+ const [today,setToday]=useState<number|null>(null)
  async function load(n:number){
-  try{const d=await api('GET',undefined,'?offset='+n);setList(d.data);setRole(d.role);setCount(d.count);setOffset(n);setMsg('')}
+  try{const d=await api('GET',undefined,'?offset='+n);setToday(d.today??null);setList(d.data);setRole(d.role);setCount(d.count);setOffset(n);setMsg('')}
   catch(e){if(device()){setSyncNote('โหลดประวัติไม่ได้ · ใช้ข้อมูลบนเครื่อง');return}setRole('');lastRequest.current='';setLatest(null);setList([]);setMsg(e instanceof Error?e.message:'โหลดข้อมูลไม่ได้')}
  }
  useEffect(()=>{
@@ -95,7 +98,7 @@ export default function PatrolPage(){
    return
   }
   void load(0)
-  const sub=getBrowserSupabaseClient()?.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){lastRequest.current='';setLatest(null);setList([]);setRole('');setBoard(empty);setLeader('');setSize('1');setLocal([]);setDraftId('');setEdited(false);setSelected(null);setResult('');setObstacles('');setPhotos([]);setPrevious([]);submission.current='';setMsg('กรุณาเข้าสู่ระบบเจ้าหน้าที่');Swal.close()}})
+  const sub=getBrowserSupabaseClient()?.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){lastRequest.current='';setLatest(null);setList([]);setRole('');setBoard(empty);setLeader('');setSize('1');setLocal([]);setDraftId('');setEdited(false);setOp(initial());setSelected(null);setResult('');setObstacles('');setPhotos([]);setPrevious([]);submission.current='';setMsg('กรุณาเข้าสู่ระบบเจ้าหน้าที่');Swal.close()}})
   return ()=>sub?.data.subscription.unsubscribe()
  },[])
  useEffect(()=>{
@@ -248,7 +251,7 @@ export default function PatrolPage(){
   autosave.cancel()
   setEdited(true)
   const v=item.values
-  setDraftId(item.id);submission.current=item.id;setMode(v.source||item.target?.source||'ลาดตระเวน')
+  setOp(v.operation?JSON.parse(v.operation):initial(v.source));setDraftId(item.id);submission.current=item.id;setMode(v.source||item.target?.source||'ลาดตระเวน')
   setLat(v.lat||'');setLng(v.lng||'');setVersion(n=>n+1)
   const extra=Object.fromEntries(Object.keys(fields).slice(2).filter(k=>v[k]).map(k=>[k,v[k]]))
   setSelected(item.target?{...item.target,extra:{...item.target.extra,...extra}}:null)
@@ -264,7 +267,7 @@ export default function PatrolPage(){
   autosave.cancel();setEdited(false);setPreview(null)
   setAreaOverride(null);submission.current='';setDraftId('');setResumeId('')
   setPrevious([]);setDamage('');setResult('');setObstacles('');setAttempted(false)
-  form.reset();setMode('ลาดตระเวน');setSelected(null);setVersion(n=>n+1);setPhotos([]);setLat('');setLng('');setTime(now())
+  form.reset();setOp(initial());setMode('ลาดตระเวน');setSelected(null);setVersion(n=>n+1);setPhotos([]);setLat('');setLng('');setTime(now())
   document.querySelector('.patrol-work')?.scrollTo({top:0});window.scrollTo({top:0})
  }
  async function save(e:React.FormEvent<HTMLFormElement>){
@@ -281,6 +284,7 @@ export default function PatrolPage(){
    // Drain draft writes before replacing this ID with a confirmed offline job.
    autosave.cancel()
    await autosave.pending.current
+   try{parseOp(String(data.get('operation')),mode);if(op.ways.includes('โดรน')&&selected?.label.startsWith('GPS'))throw Error()}catch{throw Error('ตรวจวิธีปฏิบัติงาน ข้อมูลบิน หมุดเป้าหมาย และรหัสเหตุ BL-')}
    if(picked.length&&(!begin||!finish||begin>=finish||finish>now()))throw Error('ตรวจเวลาเริ่มและสิ้นสุด ต้องไม่เกินเวลาปัจจุบัน')
    const item=snapshot(form,true)
    submission.current=item.id
@@ -309,11 +313,13 @@ export default function PatrolPage(){
  }
  const [adminLink,setAdminLink]=useState('/admin')
  useEffect(()=>{const param=new URLSearchParams(location.search).has('hotspot')?'hotspot':'mapPoint';const id=new URLSearchParams(location.search).get(param);if(id&&/^[a-f0-9-]{36}$/.test(id))setAdminLink('/admin?'+param+'='+id)},[])
+ const [op,setOp]=useState(initial())
  const [mode,setMode]=useState('ลาดตระเวน')
  useEffect(()=>{if(new URLSearchParams(location.search).has("hotspot"))setMode("ดาวเทียม")},[])
  const [selected,setSelected]=useState<Target|null>(null)
  const [version,setVersion]=useState(0)
  function pick(t:Target){
+  setOp(o=>({...o,confirmed:false}))
   setAreaOverride(null)
   setResumeId('')
   const lat=t.lat.toFixed(6),lng=t.lng.toFixed(6)
@@ -355,8 +361,8 @@ export default function PatrolPage(){
   api('GET',undefined,'?roster='+teamMoo).then(d=>{if(live){setMoo(d.moo);setMembers(d.rows);setRosterNote(d.rows.length?'':'ยังไม่มีทะเบียน กรอกจำนวนคนได้')}}).catch(()=>{if(live)setRosterNote('โหลดทะเบียนไม่ได้ ใช้จำนวนคนหรือลองใหม่เมื่อออนไลน์')})
   return ()=>{live=false}
  },[working,teamMoo])
- const changed=!!(edited||selected||photos.length||result||obstacles||draftId)
- const autosave=useDraft(working?board.uid:'',changed,JSON.stringify([version,teamMoo,picked,begin,finish,leader,size,time,area,result,damage,obstacles,current?.id,mode]),photos,()=>{
+ const changed=!!(op.ways.length||op.code||edited||selected||photos.length||result||obstacles||draftId)
+ const autosave=useDraft(working?board.uid:'',changed,JSON.stringify([version,teamMoo,picked,begin,finish,leader,size,time,area,result,damage,obstacles,current?.id,mode,op]),photos,()=>{
   if(sending.current)throw Error('กำลังส่งรายงาน')
   const item=snapshot(document.getElementById('patrol-form') as HTMLFormElement,false)
   submission.current=item.id
@@ -393,7 +399,7 @@ export default function PatrolPage(){
  <div className="mx-auto max-w-6xl space-y-4 px-3 pt-4 pb-32 md:px-5">
  {working&&!changed&&latestDraft&&<button type="button" className="w-full rounded-xl border border-teal-300 bg-teal-50 p-3 text-left font-semibold text-teal-900" onClick={()=>restore(latestDraft)}>ทำต่อจากร่างล่าสุด · {latestDraft.values.area||'ยังไม่เลือกจุด'} · {latestDraft.values.time}</button>}
  {role&&role!=='viewer'?<div className="flex flex-wrap items-center justify-between gap-2">
- <div><p className="text-sm font-semibold text-teal-800">เทศบาลตำบลบ่อหลวง · 13 หมู่บ้าน</p><h1 className="text-xl font-bold">ลาดตระเวนไฟป่า หมอกควัน และฝุ่นละออง</h1></div>
+ <div><p className="text-sm font-semibold text-teal-800">เทศบาลตำบลบ่อหลวง · 13 หมู่บ้าน</p><h1 className="text-xl font-bold">ลาดตระเวนไฟป่า หมอกควัน และฝุ่นละออง</h1>{today!==null&&<p className="text-sm text-teal-800">บัญชีนี้ส่งวันนี้ {today} ภารกิจ</p>}</div>
  <a href="/patrol/training" target="_blank" rel="noopener noreferrer" className={btn}>ฝึกอบรม</a><button type="button" onClick={()=>jumpTo("history")} className="text-sm font-semibold text-teal-800 underline">ประวัติภารกิจ ({count})</button></div>:<section className="rounded-2xl bg-teal-900 p-6 text-white">
  <p className="text-sm font-semibold text-teal-100">เทศบาลตำบลบ่อหลวง · ศูนย์บัญชาการเหตุการณ์อำเภอฮอด (ส่วนหน้า)</p>
  <h1 className="my-2 text-2xl font-bold md:text-3xl">ลาดตระเวนไฟป่า หมอกควัน และฝุ่นละออง</h1>
@@ -404,7 +410,7 @@ export default function PatrolPage(){
  {field&&offline&&!!key&&!current&&<p className="rounded bg-amber-50 p-3">ยังไม่ได้รับงานที่ศูนย์ · เมื่อออนไลน์ระบบจะตรวจสิทธิ์รับงานก่อนส่งรายงาน</p>}
   {role&&role!=='viewer'&&<Readiness blocked={blocked} offline={offline} busy={busy} photo={!!preview} revision={[version,leader,size,area,!!result.trim(),time].join(':')}/>}
  {role&&<div className="space-y-4">
- {role!=='viewer'&&<div className="min-w-0"><LocationPanel latest={latest} records={list} overview={overview} closeOverview={closeMap} offline={offline} board={board} current={current} update={update} mode={mode} switchMode={value=>{setMode(value);clearPoint()}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
+ {role!=='viewer'&&<div className="min-w-0"><LocationPanel aerial={op.ways.includes("โดรน")} latest={latest} records={list} overview={overview} closeOverview={closeMap} offline={offline} board={board} current={current} update={update} mode={mode} switchMode={value=>{setMode(value);setOp(initial(value));clearPoint()}} selected={selected} pick={pick} reports={loadReports} busy={busy}/></div>}
  {role&&<MissionBoard board={board} resume={resume} reload={()=>void update().catch(notice)}/>}
  {role&&role!=='viewer'&&<><section id="local-jobs" className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-sm">
  <div className="flex items-center justify-between"><strong>{offline?'ออฟไลน์ · เก็บบนเครื่อง':'รายการในเครื่อง'} ({local.length})</strong><button type="button" className="min-h-10 font-bold text-teal-800 underline" disabled={busy||!board.uid} onClick={draft}>เก็บร่างพร้อมภาพ</button></div>
@@ -441,6 +447,7 @@ export default function PatrolPage(){
  </details>
  <input type="hidden" name="lat" value={lat}/>
  <input type="hidden" name="lng" value={lng}/>
+ <Operation o={op} change={setOp} source={mode} gps={!!selected?.label.startsWith('GPS')}/>
  <input type="hidden" name="source" value={selected?.source??''}/>
  {Object.keys(fields).filter(k=>k!=='source').map(k=><input key={k} type="hidden" name={k} value={defaults[k]??''}/>)}
  {selected?<details key={version} open={!suggested} className="rounded-xl bg-teal-50 p-3">
@@ -461,7 +468,7 @@ export default function PatrolPage(){
  {preview?<figure><img src={preview.url} className="w-full rounded-lg" alt="ตัวอย่างภาพที่จะส่ง LINE"/><figcaption className="mt-2 text-sm">ภาพที่บันทึกและส่งเข้า LINE ทั้งสองกลุ่ม โปรดตรวจใบหน้า ข้อมูลส่วนบุคคล และพิกัดที่ติดมากับภาพ</figcaption></figure>:photos.length>0?<p>กำลังจัดภาพ…</p>:null}
  </fieldset>
  <h2 className="border-t border-slate-200 pt-4 text-lg font-bold text-teal-900">ผลการตรวจ · แตะเลือก 1 ข้อ</h2>
- <div id="result" tabIndex={-1} className="grid grid-cols-2 gap-2">{['ไม่พบเหตุ','พบกลุ่มควัน','พบไฟป่า','อยู่ระหว่างควบคุมเพลิง','ควบคุมเพลิงได้แล้ว','ขอสนับสนุนกำลังเพิ่มเติม','เสร็จสิ้นการตรวจ'].map(text=><button type="button" key={text} aria-pressed={result.startsWith(text)} className="field-choice" onClick={()=>setResult(text)}>{text}</button>)}</div>
+ <div id="result" tabIndex={-1} className="grid grid-cols-2 gap-2">{['ไม่พบเหตุ','พบกลุ่มควัน','พบไฟป่า','พบการเผาในที่โล่ง','พบพื้นที่เสี่ยง','ตรวจสอบไม่ได้','อื่น ๆ','อยู่ระหว่างควบคุมเพลิง','ควบคุมเพลิงได้แล้ว','ขอสนับสนุนกำลังเพิ่มเติม','เสร็จสิ้นการตรวจ'].map(text=><button type="button" key={text} aria-pressed={result.startsWith(text)} className="field-choice" onClick={()=>setResult(text)}>{text}</button>)}</div>
  <details key={'result'+draftId} className="space-y-2">
  <summary className="cursor-pointer py-2 font-semibold text-teal-800">พิมพ์หรือพูดผลเพิ่มเติม (ถ้ามี)</summary>
  <Voice append={text=>setResult(r=>(r+' '+text).trim().slice(0,1200))}/>
@@ -486,7 +493,7 @@ export default function PatrolPage(){
  {list.map(p=><article key={p.id} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5 wrap-anywhere">
  <p className="text-sm font-semibold text-teal-800">เลขภารกิจ {p.id.slice(0,12).toUpperCase()}</p><h3 className="text-lg font-bold">{p.area}</h3>
  <p>{new Date(p.occurred_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} · {p.leader} · {p.team_size} นาย</p>
- {p.field_data&&Object.keys(p.field_data).length>0&&<details><summary className="cursor-pointer text-teal-800">ข้อมูลพื้นที่และจุดความร้อน</summary>{Object.entries(p.field_data).map(([k,v])=><p key={k}>{fields[k as keyof typeof fields]} · {v}</p>)}</details>}
+ {p.field_data&&Object.keys(p.field_data).length>0&&<details><summary className="cursor-pointer text-teal-800">ข้อมูลพื้นที่และจุดความร้อน</summary>{Object.entries(p.field_data).filter(([k])=>!k.startsWith("_")).map(([k,v])=><p key={k}>{fields[k as keyof typeof fields]} · {v}</p>)}</details>}
  <p>ผลการตรวจ · {p.result}</p>{p.obstacles&&<p>อุปสรรค · {p.obstacles}</p>}
  <div className="flex flex-wrap gap-3"><a className={btn} href={'https://www.google.com/maps?q='+p.lat+','+p.lng} target="_blank" rel="noreferrer">ดูพิกัด</a>
  <button className={btn} onClick={async()=>{try{const d=await api('GET',undefined,'?photo='+p.id);await Swal.fire({imageUrl:'data:image/jpeg;base64,'+d.photo,imageAlt:'ภาพภารกิจ',confirmButtonText:'ปิด'})}catch(e){await notice(e)}}}>ดูรูปภาพ</button></div>
@@ -501,3 +508,4 @@ export default function PatrolPage(){
  </details></div>}
  </div></main>
 }
+

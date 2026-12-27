@@ -1,5 +1,6 @@
 const samples=['41bb9f9a-98c1-4c16-8900-6a7e134f9a3a','ad0b9fc4-0c94-4dd2-8e90-69052fc1ce7b']
 const excluded='('+samples.join(',')+')'
+import {parseOp,drone} from '@/lib/staff/operation'
 import {patrolAccess} from '@/lib/staff/device'
 import {nearby,outcome} from '@/lib/staff/missions'
 import {assessment} from '@/lib/hotspot/boundary'
@@ -67,6 +68,11 @@ export async function GET(req:Request){
   if(device)query.eq('created_by',user.id)
   const {data,error,count}=await query
   if(error)throw error
+  if(params.has('offset')){
+   const start=Math.floor((Date.now()+25200000)/86400000)*86400000-25200000
+   const today=await client.from('fire_patrols').select('id',{count:'exact',head:true}).eq('created_by',user.id).not('id','in','('+samples.join(',')+',22abc5e4-8b3e-497d-ae86-79a16668d6da)').gte('occurred_at',new Date(start).toISOString()).lt('occurred_at',new Date(start+86400000).toISOString())
+   return json({data,count,role,today:today.count})
+  }
   return json({data,count,role})
  }catch(e){return staffErrorResponse(e)}
 }
@@ -107,7 +113,11 @@ export async function POST(req:Request){
   }catch{return bad('อ่านภาพไม่ได้')}
   let field_data
   try {field_data=readFields(get)}catch(e){return bad('โปรดตรวจ '+(e as Error).message)}
-  if(!['ลาดตระเวน','ประชาชนแจ้งเหตุ','ดาวเทียม'].includes(field_data.source??''))return bad('กรุณาเลือกที่มาของภารกิจ')
+  if(!['ลาดตระเวน','ประชาชนแจ้งเหตุ','ดาวเทียม',drone,'คำสั่ง/ประสานหน่วยงาน'].includes(field_data.source??''))return bad('กรุณาเลือกที่มาของภารกิจ')
+  let operation=''
+  if(get('operation')||field_data.source===drone||field_data.source==='คำสั่ง/ประสานหน่วยงาน'){
+   try{operation=JSON.stringify(parseOp(get('operation'),field_data.source||''))}catch{return bad('ตรวจข้อมูลวิธีปฏิบัติงานและรหัสเหตุ')}
+  }
   const id=get('submission')
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return bad('กรุณาโหลดหน้าใหม่')
   if(get('account')&&get('account')!==user.id)return bad('บัญชีไม่ตรงกับผู้บันทึก')
@@ -147,7 +157,7 @@ export async function POST(req:Request){
     images.push((await image.rotate().resize(1440,1440,{fit:"inside",withoutEnlargement:true}).jpeg({quality:85}).toBuffer()).toString("base64"))
    }catch{return bad("อ่านภาพแยกไม่ได้")}
   }
-  const {error}=await client.from('fire_patrols').insert({id,damage_rai,mission_id,outcome:outcome(result),share_photo:get('share_photo')==='yes',field_data:{...field_data,_backup_images:images,...(shift?{_shift:shift}:{})},auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
+  const {error}=await client.from('fire_patrols').insert({id,damage_rai,mission_id,outcome:outcome(result),share_photo:get('share_photo')==='yes',field_data:{...field_data,...(operation?{_operation:operation}:{}),_backup_images:images,...(shift?{_shift:shift}:{})},auto_send:true,leader,area,result,obstacles,team_size,lat,lng,occurred_at:date.toISOString(),photo,created_by:user.id})
   if(error&&error.code!=='23505')throw error
   const {data:p}=await client.from('fire_patrols').select(columns).eq('id',id).eq('created_by',user.id).eq('auto_send',true).single()
   if(!p)return json({ok:true,fire:'ตรวจสอบประวัติ',village:'ตรวจสอบประวัติ'})
@@ -205,3 +215,4 @@ export async function PATCH(req:Request){
   return json(await dispatch(client,user.id,p))
  }catch(e){return staffErrorResponse(e)}
 }
+
