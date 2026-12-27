@@ -727,50 +727,50 @@ export default function ReportPage() {
 
         {/* 👑 Header Section */}
         <div 
-           className={`px-6 pb-4 md:pt-4 flex items-center justify-between border-b border-slate-100 shrink-0 ${!isExpanded ? 'cursor-pointer' : 'md:cursor-default'}`}
+           className={`px-3 min-[390px]:px-4 pb-3 gap-1 md:pt-4 flex items-center justify-between border-b border-slate-100 shrink-0 ${!isExpanded ? 'cursor-pointer' : 'md:cursor-default'}`}
            onClick={() => { if(!isExpanded) setIsExpanded(true); }}
         >
-          <div className="flex items-center space-x-3">
-            <div className="w-11 h-11 bg-gradient-to-br from-rose-500 to-red-600 rounded-2xl flex items-center justify-center shadow-lg shadow-red-500/20">
-              <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="hidden min-[360px]:flex shrink-0 size-11 rounded-xl bg-teal-50 text-teal-800 items-center justify-center">
+              <svg className="w-6 h-6 text-teal-800" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
             </div>
             <div>
-              <h1 className="text-[17px] font-extrabold text-slate-800 leading-tight">แจ้งเหตุและปัญหาชุมชน</h1>
-              <p className="text-[11px] text-slate-500 font-medium">เทศบาลตำบลบ่อหลวง จ.เชียงใหม่</p>
+              <h1 className="text-[16px] min-[375px]:text-[18px] min-[412px]:text-[20px] font-semibold text-[#102238] leading-tight">แจ้งเหตุและปัญหาชุมชน</h1>
+              <p className="text-[13px] min-[390px]:text-[14px] text-slate-600 font-medium">เทศบาลตำบลบ่อหลวง จ.เชียงใหม่</p>
             </div>
           </div>
           
-          <div className="flex items-center space-x-2">
-            <Link href="/" prefetch={false} className="p-2 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition shadow-sm bg-white" title="หน้าแรก" aria-label="กลับหน้าแรก">
+          <div className="flex items-center shrink-0 gap-1">
+            <Link href="/" prefetch={false} className="size-11 grid place-items-center border border-slate-200 text-teal-800 rounded-xl hover:bg-slate-50 transition  bg-white" title="หน้าแรก" aria-label="กลับหน้าแรก">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
             </Link>
-            <Link href="/status" prefetch={false} className="p-2 border border-slate-200 text-indigo-600 rounded-xl hover:bg-indigo-50 transition shadow-sm bg-white" title="ติดตามสถานะ" aria-label="ติดตามสถานะเรื่องที่แจ้ง">
+            <Link href="/status" prefetch={false} className="size-11 grid place-items-center border border-slate-200 text-teal-800 rounded-xl hover:bg-indigo-50 transition  bg-white" title="ติดตามสถานะ" aria-label="ติดตามสถานะเรื่องที่แจ้ง">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
             </Link>
           </div>
         </div>
 
         {/* 📝 ส่วนเนื้อหาฟอร์มกรอกข้อมูล */}
-        <form id="incident-report-form" onSubmit={handleSubmit} noValidate className="p-6 overflow-y-auto flex-1 scrollbar-hide space-y-6 pb-[155px]">
+        <form id="incident-report-form" onSubmit={handleSubmit} noValidate className="px-4 py-5 min-[420px]:px-6 overflow-y-auto [&_input]:min-w-0 [&_select]:min-w-0 [&_h2]:text-base [&_#report-topic_button]:text-sm [&_button]:break-words flex-1 scrollbar-hide space-y-6 pb-[155px]">
           <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4" role="note">
-            <p className="text-[13px] font-extrabold text-rose-800">กรณีมีผู้บาดเจ็บหรืออันตรายทันที</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-rose-700">โทร <a href="tel:1669" className="font-black underline underline-offset-2">1669</a> การแพทย์ฉุกเฉิน หรือ <a href="tel:191" className="font-black underline underline-offset-2">191</a> เหตุด่วน ก่อนกรอกแบบฟอร์มนี้</p>
+            <p className="text-[14px] font-extrabold text-rose-800">กรณีมีผู้บาดเจ็บหรืออันตรายทันที</p>
+            <p className="mt-1 text-[14px] leading-relaxed text-rose-700">โทร <a href="tel:1669" className="font-black underline underline-offset-2">1669</a> การแพทย์ฉุกเฉิน หรือ <a href="tel:191" className="font-black underline underline-offset-2">191</a> เหตุด่วน ก่อนกรอกแบบฟอร์มนี้</p>
           </div>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="report-progress-title">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 id="report-progress-title" className="text-[13px] font-extrabold text-slate-800">ความพร้อมก่อนส่ง</h2>
-                <p className="text-[11px] text-slate-500">กรอกให้ครบเพื่อช่วยให้เจ้าหน้าที่ตรวจสอบได้เร็วขึ้น</p>
+                <h2 id="report-progress-title" className="text-[16px] font-extrabold text-slate-800">ความพร้อมก่อนส่ง</h2>
+                <p className="text-[14px] text-slate-600">กรอกให้ครบเพื่อช่วยให้เจ้าหน้าที่ตรวจสอบได้เร็วขึ้น</p>
               </div>
-              <span className="shrink-0 rounded-full bg-indigo-50 px-3 py-1 text-[12px] font-black text-indigo-700">{completedRequired}/5</span>
+              <span className="shrink-0 rounded-full bg-teal-50 px-3 py-1 text-[14px] font-black text-teal-700">{completedRequired}/5</span>
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-              <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all" style={{ width: `${completedRequired * 20}%` }} />
+              <div className="h-full rounded-full bg-[#176b68] transition-all" style={{ width: `${completedRequired * 20}%` }} />
             </div>
-            <ul className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+            <ul className="mt-3 grid grid-cols-2 gap-2 text-[14px]">
               {validationItems.map(item => (
-                <li key={item.id} className={`flex items-center gap-1.5 ${item.valid ? 'font-bold text-emerald-700' : 'text-slate-500'}`}>
+                <li key={item.id} className={`flex items-center gap-1.5 ${item.valid ? 'font-bold text-emerald-700' : 'text-slate-600'}`}>
                   <span aria-hidden="true">{item.valid ? '✓' : '○'}</span>{item.label}
                 </li>
               ))}
@@ -778,39 +778,39 @@ export default function ReportPage() {
           </section>
           
           {/* 📍 1. Card ระบุตำแหน่ง (GPS) */}
-          <div id="location-section" tabIndex={-1} className={`bg-indigo-50/50 border rounded-2xl p-5 shadow-sm relative overflow-hidden outline-none ${submitAttempted && !position ? 'border-rose-400 ring-2 ring-rose-100' : 'border-indigo-100'}`}>
-            <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-200/30 rounded-full blur-2xl -mr-10 -mt-10"></div>
+          <div id="location-section" tabIndex={-1} className={`bg-teal-50/50 border rounded-2xl p-5 shadow-sm relative overflow-hidden outline-none ${submitAttempted && !position ? 'border-rose-400 ring-2 ring-rose-100' : 'border-teal-100'}`}>
+            <div className="absolute top-0 right-0 w-24 h-24 bg-teal-200/30 rounded-full blur-2xl -mr-10 -mt-10"></div>
             <div className="flex items-start space-x-3 mb-4 relative z-10">
-              <div className="p-2 bg-white rounded-xl shadow-sm border border-indigo-100 text-indigo-600">
+              <div className="p-2 bg-white rounded-xl shadow-sm border border-teal-100 text-teal-600">
                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-800">ระบุตำแหน่งเกิดเหตุ</h3>
-                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">กรุณาอนุญาตเข้าถึง GPS หรือปักหมุดบนแผนที่</p>
-                {position && <div className="mt-1 inline-block text-[10px] font-mono font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded border border-indigo-200">{position.lat.toFixed(5)}, {position.lng.toFixed(5)}{gpsAccuracy ? ` · ±${gpsAccuracy} ม.` : ''}</div>}
+                <p className="text-[14px] text-slate-600 mt-0.5 leading-relaxed">กรุณาอนุญาตเข้าถึง GPS หรือปักหมุดบนแผนที่</p>
+                {position && <div className="mt-1 inline-block text-[14px] font-mono font-bold text-teal-700 bg-teal-100 px-2 py-0.5 rounded border border-teal-200">{position.lat.toFixed(5)}, {position.lng.toFixed(5)}{gpsAccuracy ? ` · ±${gpsAccuracy} ม.` : ''}</div>}
               </div>
             </div>
-            <button type="button" onClick={handleGetLocation} disabled={isFetchingGPS} className="relative z-10 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md shadow-indigo-600/20 transition-all flex items-center justify-center space-x-2">
+            <button type="button" onClick={handleGetLocation} disabled={isFetchingGPS} className="relative z-10 w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-4 rounded-xl shadow-md shadow-teal-600/20 transition-all flex items-center justify-center space-x-2">
               {isFetchingGPS ? (
                 <><svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> <span>กำลังค้นหาตำแหน่ง...</span></>
               ) : (
                 <><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" /></svg> <span>ใช้ตำแหน่งปัจจุบันของฉัน</span></>
               )}
             </button>
-            <p className="relative z-10 mt-2 text-[10px] leading-relaxed text-indigo-700">ตรวจสอบหมุดบนแผนที่ก่อนส่ง พิกัดใช้เพื่อค้นหาจุดเกิดเหตุและประสานเจ้าหน้าที่เท่านั้น</p>
-            {submitAttempted && !position && <p className="mt-2 text-[11px] font-bold text-rose-600" role="alert">กรุณาใช้ GPS หรือแตะบนแผนที่เพื่อปักหมุด</p>}
+            <p className="relative z-10 mt-2 text-[14px] leading-relaxed text-teal-700">ตรวจสอบหมุดบนแผนที่ก่อนส่ง พิกัดใช้เพื่อค้นหาจุดเกิดเหตุและประสานเจ้าหน้าที่เท่านั้น</p>
+            {submitAttempted && !position && <p className="mt-2 text-[14px] font-bold text-rose-600" role="alert">กรุณาใช้ GPS หรือแตะบนแผนที่เพื่อปักหมุด</p>}
           </div>
 
           {/* Divider */}
           <div className="flex items-center justify-center space-x-4">
             <div className="h-px bg-slate-200 flex-1"></div>
-            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">ข้อมูลการรายงาน</span>
+            <span className="text-[15px] text-[#102238] font-bold">ข้อมูลการรายงาน</span>
             <div className="h-px bg-slate-200 flex-1"></div>
           </div>
 
           {/* 📷 2. Upload Card (มี AI แบบ 2 ปุ่มแยกชัดเจน) */}
           <div id="image-section" tabIndex={-1} className="space-y-2 outline-none">
-            <label className="text-[13px] font-bold text-slate-700 flex items-center">
+            <label className="text-[16px] font-bold text-slate-700 flex items-center">
               <svg className="w-4 h-4 mr-1.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
               แนบรูปภาพประกอบ <span className="text-rose-500 ml-1">*</span>
             </label>
@@ -822,18 +822,18 @@ export default function ReportPage() {
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
                   </button>
                   {imagePreviewUrl && <img src={imagePreviewUrl} alt="ภาพเหตุการณ์ที่เลือก" className="h-32 w-full rounded-xl object-cover" />}
-                  <span className="text-[13px] font-bold text-emerald-600">แนบรูปภาพสำเร็จ</span>
-                  <span className="text-[11px] text-slate-500 truncate max-w-[260px] mt-1">{selectedFile.name} · {(selectedFile.size / 1024).toFixed(0)} KB</span>
+                  <span className="text-[14px] font-bold text-emerald-800">แนบรูปภาพสำเร็จ</span>
+                  <span className="text-[14px] text-slate-600 truncate max-w-[260px] mt-1">{selectedFile.name} · {(selectedFile.size / 1024).toFixed(0)} KB</span>
                 </div>
               ) : (
                 <div className="flex flex-col items-center w-full">
                   <div className="flex space-x-3 w-full">
                     {/* ปุ่มถ่ายรูปใหม่ (บังคับเปิดกล้อง) */}
-                    <label className="flex-1 flex flex-col items-center justify-center p-4 bg-white border border-slate-200 rounded-xl hover:bg-indigo-50 hover:border-indigo-300 cursor-pointer transition-all shadow-sm group">
-                      <div className="w-10 h-10 bg-indigo-50 text-indigo-500 group-hover:bg-indigo-100 rounded-full flex items-center justify-center mb-2 transition-colors">
+                    <label className="flex-1 flex flex-col items-center justify-center p-4 bg-white border border-slate-200 rounded-xl hover:bg-teal-50 hover:border-teal-300 cursor-pointer transition-all shadow-sm group">
+                      <div className="w-10 h-10 bg-teal-50 text-teal-500 group-hover:bg-teal-100 rounded-full flex items-center justify-center mb-2 transition-colors">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                       </div>
-                      <span className="text-[12px] font-bold text-slate-700 group-hover:text-indigo-600">ถ่ายรูปใหม่</span>
+                      <span className="text-[14px] font-bold text-slate-700 group-hover:text-teal-600">ถ่ายรูปใหม่</span>
                       <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={handleFileChange} className="sr-only" aria-label="ถ่ายรูปเหตุการณ์ด้วยกล้อง" />
                     </label>
 
@@ -842,33 +842,33 @@ export default function ReportPage() {
                       <div className="w-10 h-10 bg-blue-50 text-blue-500 group-hover:bg-blue-100 rounded-full flex items-center justify-center mb-2 transition-colors">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                       </div>
-                      <span className="text-[12px] font-bold text-slate-700 group-hover:text-blue-600">เลือกจากคลัง</span>
+                      <span className="text-[14px] font-bold text-slate-700 group-hover:text-blue-600">เลือกจากคลัง</span>
                       <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="sr-only" aria-label="เลือกรูปเหตุการณ์จากคลัง" />
                     </label>
                   </div>
                   
                   {/* 🤖 AI Highlight Banner (Pro Version) */}
-                <div className="mt-4 w-full relative group rounded-xl p-[2px] bg-gradient-to-r from-indigo-500 via-purple-500 to-fuchsia-500 overflow-hidden shadow-lg shadow-purple-500/20">
+                <div className="mt-4 w-full relative group rounded-xl p-[2px] bg-teal-700 overflow-hidden shadow-lg shadow-teal-500/20">
         
                 {/* ออร่าเรืองแสงด้านหลัง */}
-                <div className="absolute inset-0 bg-gradient-to-r from-indigo-500 via-purple-500 to-fuchsia-500 opacity-40 group-hover:opacity-100 transition-opacity blur-md"></div>
+                <div className="absolute inset-0 bg-teal-700 opacity-40 group-hover:opacity-100 transition-opacity blur-md"></div>
     
                 {/* กล่องสีขาวด้านใน */}
                 <div className="relative bg-white/95 backdrop-blur-sm rounded-[10px] px-4 py-3 flex items-center justify-between">
                 <div className="flex items-center space-x-3">
         
                 {/* ไอคอน AI ประกายแสง */}
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-50 to-purple-100 flex items-center justify-center border border-purple-200 shadow-inner">
-                <svg className="w-5 h-5 text-purple-600 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <div className="w-10 h-10 rounded-full bg-teal-50 flex items-center justify-center border border-teal-200 shadow-inner">
+                <svg className="w-5 h-5 text-teal-600 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
                 </svg>
                 </div>
         
                 <div className="text-left">
-                <h4 className="text-[14px] font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-700 to-purple-600">
+                <h4 className="text-[14px] font-extrabold text-teal-900">
                 AI ช่วยวิเคราะห์ภาพ (ไม่บังคับ)
           </h4>
-          <p className="text-[11px] text-slate-500 font-bold mt-0.5">
+          <p className="text-[14px] text-slate-600 font-bold mt-0.5">
             หลังเลือกภาพ ท่านเป็นผู้กดเริ่มวิเคราะห์เอง
           </p>
         </div>
@@ -876,23 +876,23 @@ export default function ReportPage() {
       
       {/* ไฟกระพริบสถานะ */}
       <div className="flex h-3 w-3 relative ml-2 flex-shrink-0">
-        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
-        <span className="relative inline-flex rounded-full h-3 w-3 bg-purple-500"></span>
+        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
+        <span className="relative inline-flex rounded-full h-3 w-3 bg-teal-500"></span>
       </div>
     </div>
   </div>
                 </div>
               )}
             </div>
-            <p className="text-[10px] leading-relaxed text-slate-500">รองรับ JPG, PNG, WebP ไม่เกิน 10 MB กรุณาใช้ภาพชัดเจนและหลีกเลี่ยงใบหน้าหรือข้อมูลส่วนบุคคลที่ไม่จำเป็น</p>
-            {fileError && <p className="text-[11px] font-bold text-rose-600" role="alert">{fileError}</p>}
-            {submitAttempted && !selectedFile && !fileError && <p className="text-[11px] font-bold text-rose-600" role="alert">กรุณาถ่ายหรือเลือกรูปจุดเกิดเหตุ</p>}
+            <p className="text-[14px] leading-relaxed text-slate-600">รองรับ JPG, PNG, WebP ไม่เกิน 10 MB กรุณาใช้ภาพชัดเจนและหลีกเลี่ยงใบหน้าหรือข้อมูลส่วนบุคคลที่ไม่จำเป็น</p>
+            {fileError && <p className="text-[14px] font-bold text-rose-600" role="alert">{fileError}</p>}
+            {submitAttempted && !selectedFile && !fileError && <p className="text-[14px] font-bold text-rose-600" role="alert">กรุณาถ่ายหรือเลือกรูปจุดเกิดเหตุ</p>}
 
             {selectedFile && !isAnalyzingAI && !aiResult && !aiError && (
-              <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3.5">
-                <p className="text-[12px] font-extrabold text-indigo-900">AI เป็นตัวเลือก ไม่จำเป็นต่อการส่งคำร้อง</p>
-                <p className="mt-1 text-[10px] leading-relaxed text-indigo-800">เมื่อกดปุ่มด้านล่าง ภาพจะถูกส่งไปยัง Google Gemini และอาจใช้ Groq เป็นระบบสำรองเพื่อเสนอประเภทปัญหาและระดับความรุนแรง ท่านสามารถกรอกข้อมูลเองโดยไม่ส่งภาพให้ AI ได้</p>
-                <button type="button" onClick={() => analyzeImageFile(selectedFile)} className="mt-3 w-full rounded-xl bg-indigo-600 px-3 py-2.5 text-[12px] font-extrabold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+              <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50 p-3.5">
+                <p className="text-[14px] font-extrabold text-teal-900">AI เป็นตัวเลือก ไม่จำเป็นต่อการส่งคำร้อง</p>
+                <p className="mt-1 text-[14px] leading-relaxed text-teal-800">เมื่อกดปุ่มด้านล่าง ภาพจะถูกส่งไปยัง Google Gemini และอาจใช้ Groq เป็นระบบสำรองเพื่อเสนอประเภทปัญหาและระดับความรุนแรง ท่านสามารถกรอกข้อมูลเองโดยไม่ส่งภาพให้ AI ได้</p>
+                <button type="button" onClick={() => analyzeImageFile(selectedFile)} className="mt-3 w-full rounded-xl bg-teal-600 px-3 py-2.5 text-[14px] font-extrabold text-white shadow-sm transition hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">
                   วิเคราะห์ภาพด้วย AI (ไม่บังคับ)
                 </button>
               </div>
@@ -900,37 +900,37 @@ export default function ReportPage() {
 
             {/* AI Status */}
             {isAnalyzingAI && (
-              <div className="mt-2 p-3 bg-indigo-50 border border-indigo-100 rounded-xl flex items-center space-x-3">
-                <svg className="animate-spin h-5 w-5 text-indigo-600" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                <span className="text-[12px] font-bold text-indigo-700">AI กำลังวิเคราะห์รูปภาพ...</span>
+              <div className="mt-2 p-3 bg-teal-50 border border-teal-100 rounded-xl flex items-center space-x-3">
+                <svg className="animate-spin h-5 w-5 text-teal-600" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                <span className="text-[14px] font-bold text-teal-700">AI กำลังวิเคราะห์รูปภาพ...</span>
               </div>
             )}
             {aiError && !isAnalyzingAI && selectedFile && (
               <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5" role="alert">
-                <p className="text-[12px] font-extrabold text-amber-900">AI ยังวิเคราะห์ไม่สำเร็จ</p>
-                <p className="mt-1 text-[11px] leading-relaxed text-amber-800">{aiError}</p>
+                <p className="text-[14px] font-extrabold text-amber-900">AI ยังวิเคราะห์ไม่สำเร็จ</p>
+                <p className="mt-1 text-[14px] leading-relaxed text-amber-800">{aiError}</p>
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <button type="button" onClick={() => analyzeImageFile(selectedFile)} className="flex-1 rounded-xl bg-amber-600 px-3 py-2.5 text-[12px] font-extrabold text-white transition hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2">
+                  <button type="button" onClick={() => analyzeImageFile(selectedFile)} className="flex-1 rounded-xl bg-amber-600 px-3 py-2.5 text-[14px] font-extrabold text-white transition hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2">
                     ลองวิเคราะห์อีกครั้ง
                   </button>
-                  <p className="flex-1 self-center text-[10px] leading-relaxed text-amber-700">ไม่ต้องรอ AI ก็กรอกประเภท ระดับ และรายละเอียดด้วยตนเองได้</p>
+                  <p className="flex-1 self-center text-[14px] leading-relaxed text-amber-700">ไม่ต้องรอ AI ก็กรอกประเภท ระดับ และรายละเอียดด้วยตนเองได้</p>
                 </div>
               </div>
             )}
             {aiResult && !isAnalyzingAI && (
-              <div className="mt-2 p-3.5 bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-100 rounded-xl shadow-sm">
+              <div className="mt-2 p-3.5 bg-teal-50 border border-teal-100 rounded-xl shadow-sm">
                 <div className="flex items-center mb-2">
-                  <div className="w-5 h-5 bg-gradient-to-br from-indigo-500 to-purple-500 rounded flex items-center justify-center mr-2"><svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg></div>
-                  <span className="text-[12px] font-bold text-indigo-900">
+                  <div className="w-5 h-5 bg-teal-700 rounded flex items-center justify-center mr-2"><svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg></div>
+                  <span className="text-[14px] font-bold text-teal-900">
                     {aiProvider === 'groq' ? 'วิเคราะห์โดย Groq AI (ระบบสำรอง)' : 'วิเคราะห์โดย Gemini AI'}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <span className="bg-white px-2.5 py-1 rounded-lg border border-indigo-100 text-[11px] text-slate-600 shadow-sm">ภัย: <span className="font-bold text-indigo-700">{aiResult.type}</span></span>
-                  <span className="bg-white px-2.5 py-1 rounded-lg border border-indigo-100 text-[11px] text-slate-600 shadow-sm">รุนแรง: <span className="font-bold text-rose-600">ระดับ {aiResult.severity}</span></span>
+                  <span className="bg-white px-2.5 py-1 rounded-lg border border-teal-100 text-[14px] text-slate-600 shadow-sm">ภัย: <span className="font-bold text-teal-700">{aiResult.type}</span></span>
+                  <span className="bg-white px-2.5 py-1 rounded-lg border border-teal-100 text-[14px] text-slate-600 shadow-sm">รุนแรง: <span className="font-bold text-rose-600">ระดับ {aiResult.severity}</span></span>
                 </div>
-                <p className="mt-2 text-[11px] leading-relaxed text-slate-600">ระบบใส่ประเภทปัญหาและระดับลงในแบบฟอร์มแล้ว AI อาจคลาดเคลื่อน โปรดตรวจสอบและแก้ไขให้ตรงกับเหตุจริงก่อนส่ง</p>
-                <button type="button" onClick={applyAiSuggestion} className="mt-3 w-full rounded-xl bg-indigo-600 px-3 py-2.5 text-[12px] font-extrabold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+                <p className="mt-2 text-[14px] leading-relaxed text-slate-600">ระบบใส่ประเภทปัญหาและระดับลงในแบบฟอร์มแล้ว AI อาจคลาดเคลื่อน โปรดตรวจสอบและแก้ไขให้ตรงกับเหตุจริงก่อนส่ง</p>
+                <button type="button" onClick={applyAiSuggestion} className="mt-3 w-full rounded-xl bg-teal-600 px-3 py-2.5 text-[14px] font-extrabold text-white shadow-sm transition hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">
                   ใช้คำแนะนำนี้อีกครั้ง
                 </button>
               </div>
@@ -940,11 +940,11 @@ export default function ReportPage() {
           {/* 🏘️ 3. ข้อมูลพื้นฐาน */}
           <div className="space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
             <div>
-              <label className="text-[13px] font-bold text-slate-700 mb-1.5 block">พื้นที่หมู่บ้านที่พบปัญหา</label>
-              <select id="village-name" name="village_name" value={formData.village_name} onChange={handleVillageChange} aria-invalid={submitAttempted && !formData.village_name} className={`w-full border bg-white rounded-xl p-3.5 text-[13px] text-slate-700 shadow-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all ${submitAttempted && !formData.village_name ? 'border-rose-400' : 'border-transparent'}`}>
+              <label className="text-[16px] font-bold text-slate-700 mb-1.5 block">พื้นที่หมู่บ้านที่พบปัญหา</label>
+              <select id="village-name" name="village_name" value={formData.village_name} onChange={handleVillageChange} aria-invalid={submitAttempted && !formData.village_name} className={`w-full border bg-white rounded-xl p-3.5 text-[16px] text-slate-700 shadow-sm focus:ring-2 focus:ring-teal-500 outline-none transition-all ${submitAttempted && !formData.village_name ? 'border-rose-400' : 'border-transparent'}`}>
                 {villageList.length > 0 ? villageList.map((v: any) => <option key={v.name} value={v.name}>{v.name}</option>) : <option value="">กำลังโหลดข้อมูล...</option>}
               </select>
-              {submitAttempted && !formData.village_name && <p className="mt-1 text-[11px] font-bold text-rose-600" role="alert">กรุณาเลือกหมู่บ้าน</p>}
+              {submitAttempted && !formData.village_name && <p className="mt-1 text-[14px] font-bold text-rose-600" role="alert">กรุณาเลือกหมู่บ้าน</p>}
             </div>
 
             <TopicPicker value={formData.risk_type} choose={risk_type=>setFormData(prev=>({...prev,risk_type,description:prev.risk_type!==risk_type&&prev.description===aiResult?.description?'':prev.description}))}/>
@@ -952,99 +952,99 @@ export default function ReportPage() {
 
           {/* 🌡️ 4. ระดับความรุนแรง */}
           <div>
-            <label className="text-[13px] font-bold text-slate-700 mb-2 flex items-center">ระดับความรุนแรง <span className="text-rose-500 ml-1">*</span></label>
+            <label className="text-[16px] font-bold text-slate-700 mb-2 flex items-center">ระดับความรุนแรง <span className="text-rose-500 ml-1">*</span></label>
             <div className="grid grid-cols-5 gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200" role="group" aria-label="เลือกระดับความรุนแรง">
               {SEVERITY_OPTIONS.map(({ level, label }) => (
                 <button type="button" key={level} onClick={() => setSeverity(level)} aria-pressed={formData.severity_level === level} title={`ระดับ ${level} ${label}`}
-                  className={`flex min-h-12 flex-col items-center justify-center rounded-lg px-1 py-2 font-bold transition-all duration-200 ${formData.severity_level === level ? (level >= 4 ? 'bg-rose-500 text-white shadow-md scale-[1.03]' : level === 3 ? 'bg-amber-500 text-white shadow-md scale-[1.03]' : 'bg-emerald-500 text-white shadow-md scale-[1.03]') : 'bg-transparent text-slate-500 hover:bg-slate-200'}`}
+                  className={`flex min-h-12 flex-col items-center justify-center rounded-lg px-1 py-2 font-bold transition-all duration-200 ${formData.severity_level === level ? (level >= 4 ? 'bg-rose-700 text-white shadow-md scale-[1.03]' : level === 3 ? 'bg-amber-800 text-white shadow-md scale-[1.03]' : 'bg-teal-800 text-white shadow-md scale-[1.03]') : 'bg-transparent text-slate-600 hover:bg-slate-200'}`}
                 >
                   <span className="text-[14px]">{level}</span>
                   <span className="hidden text-[8px] leading-tight sm:block">{label}</span>
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-[11px] font-semibold text-slate-600">ระดับ {formData.severity_level}: {SEVERITY_OPTIONS.find(item => item.level === formData.severity_level)?.label} — {SEVERITY_OPTIONS.find(item => item.level === formData.severity_level)?.help}</p>
+            <p className="mt-2 text-[14px] font-semibold text-slate-600">ระดับ {formData.severity_level}: {SEVERITY_OPTIONS.find(item => item.level === formData.severity_level)?.label} — {SEVERITY_OPTIONS.find(item => item.level === formData.severity_level)?.help}</p>
           </div>
 
           {/* 📝 5. รายละเอียด */}
           <div>
-            <h2 className="text-sm font-bold text-slate-800">รายละเอียดเหตุการณ์ <span className="font-normal text-slate-500">(ไม่บังคับ)</span></h2>
-            <p className="mt-1 text-xs text-slate-500">{formData.risk_type?'เลือกได้หลายข้อ แตะซ้ำเพื่อยกเลิก':'เลือกประเภทปัญหาด้านบนเพื่อดูตัวเลือก'}</p>
+            <h2 className="text-sm font-bold text-slate-800">รายละเอียดเหตุการณ์ <span className="font-normal text-slate-600">(ไม่บังคับ)</span></h2>
+            <p className="mt-1 text-[14px] text-slate-600">{formData.risk_type?'เลือกได้หลายข้อ แตะซ้ำเพื่อยกเลิก':'เลือกประเภทปัญหาด้านบนเพื่อดูตัวเลือก'}</p>
             {options[formData.risk_type]?.map((group,i)=><fieldset key={i} className="mt-4">
-              <legend className="mb-2 text-xs font-bold text-slate-700">{labels[i]}</legend>
+              <legend className="mb-2 text-[14px] font-bold text-slate-700">{labels[i]}</legend>
               <div className="flex flex-wrap gap-2">{group.map(item=>{
                 const active=picked.includes(item)
                 return <button type="button" key={item} aria-pressed={active} onClick={()=>setPicked(prev=>toggle(prev,item))}
-                  className={'min-h-11 rounded-full border px-3 py-2 text-[13px] font-semibold '+(active?'bg-teal-800 border-teal-800 text-white':'bg-white border-slate-300 text-slate-700')}>{active?'✓ ':''}{item}</button>
+                  className={'min-h-11 rounded-full border px-3 py-2 text-[14px] font-semibold '+(active?'bg-teal-800 border-teal-800 text-white':'bg-white border-slate-300 text-slate-700')}>{active?'✓ ':''}{item}</button>
               })}</div>
             </fieldset>)}
             <details className="mt-4" open={expanded||!!formData.description} onToggle={e=>expand(e.currentTarget.open)}>
               <summary className="cursor-pointer py-2 text-sm font-bold text-teal-800">เพิ่มรายละเอียดอื่น ๆ (ถ้ามี)</summary>
               <textarea id="description" aria-label="รายละเอียดเพิ่มเติม" name="description" value={formData.description} onChange={handleInputChange} rows={3} maxLength={1000} placeholder="เช่น จุดสังเกตใกล้เคียง" className="w-full rounded-xl border border-slate-200 p-3 text-base"/>
-              <p className="text-right text-xs text-slate-500">{formData.description.length}/1000</p>
+              <p className="text-right text-[14px] text-slate-600">{formData.description.length}/1000</p>
             </details>
-            {details&&<p aria-live="polite" className="mt-3 whitespace-pre-line rounded-xl bg-teal-50 p-3 text-xs leading-6 text-teal-900">{details}</p>}
+            {details&&<p aria-live="polite" className="mt-3 whitespace-pre-line rounded-xl bg-teal-50 p-3 text-[14px] leading-6 text-teal-900">{details}</p>}
           </div>
 
           {/* Divider */}
           <div className="flex items-center justify-center space-x-4 pt-2">
             <div className="h-px bg-slate-200 flex-1"></div>
-            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">ข้อมูลผู้แจ้ง</span>
+            <span className="text-[15px] text-[#102238] font-bold">ข้อมูลผู้แจ้ง</span>
             <div className="h-px bg-slate-200 flex-1"></div>
           </div>
 
           {/* 👤 6. ข้อมูลผู้แจ้ง */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 min-[375px]:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1.5">ชื่อ-สกุล (ไม่บังคับ)</label>
+              <label className="block text-[14px] font-bold text-slate-600 mb-1.5">ชื่อ-สกุล (ไม่บังคับ)</label>
               {isTrial(formData.reporter_name)&&<p className="rounded-lg bg-amber-100 p-2 text-sm text-amber-950">ข้อมูลทดสอบ · ไม่ส่ง LINE และไม่เก็บภาพ</p>}
-              <input type="text" name="reporter_name" value={formData.reporter_name} onChange={handleInputChange} placeholder="ระบุชื่อ..." className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 text-[13px] text-slate-700 outline-none focus:border-indigo-400 focus:bg-white transition-all" />
+              <input type="text" name="reporter_name" value={formData.reporter_name} onChange={handleInputChange} placeholder="ระบุชื่อ..." className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 text-[16px] text-slate-700 outline-none focus:border-teal-400 focus:bg-white transition-all" />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1.5">สถานะผู้แจ้ง</label>
-              <select name="reporter_role" value={formData.reporter_role} onChange={handleInputChange} className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 text-[13px] text-slate-700 outline-none focus:border-indigo-400 focus:bg-white transition-all">
+              <label className="block text-[14px] font-bold text-slate-600 mb-1.5">สถานะผู้แจ้ง</label>
+              <select name="reporter_role" value={formData.reporter_role} onChange={handleInputChange} className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 text-[16px] text-slate-700 outline-none focus:border-teal-400 focus:bg-white transition-all">
                 <option value="ประชาชนทั่วไป">ประชาชนทั่วไป</option>
                 <option value="ผู้นำชุมชน/กำนัน/ผู้ใหญ่บ้าน">ผู้นำชุมชน</option>
                 <option value="เจ้าหน้าที่รัฐ/อปท.">เจ้าหน้าที่รัฐ</option>
               </select>
             </div>
           </div>
-          <p className="-mt-3 text-[10px] leading-relaxed text-slate-500">ไม่ระบุชื่อได้ ระบบจะบันทึกเป็น “ไม่ระบุชื่อ” และยังสามารถติดตามเรื่องด้วยรหัสที่ได้รับหลังส่ง</p>
+          <p className="-mt-3 text-[14px] leading-relaxed text-slate-600">ไม่ระบุชื่อได้ ระบบจะบันทึกเป็น “ไม่ระบุชื่อ” และยังสามารถติดตามเรื่องด้วยรหัสที่ได้รับหลังส่ง</p>
 
           {/* ⚖️ Privacy notice acknowledgement */}
           <div id="privacy-notice" tabIndex={-1} className={`p-4 rounded-xl border outline-none transition-all duration-300 ${privacyAcknowledged ? 'bg-emerald-50 border-emerald-200 shadow-sm' : submitAttempted ? 'bg-rose-50 border-rose-300 ring-2 ring-rose-100' : 'bg-slate-50 border-slate-200'}`}>
             <label className="flex items-start space-x-3 cursor-pointer group">
-              <div className="flex items-center h-5 mt-0.5">
-                <input type="checkbox" checked={privacyAcknowledged} onChange={(e) => setPrivacyAcknowledged(e.target.checked)} aria-invalid={submitAttempted && !privacyAcknowledged} className="w-5 h-5 text-emerald-500 bg-white border-slate-300 rounded focus:ring-emerald-500 cursor-pointer" />
+              <div className="flex items-center h-6 shrink-0 mt-0.5">
+                <input type="checkbox" checked={privacyAcknowledged} onChange={(e) => setPrivacyAcknowledged(e.target.checked)} aria-invalid={submitAttempted && !privacyAcknowledged} className="size-6 accent-teal-800 text-emerald-500 bg-white border-slate-300 rounded focus:ring-emerald-500 cursor-pointer" />
               </div>
               <div className="flex flex-col">
-                <span className={`text-[12px] font-bold transition-colors ${privacyAcknowledged ? 'text-emerald-800' : 'text-slate-700 group-hover:text-slate-900'}`}>รับทราบประกาศความเป็นส่วนตัว <span className="text-rose-500">*</span></span>
-                <span className={`text-[10px] mt-1 leading-relaxed transition-colors ${privacyAcknowledged ? 'text-emerald-600' : 'text-slate-500'}`}>ข้าพเจ้าได้อ่านและรับทราบว่าเทศบาลจะใช้ข้อมูล รูปภาพ และพิกัดเพื่อรับเรื่อง ตรวจสอบ ประสานงาน และติดตามผลตามภารกิจสาธารณะ การทำเครื่องหมายนี้เป็นการยืนยันการรับทราบ ไม่ใช่การยินยอมแบบเหมารวม</span>
-                <a href="/privacy" target="_blank" rel="noreferrer" className="mt-2 w-fit text-[10px] font-bold text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:text-indigo-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                <span className={`text-[15px] font-bold transition-colors ${privacyAcknowledged ? 'text-emerald-800' : 'text-slate-700 group-hover:text-slate-900'}`}>รับทราบประกาศความเป็นส่วนตัว <span className="text-rose-500">*</span></span>
+                <span className={`text-[14px] mt-1 leading-relaxed transition-colors ${privacyAcknowledged ? 'text-emerald-800' : 'text-slate-600'}`}>ข้าพเจ้าได้อ่านและรับทราบว่าเทศบาลจะใช้ข้อมูล รูปภาพ และพิกัดเพื่อรับเรื่อง ตรวจสอบ ประสานงาน และติดตามผลตามภารกิจสาธารณะ การทำเครื่องหมายนี้เป็นการยืนยันการรับทราบ ไม่ใช่การยินยอมแบบเหมารวม</span>
+                <a href="/privacy" target="_blank" rel="noreferrer" className="mt-2 w-fit text-[14px] font-bold text-teal-700 underline decoration-teal-300 underline-offset-2 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
                   อ่านนโยบายความเป็นส่วนตัวฉบับเต็ม (เปิดแท็บใหม่)
                 </a>
               </div>
             </label>
-            {submitAttempted && !privacyAcknowledged && <p className="mt-2 text-[11px] font-bold text-rose-600" role="alert">กรุณาอ่านประกาศความเป็นส่วนตัวและยืนยันการรับทราบก่อนส่ง</p>}
+            {submitAttempted && !privacyAcknowledged && <p className="mt-2 text-[14px] font-bold text-rose-600" role="alert">กรุณาอ่านประกาศความเป็นส่วนตัวและยืนยันการรับทราบก่อนส่ง</p>}
           </div>
 
         </form>
         
         {/* 🚀 Fixed Bottom Submit Button (ลอยติดอยู่ด้านล่างเสมอ z-[100000] ป้องกันโดนบัง) */}
-        <div className={`absolute bottom-0 left-0 right-0 p-5 bg-white/95 backdrop-blur-xl border-t border-slate-100 shadow-[0_-10px_30px_rgba(0,0,0,0.05)] z-[100000] flex flex-col justify-center transition-all duration-300 ${isExpanded ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none md:opacity-100 md:pointer-events-auto'}`}>
+        <div className={`absolute bottom-0 left-0 right-0 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-xl border-t border-slate-100 shadow-[0_-10px_30px_rgba(0,0,0,0.05)] z-[100000] flex flex-col justify-center transition-all duration-300 ${isExpanded ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none md:opacity-100 md:pointer-events-auto'}`}>
           {!canSubmit && cooldownTime === 0 && !isSubmitting && (
-            <p className="mb-2 text-center text-[11px] font-semibold text-slate-500" aria-live="polite">เหลือ {invalidItems.length} รายการก่อนส่ง</p>
+            <p className="mb-2 text-center text-[14px] font-semibold text-slate-600" aria-live="polite">เหลือ {invalidItems.length} รายการก่อนส่ง</p>
           )}
           <button 
             type="submit"
             form="incident-report-form"
             disabled={isSubmitting || cooldownTime > 0}
-            className={`w-full py-4 rounded-2xl font-black text-[15px] shadow-lg flex justify-center items-center space-x-2 transition-all duration-300 transform 
+            className={`w-full py-4 rounded-xl font-bold text-[17px] flex justify-center items-center space-x-2 transition-all duration-300 transform 
               ${(isSubmitting || cooldownTime > 0) 
-                ? 'bg-slate-300 text-slate-500 cursor-not-allowed shadow-none' 
+                ? 'bg-slate-300 text-slate-600 cursor-not-allowed shadow-none' 
                 : canSubmit
-                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white shadow-indigo-500/30 hover:shadow-indigo-500/50 hover:-translate-y-0.5 active:scale-95'
-                  : 'bg-amber-500 text-white shadow-amber-500/20 hover:bg-amber-600'}`}
+                  ? 'bg-[#176b68] text-white hover:bg-teal-900'
+                  : 'bg-[#fef3c7] text-[#92400e] hover:bg-amber-200'}`}
           >
             {isSubmitting ? (
               <><svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> <span>กำลังอัปโหลดข้อมูล...</span></>
