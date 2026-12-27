@@ -1,4 +1,5 @@
 'use client';
+import TambonSummary from '@/components/gis/TambonSummary'
 import {incidentGroup} from './report/TopicPicker' 
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
@@ -164,7 +165,7 @@ const CustomToggleBox = ({ label, source, active, onClick, dotColor = '#38bdf8',
 
 const getWmoWeatherDesc = (code: number) => {
   const codes: Record<number, string> = { 0: 'แจ่มใส', 1: 'มีเมฆบางส่วน', 2: 'มีเมฆครึ้ม', 3: 'เมฆเป็นส่วนมาก', 45: 'มีหมอก', 48: 'หมอกหนา', 51: 'ฝนปรอยๆ', 61: 'ฝนเล็กน้อย', 63: 'ฝนปานกลาง', 65: 'ฝนตกหนัก', 80: 'ฝนเป็นหย่อมๆ', 95: 'พายุฝนฟ้าคะนอง' };
-  return codes[code] || 'ปกติ';
+  return codes[code] || (code>=95?'พายุฝน':code>=80?'ฝนเป็นช่วง':code>=70?'หิมะ':code>=51?'ฝน': 'ไม่ระบุสภาพ');
 };
 const getWeatherSymbol = (code: number) => {
   if (code === 0) return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1" /></svg>'; if (code === 1 || code === 2) return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1" /></svg>'; if (code === 3) return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17a4 4 0 1 1 1-7 5 5 0 0 1 10 1 3 3 0 0 1 0 6H7Z" /></svg>'; if (code >= 45 && code <= 48) return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17a4 4 0 1 1 1-7 5 5 0 0 1 10 1 3 3 0 0 1 0 6H7Z" /></svg>'; if (code >= 51 && code <= 67) return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16a4 4 0 1 1 1-7 5 5 0 0 1 10 1 3 3 0 0 1 0 6H7Zm2 3-1 2m6-2-1 2" /></svg>'; if (code >= 80 && code <= 82) return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16a4 4 0 1 1 1-7 5 5 0 0 1 10 1 3 3 0 0 1 0 6H7Zm2 3-1 2m6-2-1 2" /></svg>'; if (code >= 95) return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16a4 4 0 1 1 1-7 5 5 0 0 1 10 1 3 3 0 0 1 0 6H7Zm2 3-1 2m6-2-1 2" /></svg>'; return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1" /></svg>';
@@ -200,35 +201,12 @@ export default function BoLuangDashboard() {
   const coordsRef = useRef<HTMLSpanElement>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
-  const [currentTime, setCurrentTime] = useState<Date>(new Date());
-  const [headerWeather, setHeaderWeather] = useState<{ temp: number; wCode: number } | null>(null);
 
   //  State สำหรับฟีเจอร์ติดตั้ง PWA
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null); 
   const [isInstallable, setIsInstallable] = useState(false);
 
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
-  useEffect(() => {
-    const fetchHeaderWeather = async () => {
-      try {
-        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${BO_LUANG_LAT}&longitude=${BO_LUANG_LNG}&current=temperature_2m,weathercode&timezone=Asia%2FBangkok`);
-        const data = await res.json();
-        if (data && data.current) {
-          setHeaderWeather({
-            temp: data.current.temperature_2m,
-            wCode: data.current.weathercode
-          });
-        }
-      } catch (err) {
-        console.warn('Header weather fetch failed:', err);
-      }
-    };
-    fetchHeaderWeather();
-  }, []);
   
   const [apiStatus, setApiStatus] = useState({ tmd: '', pm25: '', onwrRain: '', onwrWater: '', gistda: '' });
   const [searchQuery, setSearchQuery] = useState('');
@@ -1157,7 +1135,7 @@ export default function BoLuangDashboard() {
       <div className="absolute inset-0 z-0 bg-white overflow-hidden">        
         <div className="absolute inset-0 pointer-events-auto" style={{ zIndex: 10 }}>         
           <div 
-            className={`absolute top-[150px] z-[1000] flex flex-col space-y-2 transition-all duration-500 ease-in-out pointer-events-auto ${
+            className={`bl-map-controls absolute top-[150px] z-[1000] flex flex-col space-y-2 transition-all duration-500 ease-in-out pointer-events-auto ${
               isLeftPanelOpen && !isMobile ? 'left-[420px]' : 'left-[15px] md:left-[50px]'
             }`}
           >
@@ -1604,10 +1582,9 @@ className="w-full h-full z-0"
             <p className="text-sm text-slate-600">ระบบสารสนเทศเพื่อการบริหารจัดการสาธารณภัย</p>
           </div>
         </div>
-        <div className="hidden items-center gap-4 text-sm text-slate-600 xl:flex">
-          <span>{headerWeather ? `${Math.round(headerWeather.temp)}°C · ${getWmoWeatherDesc(headerWeather.wCode)}` : 'กำลังตรวจสอบข้อมูลอากาศ'}</span>
-          <span className="border-l border-slate-200 pl-4 tabular-nums">{mounted ? currentTime.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) : 'กำลังซิงค์เวลา'}</span>
-        </div>
+        <TambonSummary villages={villages} describe={getWmoWeatherDesc} showFire={()=>{
+          setHotspot(true);selectFire(0);setIsLeftPanelOpen(false);setIsRightPanelOpen(true)
+        }}/>
         <div className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={() => togglePanel('left')} aria-label="ชั้นอากาศและน้ำ" aria-expanded={isLeftPanelOpen} aria-controls="gis-environment-panel" className="bl-toolbar-button">
             <ServiceIcon name="weather" /><span className="hidden sm:inline">อากาศและน้ำ</span>

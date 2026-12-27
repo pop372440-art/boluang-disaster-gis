@@ -138,3 +138,35 @@
   .bl-map-header { padding-inline: 6px; gap: 4px; }
   .bl-map-header > div:first-child { gap: 5px; }
 }
+
+/* A quiet summary, independent of the selected map location. */
+.bl-summary{display:flex;align-items:center;justify-content:center;color:#526275;font-variant-numeric:tabular-nums}
+.bl-summary>button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 clamp(10px,1vw,22px);position:relative;white-space:nowrap;text-align:left;cursor:pointer}
+.bl-summary>button+button::before{content:"";position:absolute;left:0;height:24px;width:1px;background:#e7ecf0}
+.bl-summary>button:hover{color:#155e75;background:#f8fafc}
+.bl-summary strong,.bl-summary small{display:block;line-height:1.4}
+.bl-summary strong{font-size:14px;font-weight:500}
+.bl-summary small{font-size:11px;font-weight:400;color:#637184}
+@media(max-width:1359px){
+ .bl-summary{position:absolute;top:71px;left:0;right:0;height:48px;background:white;border-block:1px solid #edf1f4}
+ .bl-map nav[aria-label="เมนูหลัก"]{top:119px}
+ .bl-map .bl-map-controls{top:197px}
+ .bl-summary>button{flex:1;max-width:168px;padding:0 3px}
+}
+@media(min-width:1024px) and (max-width:1359px){
+ .bl-map #gis-layer-panel,.bl-map #gis-environment-panel{top:191px}
+ .bl-map aside > div > div{max-height:calc(100dvh - 207px)}
+}
+@media(max-width:540px){
+ .bl-summary>button{gap:3px;text-align:center}
+ .bl-summary>button:nth-child(2),.bl-summary>button:nth-child(3){flex:1.22}
+ .bl-summary>button:nth-child(4){flex:.85}
+ .bl-summary>button>svg{display:none}
+ .bl-summary small{white-space:normal;line-height:1.15}
+ .bl-summary strong{font-size:13px}
+}
+@media(max-width:359px){
+ .bl-summary>button:nth-child(4){flex:0 0 38px}
+ .bl-summary>button:nth-child(4)>svg{display:block}
+ .bl-summary>button:nth-child(4)>span{display:none}
+}

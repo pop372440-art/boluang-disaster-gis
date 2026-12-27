@@ -52,9 +52,10 @@ export async function GET(request: NextRequest) {
     disaster_type: 'hotspot', key: gistdaKey ?? '',
   }).toString();
 
+  const rolling = request.nextUrl.searchParams.get('window') === '24h' && latitude === BO_LUANG.latitude && longitude === BO_LUANG.longitude;
   const firmsSources = ['VIIRS_SNPP_NRT', 'VIIRS_NOAA20_NRT', 'VIIRS_NOAA21_NRT'];
   const firmsBounds = `${longitude - 0.55},${latitude - 0.46},${longitude + 0.55},${latitude + 0.46}`;
-  const firmsUrls = nasaFirmsKey ? firmsSources.map((source) => new URL(`https://firms.modaps.eosdis.nasa.gov/api/area/csv/${encodeURIComponent(nasaFirmsKey)}/${source}/${firmsBounds}/1`)) : [];
+  const firmsUrls = nasaFirmsKey ? firmsSources.map((source) => new URL(`https://firms.modaps.eosdis.nasa.gov/api/area/csv/${encodeURIComponent(nasaFirmsKey)}/${source}/${firmsBounds}/${rolling ? 2 : 1}`)) : [];
   const [weatherResult, airResult, fireResult, firmsResult] = await Promise.allSettled([
     fetchSource(weatherUrl, 600, 8_000),
     fetchSource(airUrl, 900, 8_000),
@@ -99,6 +100,7 @@ export async function GET(request: NextRequest) {
       airQuality,
       fire: {
         state: fireState,
+        ...(rolling ? { completeWindow: firmsReady && firmsParsed.every(r=>r.ok && r.hotspots.length<200) && dedupedFirms.length<200 } : {}),
         source: useFirms ? 'NASA FIRMS VIIRS' : 'GISTDA Sphere',
         radiusKm: 50,
         count: nearbyHotspots.length,
