@@ -1598,7 +1598,7 @@ className="w-full h-full z-0"
 
       <header className="bl-map-header">
         <div className="flex min-w-0 items-center gap-3">
-          <img src="/Logogis3.png" alt="เทศบาลตำบลบ่อหลวง" className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-contain" />
+          <img src="/Logogis3.png" alt="เทศบาลตำบลบ่อหลวง" className="origin-center scale-125 min-[420px]:scale-[1.3] md:scale-150 h-10 w-10 shrink-0 rounded-full border border-slate-200 object-contain" />
           <div className="min-w-0">
             <h1 className="text-base font-semibold text-slate-900 sm:text-base">บ่อหลวง GIS</h1>
             <p className="text-sm text-slate-600">ระบบสารสนเทศเพื่อการบริหารจัดการสาธารณภัย</p>
