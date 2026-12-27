@@ -63,7 +63,7 @@ export async function POST(req:Request){
    if(!r.data||order.error||!rights(actor,order.data?.[0]?.department||suggest(r.data.risk_type)).direct)return bad()
    if(b.action!=='direct'){
     const department=order.data?.[0]?.department||suggest(r.data.risk_type)
-    if(actor.role!=='approver'||(actor.unit&&actor.unit!==department)||!departments.includes(department))return bad()
+    if(!rights(actor,department).assign||!departments.includes(department))return bad()
     const staff=await client.rpc('gis_unit_staff',{unit_name:department})
     if(staff.error)throw staff.error
     if(b.action==='roster')return reply({people:staff.data})
