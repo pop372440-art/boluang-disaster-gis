@@ -1,4 +1,4 @@
-import {permitted} from '@/lib/case-access'
+import {permitted,assignedTo} from '@/lib/case-access'
 import {authenticateStaff,staffErrorResponse} from '@/lib/staff/security'
 import {rights} from '@/lib/case-policy'
 import {departments,transitions,suggest} from '@/lib/gis-dispatch'
@@ -28,9 +28,9 @@ export async function POST(req:Request){
    const orders=[];const instructions=[]
    for(let i=0;i<ids.length;i+=60){
     if(!trial&&actor.role!=='viewer'){
-     const notes=await client.from('gis_case_instructions').select('report_id,message,created_at').in('report_id',ids.slice(i,i+60)).order('created_at',{ascending:false})
+     const notes=await client.from('gis_case_instructions').select('report_id,message,created_at,assignee,department').in('report_id',ids.slice(i,i+60)).order('created_at',{ascending:false})
      if(notes.error)throw notes.error
-     instructions.push(...notes.data)
+     instructions.push(...notes.data.map(({assignee,...n})=>({...n,assigned:!!assignee,mine:assignee===user.id})))
     }
     for(let start=0;;start+=500){
      const {data,error}=await client.from('gis_dispatch_orders').select('report_id,trial_id,routing_only,trial_stage,department,partners,instruction,revision,created_at').in(key,ids.slice(i,i+60)).order('revision',{ascending:false}).order('id').range(start,start+499)
@@ -56,11 +56,23 @@ export async function POST(req:Request){
    if(saved.error)return reply({error:'บันทึกไม่ได้ กรุณารีเฟรช'},409)
    return reply({ok:true})
   }
-  if(!trial&&b.action==='direct'){
-   if(typeof b.message!=='string'||!b.message.trim()||b.message.length>500||!(await permitted(client,user,[b.id])).has(b.id))return bad()
+  if(!trial&&['direct','roster','delegate'].includes(b.action)){
+   if((b.action==='direct'&&(typeof b.message!=='string'||!b.message.trim()||b.message.length>500))||!(await permitted(client,user,[b.id])).has(b.id))return bad()
    const r=await client.from('gis_live_reports').select('risk_type').eq('id',b.id).neq('workflow_state','closed').single()
    const order=await client.from('gis_dispatch_orders').select('department').eq('report_id',b.id).order('revision',{ascending:false}).limit(1)
    if(!r.data||order.error||!rights(actor,order.data?.[0]?.department||suggest(r.data.risk_type)).direct)return bad()
+   if(b.action!=='direct'){
+    const department=order.data?.[0]?.department||suggest(r.data.risk_type)
+    if(actor.role!=='approver'||(actor.unit&&actor.unit!==department)||!departments.includes(department))return bad()
+    const staff=await client.rpc('gis_unit_staff',{unit_name:department})
+    if(staff.error)throw staff.error
+    if(b.action==='roster')return reply({people:staff.data})
+    const person=staff.data.find((p:{uid:string})=>p.uid===b.assignee)
+    if(!person)return bad()
+    const result=await client.from('gis_case_instructions').insert({report_id:b.id,actor:user.id,department,assignee:person.uid,message:'มอบหมายให้ '+person.label})
+    if(result.error)throw result.error
+    return reply({ok:true})
+   }
    const save=await client.from('gis_case_instructions').insert({report_id:b.id,actor:user.id,message:b.message.trim()})
    if(save.error)throw save.error
    return reply({ok:true})
@@ -78,7 +90,10 @@ export async function POST(req:Request){
    const owner=prev?.department||suggest(found.data.risk_type)
    const auth=rights(actor,owner)
    if(b.action==='route'?!auth.route:(!auth.work||(!auth.route&&b.department!==owner)))return bad()
-   if(b.action==='assign'&&actor.role==='operator')b.partners=prev?.partners||[]
+   if(b.action==='assign'&&actor.role==='operator'){
+    if(!await assignedTo(client,b.id,owner,user.id))return bad()
+    b.partners=prev?.partners||[]
+   }
   }
   if(last.data.length&&!last.data[0].routing_only)return reply({error:'รับเรื่องแล้ว กรุณารีเฟรชรายการ'},409)
   if((last.data[0]?.revision??0)+1!==b.revision)return reply({error:'มีคำสั่งใหม่ กรุณารีเฟรช'},409)

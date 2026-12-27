@@ -396,7 +396,7 @@ type Trial=Pick<StaffReport,'id'|'village_name'|'description'|'reporter_role'|'c
 function DispatchBoard({actor,archiveMode,trial,reports,role,active,call,render,reload}:{actor:Actor;archiveMode:boolean;trial:boolean;reload:()=>void;reports:StaffReport[],role:StaffRole,active:boolean,call:(url:string,init:RequestInit)=>Promise<any>,render:(r:StaffReport,assigned?:boolean|'routed')=>React.ReactNode}){
  const [term,setTerm]=useState('')
  const [filter,select]=useState('ทั้งหมด'),[tests,setTests]=useState<Trial[]>([])
- const [notes,setNotes]=useState<{report_id:string;message:string;created_at:string}[]>([])
+ const [notes,setNotes]=useState<{report_id:string;message:string;created_at:string;assigned:boolean;mine:boolean;department:string}[]>([])
  const [orders,setOrders]=useState<Record<string,Order[]>>({}),[version,refresh]=useState(0),[busy,wait]=useState(true),[error,fail]=useState('')
  useEffect(()=>{
   let live=true
@@ -434,10 +434,11 @@ function DispatchBoard({actor,archiveMode,trial,reports,role,active,call,render,
  {shown.map(r=>{
  const history=orders[r.id]||[],last=history[0]
  const caps=rights(actor,last?.department||suggest(r.risk_type),(r as StaffReport).ownSubmission?'me':'other','me')
+ const appointed=notes.find(n=>n.report_id===r.id&&n.assigned&&n.department===actor.unit)
  const open=statusOf(r)!=='closed'
  const canRoute=!trial&&caps.route&&statusOf(r)==='received'&&(!last||last.routing_only)
  return <article key={r.id} className="queue-card rounded-2xl border border-slate-200 bg-white p-4">
- {active&&!['closed','pending','pending_approval'].includes(statusOf(r))&&(trial||caps.work)&&<Actions key={r.id+'-'+(last?.revision||0)+'-'+(trial?last?.trial_stage:(r as StaffReport).workflow_state)} r={r} last={last} state={trial?last?.trial_stage||'received':(r as StaffReport).workflow_state} approve={trial||caps.work} trial={trial} call={call} done={()=>trial?refresh(v=>v+1):reload()}/>}
+ {active&&!['closed','pending','pending_approval'].includes(statusOf(r))&&(trial||(caps.work&&(role!=='operator'||!appointed||appointed.mine)))&&<Actions key={r.id+'-'+(last?.revision||0)+'-'+(trial?last?.trial_stage:(r as StaffReport).workflow_state)} r={r} last={last} state={trial?last?.trial_stage||'received':(r as StaffReport).workflow_state} approve={trial||caps.work} trial={trial} call={call} done={()=>trial?refresh(v=>v+1):reload()}/>}
 <strong className="text-[#093f70]">#{r.id.slice(-8).toUpperCase()}</strong>
  {trial?<div className="space-y-2 p-3"><b>นายทดสอบ · {r.reporter_role}</b><p>{r.risk_type} · {r.village_name} · ระดับ {r.severity_level}</p><p className="whitespace-pre-wrap break-words">{r.description}</p></div>:render({...r as StaffReport,review:caps.review},last?.routing_only?'routed':!!last)}
  {(last||statusOf(r)!=='closed')&&<p className="queue-unit">{last?(last.routing_only?'ส่งต่อแล้ว รอรับเรื่อง · ':'หน่วยงานรับผิดชอบ · ')+[last.department,...last.partners].join(' + '):'หน่วยงานที่แนะนำ · '+suggest(r.risk_type)}</p>}
@@ -455,6 +456,14 @@ function DispatchBoard({actor,archiveMode,trial,reports,role,active,call,render,
  const answer=await Swal.fire({title:'มอบหมายหน่วยงาน',input:'select',inputOptions:Object.fromEntries(departments.map(d=>[d,d])),inputPlaceholder:'เลือกกองเจ้าภาพ',showCancelButton:true,confirmButtonText:'มอบหมาย',cancelButtonText:'ยกเลิก'})
  if(answer.isConfirmed&&answer.value)await submit({action:'route',id:r.id,revision:(last?.revision||0)+1,department:answer.value,partners:[],instruction:'ส่งต่อหน่วยงานเพื่อรับเรื่อง'})
  }}>มอบหมายกอง</button>}
+ {role==='approver'&&caps.work&&statusOf(r)!=='pending_approval'&&<button className="rounded-lg bg-teal-50 px-3 py-2 text-teal-900" onClick={async()=>{
+ try{
+ const roster=await call('/api/staff/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'roster',id:r.id})})
+ if(!roster.people.length){void Swal.fire('ยังไม่มีเจ้าหน้าที่ในกองนี้');return}
+ const pick=await Swal.fire({title:'มอบหมายเจ้าหน้าที่',input:'select',inputOptions:Object.fromEntries(roster.people.map((p:{uid:string;label:string})=>[p.uid,p.label])),inputPlaceholder:'เลือกผู้รับผิดชอบ',showCancelButton:true,confirmButtonText:'มอบหมาย',cancelButtonText:'ยกเลิก'})
+ if(pick.isConfirmed&&pick.value)await submit({action:'delegate',id:r.id,assignee:pick.value})
+ }catch{void Swal.fire('โหลดรายชื่อไม่ได้')}
+ }}>มอบหมายเจ้าหน้าที่</button>}
  {caps.direct&&<button className="rounded-lg bg-amber-50 text-amber-900 px-3 py-2" onClick={async()=>{
  const answer=await Swal.fire({title:'สั่งการ / เร่งรัด',input:'textarea',inputLabel:'ข้อความภายในเท่านั้น',inputAttributes:{maxlength:'500'},showCancelButton:true,confirmButtonText:'บันทึก',cancelButtonText:'ยกเลิก'})
  if(answer.isConfirmed&&answer.value?.trim())await submit({action:'direct',id:r.id,message:answer.value})

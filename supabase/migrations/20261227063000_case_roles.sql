@@ -38,3 +38,13 @@ begin
 end $$;
 revoke all on function public.gis_decide_case(uuid,uuid,timestamptz,boolean,text,text,text) from public,anon,authenticated;
 grant execute on function public.gis_decide_case(uuid,uuid,timestamptz,boolean,text,text,text) to service_role;
+alter table public.gis_case_instructions add column assignee uuid, add column department text;
+create function public.gis_unit_staff(unit_name text) returns table(uid uuid,label text)
+language sql stable security definer set search_path='' as $$
+ select p.user_id,coalesce(nullif(p.display_name,''),split_part(u.email,'@',1))
+ from public.staff_profiles p join auth.users u on u.id=p.user_id
+ where p.active and p.role='operator' and u.raw_app_meta_data->>'gis_department'=unit_name
+ order by 2
+$$;
+revoke all on function public.gis_unit_staff(text) from public,anon,authenticated;
+grant execute on function public.gis_unit_staff(text) to service_role;

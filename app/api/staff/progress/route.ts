@@ -11,7 +11,7 @@ export async function POST(req:Request){
  if(actor.role==='viewer')return Response.json({error:'ข้อมูลจำกัดสิทธิ์'},{status:403})
  if(!/^[a-f0-9-]{36}$/i.test(id))return bad()
  if(!trial&&!(await permitted(client,user,[id])).has(id))return bad()
- if(!trial&&!list&&!await mayWork(client,actor,id))return bad()
+ if(!trial&&!list&&!await mayWork(client,actor,id,user.id))return bad()
  const parent=await client.from(trial?'gis_report_trials':'boluang_disaster_reports').select('created_at').eq('id',id).single()
  if(!parent.data)return bad()
  if(list)return Response.json({events:[{title:'รับเรื่องแล้ว',time:parent.data.created_at},...await history(client,id,trial,true)]},{headers:{'Cache-Control':'no-store'}})
