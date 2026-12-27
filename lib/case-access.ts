@@ -1,4 +1,4 @@
-import {departments} from './gis-dispatch'
+import {departments,suggest} from './gis-dispatch'
 import type {SupabaseClient,User} from '@supabase/supabase-js'
 export async function permitted(db:SupabaseClient,user:User,ids:string[]){
  const unit=user.app_metadata?.gis_department
@@ -17,6 +17,19 @@ export async function permitted(db:SupabaseClient,user:User,ids:string[]){
  }
  if(data.length<300)break
  }
+ const unassigned=ids.slice(i,i+50).filter(id=>!seen.has(id))
+ if(unassigned.length){
+ const res=await db.from('gis_live_reports').select('id,risk_type').eq('workflow_state','received').in('id',unassigned)
+ if(res.error)throw res.error
+ for(const r of res.data)if(suggest(r.risk_type)===unit)ok.add(r.id)
+ }
  }
  return ok
+}
+
+import {rights,type Actor} from './case-policy'
+export async function mayWork(db:SupabaseClient,a:Actor,id:string){
+ const {data,error}=await db.from('gis_dispatch_orders').select('department,routing_only').eq('report_id',id).order('revision',{ascending:false}).limit(1)
+ if(error)throw error
+ return !!data[0]&&!data[0].routing_only&&rights(a,data[0].department).work
 }

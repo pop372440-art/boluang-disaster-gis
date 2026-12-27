@@ -23,8 +23,14 @@ export async function GET(request: Request) {
     const loaded = (data ?? []) as unknown as Array<Record<string, unknown> & { id: string }>;
     const allowed=await permitted(staff.client,staff.user,loaded.map(r=>r.id))
     const reports=loaded.filter(r=>allowed.has(r.id))
+    for(const r of reports){
+      r.ownSubmission=r.closure_requested_by===staff.user.id||!r.closure_requested_by
+      delete r.closure_requested_by
+      if(['viewer','executive','admin'].includes(staff.role)){r.reporter_name=null;r.resolved_by=null}
+      if(staff.role==='viewer'){r.image_url=null;r.resolved_image_url=null;r.resolved_image_url_2=null;r.description=null;r.action_taken=null;r.approval_note=null}
+    }
     const ids = reports.map(report => report.id);
-    const actionsResult = ids.length
+    const actionsResult = ids.length && staff.role!=="viewer"
       ? await staff.client.from('staff_case_actions').select(STAFF_ACTION_SELECT).in('report_id', ids).order('created_at', { ascending: false })
       : { data: [], error: null };
     if (actionsResult.error) throw actionsResult.error;
@@ -39,3 +45,4 @@ export async function GET(request: Request) {
     return staffErrorResponse(error);
   }
 }
+

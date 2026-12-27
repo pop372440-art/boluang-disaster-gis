@@ -1,11 +1,12 @@
+import {inTerm} from '../case-policy'
 import { createHash } from 'node:crypto';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 
-export const STAFF_ROLES = ['viewer', 'operator', 'approver', 'admin'] as const;
+export const STAFF_ROLES = ['viewer', 'executive', 'operator', 'approver', 'admin'] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
 const ROLE_RANK: Record<StaffRole, number> = {
-  viewer: 0,
+  viewer: 0, executive: 0,
   operator: 1,
   approver: 2,
   admin: 3,
@@ -32,6 +33,7 @@ export class StaffAuthError extends Error {
 export type StaffContext = {
   client: SupabaseClient;
   user: User;
+  actor: import("../case-policy").Actor;
   role: StaffRole;
   aal: string;
   ipHash: string | null;
@@ -43,6 +45,7 @@ export function isStaffRole(value: unknown): value is StaffRole {
 }
 
 export function roleAtLeast(role: StaffRole, required: StaffRole) {
+  if(required==="executive")return role==="executive"
   return ROLE_RANK[role] >= ROLE_RANK[required];
 }
 
@@ -96,7 +99,7 @@ export async function authenticateStaff(
 
   const { data: profile, error: profileError } = await client
     .from('staff_profiles')
-    .select('role,active')
+    .select('role,active,coordinator,deputy_from,deputy_until')
     .eq('user_id', userData.user.id)
     .maybeSingle();
   if (profileError) throw new StaffAuthError(503, 'STAFF_PROFILE_UNAVAILABLE', 'ไม่สามารถตรวจสอบสิทธิ์เจ้าหน้าที่ได้');
@@ -111,10 +114,13 @@ export async function authenticateStaff(
     throw new StaffAuthError(403, 'ROLE_FORBIDDEN', 'สิทธิ์ของคุณไม่เพียงพอสำหรับรายการนี้');
   }
 
+  const unit=String(userData.user.app_metadata?.gis_department||'')
+  const actor={role:profile.role,unit,coordinator:profile.role==='approver'&&profile.coordinator===true,deputy:profile.role==='operator'&&inTerm(profile.deputy_from,profile.deputy_until)}
+  if(actor.role==='executive'||actor.coordinator)userData.user.app_metadata={...userData.user.app_metadata,gis_department:''}
   const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0]?.trim() || request.headers.get('x-real-ip');
   return {
     client,
-    user: userData.user,
+    user: userData.user, actor,
     role: profile.role,
     aal,
     ipHash: fingerprint(ip || null),
@@ -135,3 +141,4 @@ export function staffErrorResponse(error: unknown) {
     headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
   });
 }
+
