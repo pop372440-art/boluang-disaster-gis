@@ -136,44 +136,53 @@ export default function PublicDashboard() {
   const reset=()=>{setFilters(EMPTY_FILTERS);setPage(0)}
   const options=[['village','หมู่บ้าน',villages],['riskType','ประเภทเหตุ',riskTypes],['status','สถานะ',statuses]] as const
   const metrics=[
-    ['reports','รับแจ้งทั้งหมด',total,'รายการ'],
-    ['clock','ยังไม่ปิดเรื่อง',total-resolved,'รายการ'],
-    ['check','ปิดเรื่องแล้ว',resolved,'รายการ'],
-    ['rate','อัตราปิดเรื่อง',total?Number(pct.toFixed(1)):'—','%']
+    ['reports','แจ้งเหตุทั้งหมด',total,'รายการ'],
+    ['clock','งานคงค้าง',total-resolved,'รายการ'],
+    ['check','เสร็จสิ้น',resolved,'รายการ'],
+    ['rate','อัตราปิดงาน',total?Number(pct.toFixed(1)):'—','%']
   ] as const
   const stops=riskData.map(({value},i)=>{
     const start=riskData.slice(0,i).reduce((n,r)=>n+r.value,0)
     return colors[i%colors.length]+' '+start*100/total+'% '+(start+value)*100/total+'%'
   })
   return <div className="bo-stats">
-    <nav><div className="wrap line"><strong><Icon name="map"/> บ่อหลวง GIS <small>เทศบาลตำบลบ่อหลวง</small></strong><Link href="/">กลับแผนที่</Link></div></nav>
+    <nav><div className="wrap line">
+      <div className="brand"><Icon name="rate"/><div><h1>สถิติการแจ้งเหตุ</h1><p>เทศบาลตำบลบ่อหลวง จ.เชียงใหม่</p></div></div>
+      <Link href="/" aria-label="กลับแผนที่" title="กลับแผนที่"><Icon name="map"/><span>กลับแผนที่</span></Link>
+    </div></nav>
     <main className="wrap">
-      <div className="line heading"><div><h1>สถิติการแจ้งเหตุ</h1><p>รายงานจากประชาชน · อัปเดตทุก 1 นาที</p></div>
+      <div className="line heading"><p>รายงานจากประชาชน · อัปเดตทุก 1 นาที</p>
       <div className="stamp">{metadata&&<small>{error?'ข้อมูลเดิม':'อัปเดต'} {formatDateTime(metadata.generatedAt)}</small>}<button disabled={refreshing} onClick={()=>void loadDashboard(true)}><Icon name="refresh"/>{refreshing?'กำลังโหลด…':'รีเฟรช'}</button></div></div>
       {error&&<p role="alert">โหลดข้อมูลไม่สำเร็จ {metadata?'กำลังแสดงข้อมูลที่โหลดได้ครั้งล่าสุด':'กรุณากดรีเฟรชอีกครั้ง'}</p>}
       {metadata&&<>
       {metadata.truncated&&<p role="alert">สถิติครอบคลุมเฉพาะ {metadata.rowLimit.toLocaleString()} รายการล่าสุด</p>}
-      <section className="box filters" aria-label="ตัวกรอง">
-        <div className="line"><div className="range">{[0,1,7,30].map(days=><button key={days} aria-pressed={days?filters.dateFrom===thaiDay(days-1)&&filters.dateTo===thaiDay(0):!filters.dateFrom&&!filters.dateTo} onClick={()=>{setPage(0);setFilters({...filters,dateFrom:days?thaiDay(days-1):'',dateTo:days?thaiDay(0):''})}}>{days===0?'ทุกช่วงเวลา':days===1?'วันนี้':days+' วัน'}</button>)}</div>
-        <button className="clear" disabled={!hasFilters} onClick={reset}>ล้างตัวกรอง</button></div>
+      <section className="quick" aria-label="ช่วงเวลา">
+        <div className="range">{[0,1,7,30].map(days=><button key={days} aria-pressed={days?filters.dateFrom===thaiDay(days-1)&&filters.dateTo===thaiDay(0):!filters.dateFrom&&!filters.dateTo} onClick={()=>{setPage(0);setFilters({...filters,dateFrom:days?thaiDay(days-1):'',dateTo:days?thaiDay(0):''})}}>{days===0?'ทุกช่วงเวลา':days===1?'วันนี้':days+' วัน'}</button>)}</div>
+      </section>
+      {!invalid&&(<section className="metrics" aria-label="สถิติตามตัวกรอง" aria-live="polite">{metrics.map(([name,title,n,unit])=><article key={name} className={'box '+name}><h2><Icon name={name}/>{title}</h2><b>{n.toLocaleString()}</b> {unit}
+      {name==='rate'&&<div className="track"><i style={{width:pct+'%'}}/></div>}</article>)}</section>)}
+      <div className="filter-panel box">
+        <details className="filters">
+          <summary>ตัวกรองเพิ่มเติม</summary>
         <div className="fields">{(['dateFrom','dateTo'] as const).map(k=><label key={k}>{k==='dateFrom'?'ตั้งแต่วันที่':'ถึงวันที่'}<input type="date" value={filters[k]} onChange={e=>updateFilter(k,e.target.value)}/></label>)}
         {options.map(([k,label,values])=><label key={k}>{label}<select value={filters[k]} onChange={e=>updateFilter(k,e.target.value)}><option value="">ทั้งหมด</option>{values.map(v=><option key={v}>{v}</option>)}</select></label>)}</div>
-      </section>
+        </details>
+        <button className="clear" disabled={!hasFilters} onClick={reset}>ล้างตัวกรอง</button>
+        {hasFilters&&<p className="applied" aria-live="polite">{[filters.dateFrom&&'ตั้งแต่ '+filters.dateFrom,filters.dateTo&&'ถึง '+filters.dateTo,filters.village,filters.riskType,filters.status].filter(Boolean).join(' · ')}</p>}
+      </div>
       {invalid?<p role="alert">วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด</p>:<>
-      <section className="metrics" aria-label="สถิติตามตัวกรอง" aria-live="polite">{metrics.map(([name,title,n,unit])=><article key={name} className={'box '+name}><h2><Icon name={name}/>{title}</h2><b>{n.toLocaleString()}</b> {unit}
-      {name==='rate'&&<div className="track"><i style={{width:pct+'%'}}/></div>}</article>)}</section>
       {!total?<section className="box blank"><h2>{hasFilters?'ไม่พบรายการตามตัวกรอง':'ยังไม่มีรายงาน'}</h2>{hasFilters&&<button onClick={reset}>แสดงทั้งหมด</button>}</section>:<>
       <section className="graphs">
         <article className="box"><div className="line"><h2>สัดส่วนประเภทเหตุ</h2><small>{riskData.length} ประเภท</small></div>
-        <div className="split"><div className="ring" aria-hidden="true" style={{background:'conic-gradient('+stops.join(',')+')'}}><div><b>{total.toLocaleString()}</b>รายการ</div></div>
+        <p>แตะประเภทเหตุเพื่อกรองรายการ</p><div className="split"><div className="ring" aria-hidden="true" style={{background:'conic-gradient('+stops.join(',')+')'}}><div><b>{total.toLocaleString()}</b>รายการ</div></div>
         <div className="legend">{riskData.map(({name,value},i)=><button key={name} aria-pressed={filters.riskType===name} onClick={()=>updateFilter('riskType',filters.riskType?'':name)}><i style={{background:colors[i%colors.length]}}/>{name}<strong>{value}</strong><small>{Number((100*value/total).toFixed(1))}%</small></button>)}</div></div></article>
         <article className="box"><div className="line"><h2>พื้นที่รับแจ้งสูงสุด</h2><small>5 อันดับแรก · รายการ</small></div>
-        {villageData.map(({name,value},i)=><button className="rank" key={name} aria-pressed={filters.village===name} onClick={()=>updateFilter('village',filters.village?'':name)}><small>{i+1}</small><span>{name}</span><span className="track"><i style={{width:value/villageData[0].value*100+'%'}}/></span><strong>{value}</strong></button>)}</article>
+        <p>แตะชื่อหมู่บ้านเพื่อกรองรายการ</p>{villageData.map(({name,value},i)=><button className="rank" key={name} aria-pressed={filters.village===name} onClick={()=>updateFilter('village',filters.village?'':name)}><small>{i+1}</small><span>{name}</span><span className="track"><i style={{width:value/villageData[0].value*100+'%'}}/></span><strong>{value}</strong></button>)}</article>
       </section>
-      <p className="hint">เลือกประเภทเหตุหรือชื่อพื้นที่ในกราฟเพื่อกรองรายการ · จำนวนรับแจ้งไม่ได้บ่งชี้ระดับความเสี่ยง</p>
+      <p className="hint">จำนวนรับแจ้งไม่ได้บ่งชี้ระดับความเสี่ยง</p>
       <section className="box records"><div className="line"><h2>รายการแจ้งเหตุ</h2><small>ใหม่ไปเก่า · {current*10+1}–{Math.min(total,current*10+10)} จาก {total}</small></div>
       <table><thead><tr>{['วันและเวลา','ประเภทเหตุ','หมู่บ้าน','ระดับความรุนแรง','สถานะ'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
-      {filtered.slice(current*10,current*10+10).map((r,i)=><tr key={i}><td>{formatDateTime(r.createdAt)}</td><td><strong>{r.riskType}</strong></td><td>{r.villageName}</td><td><span>ระดับความรุนแรง </span>{r.severityLevel??'ไม่ระบุ'}</td><td><em className={isResolvedStatus(r.status)?'closed':''}>{r.status}</em></td></tr>)}</tbody></table>
+      {filtered.slice(current*10,current*10+10).map((r,i)=><tr key={i}><td>{formatDateTime(r.createdAt)}</td><td><strong>{r.riskType}</strong></td><td>{r.villageName}</td><td><span>ระดับความรุนแรง </span>{r.severityLevel??'ไม่ระบุ'}</td><td><em className={isResolvedStatus(r.status)?'closed':''}>{isResolvedStatus(r.status)?'เสร็จสิ้น':r.status}</em></td></tr>)}</tbody></table>
       {total>10&&<div className="line"><button disabled={!current} onClick={()=>setPage(current-1)}>ก่อนหน้า</button> หน้า {current+1} / {Math.ceil(total/10)} <button disabled={(current+1)*10>=total} onClick={()=>setPage(current+1)}>ถัดไป</button></div>}</section>
       </>}</>}
       <details><summary>แหล่งข้อมูลและข้อจำกัด</summary>แบบฟอร์มประชาชนและสถานะที่เจ้าหน้าที่บันทึก · เวลาไทย · รับแจ้งล่าสุดในฐานข้อมูล {formatDateTime(metadata.newestIncidentAt)}<br/>ข้อมูลนี้ใช้สรุปสถิติ ไม่ใช้สั่งการสด ระบบอาจช่วยร่างข้อความด้วย AI แต่ไม่ได้บันทึกการใช้ AI แยกรายการ</details>
@@ -181,3 +190,4 @@ export default function PublicDashboard() {
     </main>
   </div>
 }
+
