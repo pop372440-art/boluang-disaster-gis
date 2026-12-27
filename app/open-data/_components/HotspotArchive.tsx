@@ -44,13 +44,13 @@ export default function HotspotArchive() {
           <strong>{satelliteName(p.satellite)} {p.ID_Hotspot} · {[p.tambon,p.district,p.province].filter(Boolean).join(' / ') || 'ไม่ระบุพื้นที่'}</strong>
           <p className="mt-1 text-sm text-slate-600">{new Date(p.acquiredAt).toLocaleString('th-TH', {dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'})} น. · {p.latitude}, {p.longitude}</p>
         </div>
-        <button type="button" className="min-h-11 rounded-lg border border-sky-300 bg-white px-3 font-semibold text-sky-900"
+        <button type="button" className="min-h-11 rounded-lg border border-teal-300 bg-white px-3 font-semibold text-teal-900"
           onClick={() => { select(p); dialog.current?.showModal() }}>ดูรายละเอียดและดาวน์โหลด</button>
       </li>)}
     </ul>
   }
 
-  return <section id="hotspot-archive" aria-labelledby="archive-title" className="scroll-mt-40 rounded-xl border border-slate-200 bg-white p-5 md:p-6">
+  return <section id="hotspot-archive" aria-labelledby="archive-title" className="scroll-mt-40 rounded-xl border border-slate-200 bg-white p-4 md:p-6">
     <h2 id="archive-title" className="text-lg font-bold">ทะเบียนจุดความร้อนนอกเขตบ่อหลวงย้อนหลัง 30 วัน</h2>
     <p className="mt-1 text-sm text-slate-600">ข้อมูลอ้างอิงสำหรับหน่วยงานข้างเคียง · เวลาไทย · ดาวน์โหลด Excel และ KML รายจุด · ไม่แจ้งเตือนผ่าน LINE</p>
     {error ? <button className="mt-3 min-h-11 underline" onClick={() => retry(n => n+1)}>โหลดทะเบียนไม่ได้ ลองอีกครั้ง</button> :
@@ -68,3 +68,4 @@ export default function HotspotArchive() {
     </dialog>
   </section>
 }
+

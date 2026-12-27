@@ -34,10 +34,10 @@ export default function GisMetadataPage() {
       <section className="space-y-4" aria-labelledby="gis-datasets-title">
         <h2 id="gis-datasets-title" className="text-xl font-semibold">ไฟล์ GIS {datasets.length} รายการ</h2>
         {datasets.map(([filename, dataset]) => (
-          <article key={filename} className="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
+          <article key={filename} className="rounded-xl border border-slate-200 bg-white p-4 md:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h3 className="text-lg font-semibold">{dataset.title}</h3><p className="mt-1 font-mono text-sm text-slate-500">{filename} · {dataset.dataset_id}</p></div>
-              <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-bold text-sky-700">{dataset.status}</span>
+              <div><h3 className="text-lg font-semibold">{dataset.title}</h3><p className="mt-1 font-mono text-sm text-slate-600">{filename} · {dataset.dataset_id}</p></div>
+              <span className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-sm font-bold text-teal-700">{dataset.status}</span>
             </div>
             <dl className="mt-4">
               <DetailRow label="รุ่น / วันออกรุ่น">{dataset.version} · {dataset.release_date}</DetailRow>
@@ -57,3 +57,4 @@ export default function GisMetadataPage() {
     </DocumentPage>
   );
 }
+

@@ -32,14 +32,14 @@ export default function DataDictionaryPage() {
       <section className="space-y-4" aria-labelledby="dictionary-title">
         <h2 id="dictionary-title" className="text-xl font-semibold">รายละเอียดฟิลด์</h2>
         {datasets.map(([datasetId, dataset]) => (
-          <article key={datasetId} className="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
+          <article key={datasetId} className="rounded-xl border border-slate-200 bg-white p-4 md:p-6">
             <h3 className="text-lg font-semibold">{datasetTitles[datasetId] ?? datasetId}</h3>
-            <p className="mt-1 font-mono text-sm text-slate-500">{datasetId}</p>
+            <p className="mt-1 font-mono text-sm text-slate-600">{datasetId}</p>
             {dataset.fields ? (
               <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200">
-                <table className="min-w-full divide-y divide-slate-700 text-left text-base">
+                <table className="w-full table-fixed divide-y divide-slate-200 text-left text-base">
                   <thead className="bg-white"><tr><th className="px-4 py-3 font-bold text-slate-700">ชื่อฟิลด์</th><th className="px-4 py-3 font-bold text-slate-700">ความหมาย</th></tr></thead>
-                  <tbody className="divide-y divide-slate-700">{Object.entries(dataset.fields).map(([field, meaning]) => <tr key={field}><th scope="row" className="whitespace-nowrap px-4 py-3 font-mono text-sky-700">{field}</th><td className="px-4 py-3 leading-6 text-slate-800">{meaning}</td></tr>)}</tbody>
+                  <tbody className="divide-y divide-slate-200">{Object.entries(dataset.fields).map(([field, meaning]) => <tr key={field}><th scope="row" className="w-2/5 px-2 py-3 font-mono text-sm md:px-4 text-teal-700">{field}</th><td className="px-2 py-3 leading-6 md:px-4 text-slate-800">{meaning}</td></tr>)}</tbody>
                 </table>
               </div>
             ) : null}
@@ -55,3 +55,4 @@ export default function DataDictionaryPage() {
     </DocumentPage>
   );
 }
+

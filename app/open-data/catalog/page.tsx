@@ -8,7 +8,7 @@ const statusLabels: Record<string, { label: string; className: string }> = {
   published_public_safe: { label: 'เผยแพร่แบบลดข้อมูลส่วนบุคคล', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
   withheld_pending_official_verification: { label: 'ระงับเผยแพร่เพื่อรอตรวจรับรอง', className: 'border-rose-200 bg-rose-50 text-rose-700' },
   published_with_provenance_warning: { label: 'เผยแพร่พร้อมคำเตือนแหล่งที่มา', className: 'border-amber-200 bg-amber-50 text-amber-700' },
-  published_context_only: { label: 'เผยแพร่เพื่อใช้เป็นข้อมูลบริบท', className: 'border-sky-200 bg-sky-50 text-sky-700' },
+  published_context_only: { label: 'เผยแพร่เพื่อใช้เป็นข้อมูลบริบท', className: 'border-teal-200 bg-teal-50 text-teal-700' },
 };
 
 export default function CatalogPage() {
@@ -25,9 +25,9 @@ export default function CatalogPage() {
         {catalog.datasets.map(dataset => {
           const status = statusLabels[dataset.publication_status] ?? { label: dataset.publication_status, className: 'border-slate-200 bg-white text-slate-800' };
           return (
-            <article key={dataset.dataset_id} className="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
+            <article key={dataset.dataset_id} className="rounded-xl border border-slate-200 bg-white p-4 md:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div><h3 className="text-lg font-semibold">{dataset.title}</h3><p className="mt-1 font-mono text-sm text-slate-500">{dataset.dataset_id}</p></div>
+                <div><h3 className="text-lg font-semibold">{dataset.title}</h3><p className="mt-1 font-mono text-sm text-slate-600">{dataset.dataset_id}</p></div>
                 <span className={`rounded-full border px-3 py-1 text-sm font-bold ${status.className}`}>{status.label}</span>
               </div>
               <dl className="mt-4">
@@ -46,3 +46,4 @@ export default function CatalogPage() {
     </DocumentPage>
   );
 }
+
