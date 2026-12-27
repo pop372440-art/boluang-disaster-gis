@@ -12,7 +12,8 @@ html.civic{--ink:#102238;--sea:#176b68;--paper:#f4f7fa;--line:#dbe4ea;--navy:#09
 .civic :is(form,main:not(.bl-map),.staff-work,.swal2-popup) :is(input:not([type]),input:is([type=email],[type=password],[type=text],[type=search],[type=tel]),select,textarea):not(.leaflet-container *){font-size:1rem;border-radius:12px;min-height:46px;max-width:100%}
 .civic :is(.bl-toolbar-button,.bl-nav-qr,button.rounded-xl,a.rounded-xl,.swal2-confirm){border-radius:12px}
 .civic :is(.bl-toolbar-button,.bl-nav-qr,nav a,nav button) svg:not(.leaflet-container *){width:20px;height:20px;flex-shrink:0}
-.civic .bl-map nav a[href="/status"]{color:#116561;background:#e6f6f2}
+.civic .bl-map nav[aria-label="เมนูหลัก"] :is(a,button),.civic .bl-map-header .bl-toolbar-button{color:#334155}
+.civic .bl-map nav[aria-label="เมนูหลัก"] a[aria-current="page"],.civic .bl-map-header .bl-toolbar-button[aria-expanded="true"]{color:#0e7490;background:#dcf7fb;border-color:#a5e5ef}
 .civic .staff-login{border-top:5px solid var(--sea);box-shadow:0 16px 50px #163c5412}
 .staff-login input{background:#f8fafc;min-height:54px}
 .staff-login p:first-child{letter-spacing:.02em}
