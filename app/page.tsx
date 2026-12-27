@@ -7,6 +7,7 @@ import Link from 'next/link';
 import HotspotStatus from '@/components/gis/HotspotStatus'
 import HotspotDetail,{InteractiveBands} from '@/components/gis/HotspotDetail'
 import {assessment} from '@/lib/hotspot/boundary'
+import ServiceIcon from '@/components/ui/ServiceIcon';
 import LineIcon from '@/components/ui/LineIcon';
 import ExternalFloodLink from '@/components/ui/ExternalFloodLink';
 import AreaContextPanel from '@/components/gis/AreaContextPanel';
@@ -28,12 +29,12 @@ const MAX_DISTANCE_KM = 150;
 
 const PRIMARY_NAV = [
   { href: '/', label: 'แผนที่', icon: 'map' },
-  { href: '/patrol', label: 'ลาดตระเวนไฟป่า', icon: 'report' },
-  { href: '/center', label: 'ศูนย์สถานการณ์', icon: 'chart' },
+  { href: '/patrol', label: 'ลาดตระเวนไฟป่า', icon: 'patrol' },
+  { href: '/center', label: 'ศูนย์สถานการณ์', icon: 'center' },
   { href: '/report', label: 'แจ้งเหตุ', icon: 'report' },
   { href: '/status', label: 'ติดตามคำร้อง', icon: 'search' },
   { href: '/dashboard', label: 'สถิติการแจ้งเหตุ', icon: 'chart' },
-  { href: '/daily-report', label: 'รายงานประจำวัน', icon: 'chart' },
+  { href: '/daily-report', label: 'รายงานประจำวัน', icon: 'daily' },
   { href: '/open-data', label: 'ข้อมูลเปิด', icon: 'download' },
 ] as const;
 
@@ -1609,13 +1610,13 @@ className="w-full h-full z-0"
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={() => togglePanel('left')} aria-label="ชั้นอากาศและน้ำ" aria-expanded={isLeftPanelOpen} aria-controls="gis-environment-panel" className="bl-toolbar-button">
-            <LineIcon name="weather" /><span className="hidden sm:inline">อากาศและน้ำ</span>
+            <ServiceIcon name="weather" /><span className="hidden sm:inline">อากาศและน้ำ</span>
           </button>
           <button type="button" onClick={() => togglePanel('right')} aria-label="ชั้นข้อมูล" aria-expanded={isRightPanelOpen} aria-controls="gis-layer-panel" className="bl-toolbar-button">
-            <LineIcon name="layers" /><span>ชั้นข้อมูล</span>
+            <ServiceIcon name="layers" /><span>ชั้นข้อมูล</span>
           </button>
           <button type="button" aria-label="ติดตั้งแอป" onClick={() => { if (isInstallable && deferredPrompt) handleInstallClick(); else setShowQrModal(true); }} className="bl-toolbar-button hidden md:inline-flex">
-            <LineIcon name="download" /><span>ติดตั้งแอป</span>
+            <ServiceIcon name="install" /><span>ติดตั้งแอป</span>
           </button>
         </div>
       </header>
@@ -1630,7 +1631,7 @@ className="w-full h-full z-0"
                 aria-current={item.href === '/' ? 'page' : undefined}
                 className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${item.href === '/' ? 'border border-sky-200 bg-sky-400/15 text-sky-700' : item.href === '/report' ? 'text-rose-700 hover:bg-rose-400/10' : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'}`}
               >
-                <LineIcon name={item.icon} />
+                <ServiceIcon name={item.icon} />
                 <span>{item.label}</span>
               </Link>
             ))}
@@ -1641,7 +1642,7 @@ className="w-full h-full z-0"
               title="กองช่าง · BoLuang SmartTrack (เปิดแท็บใหม่)"
               className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-blue-200 bg-blue-50 px-3 text-sm font-bold text-blue-900 transition-colors hover:bg-blue-100 focus-visible:ring-2 focus-visible:ring-blue-600"
             >
-              <svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32" fill="none">
+              <svg aria-hidden="true" style={{width:26,height:26}} viewBox="0 0 32 32" fill="none">
                 <rect width="32" height="32" rx="9" fill="#173D79" />
                 <path d="M6 20a10 10 0 0 1 20 0Z" fill="#FBBF24" />
                 <path d="M13 16 12 9Q16 7 20 9L19 16" fill="#FDE68A" stroke="#173D79" strokeWidth="1.5" strokeLinecap="round" />
@@ -1650,10 +1651,10 @@ className="w-full h-full z-0"
               <span>ติดตามโครงการก่อสร้าง</span>
               <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 13 13 3M4 3h9v9" /></svg>
             </a>
-            <button type="button" className="bl-nav-qr" onClick={() => setShowScanModal(true)} aria-haspopup="dialog">QR แบบฟอร์มแจ้งเหตุ</button>
+            <button type="button" className="bl-nav-qr inline-flex items-center gap-2 font-bold hover:bg-slate-50" onClick={() => setShowScanModal(true)} aria-haspopup="dialog"><ServiceIcon name="qr" />QR แบบฟอร์มแจ้งเหตุ</button>
             <span className="mx-1 h-5 w-px bg-white" aria-hidden="true" />
             <Link href="/admin" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
-              <span>เจ้าหน้าที่</span>
+              <ServiceIcon name="staff" /><span>เจ้าหน้าที่</span>
             </Link>
           </div>
         </div>
