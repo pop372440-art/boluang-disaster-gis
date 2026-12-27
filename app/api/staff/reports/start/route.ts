@@ -1,11 +1,12 @@
 import {authenticateStaff,staffErrorResponse} from '@/lib/staff/security'
-import {permitted} from '@/lib/case-access'
+import {permitted,mayWork} from '@/lib/case-access'
 export async function POST(req:Request){
  try{
- const {client,user,role,ipHash,sessionHash}=await authenticateStaff(req,{minimumRole:'operator'})
+ const {client,user,role,actor,ipHash,sessionHash}=await authenticateStaff(req,{minimumRole:'operator'})
  const {id,revision,withNote}=await req.json()
  const stale=()=>Response.json({error:'สถานะหรือคำสั่งเปลี่ยน กรุณารีเฟรช'},{status:409})
  if(typeof id!=='string'||!Number.isSafeInteger(revision)||!(await permitted(client,user,[id])).has(id))return stale()
+ if(!await mayWork(client,actor,id,user.id))return stale()
  const last=await client.from('gis_dispatch_orders').select('revision,routing_only').eq('report_id',id).order('revision',{ascending:false}).limit(1)
  if(last.data?.[0]?.routing_only||last.data?.[0]?.revision!==revision)return stale()
  const change=await client.from('boluang_disaster_reports').update({workflow_state:'in_progress',status:'กำลังดำเนินการ',last_modified_at:new Date().toISOString(),last_modified_by:user.id,last_modified_role:role,last_ip_hash:ipHash,last_session_hash:sessionHash}).eq('id',id).eq('workflow_state','received').select('id').maybeSingle()

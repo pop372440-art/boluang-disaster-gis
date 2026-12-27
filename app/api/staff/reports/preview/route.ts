@@ -6,6 +6,7 @@ export const runtime='nodejs'
 export async function GET(req:Request){
  try{
  const staff=await authenticateStaff(req)
+ if(staff.role==='viewer')return new Response(null,{status:403})
  const params=new URL(req.url).searchParams
  const id=params.get('id'),slot=params.get('slot')
  if(!id||!slot||!/^([012])$/.test(slot)||!/^[a-f0-9-]{36}$/i.test(id))return new Response(null,{status:400})

@@ -5,7 +5,7 @@ export const STAFF_REPORT_SELECT = [
   'id', 'created_at', 'reporter_name', 'reporter_role', 'risk_type', 'severity_level',
   'description', 'latitude', 'longitude', 'village_name', 'status', 'workflow_state',
   'resolved_at', 'action_taken', 'resolved_by', 'image_url',
-  'resolved_image_url', 'resolved_image_url_2', 'closure_requested_at', 'approved_at',
+  'resolved_image_url', 'resolved_image_url_2', 'closure_requested_at','closure_requested_by', 'approved_at',
   'approval_note',
 ].join(',');
 
@@ -65,3 +65,4 @@ export function safeImageExtension(file: File) {
   const extensions: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   return extensions[file.type] || null;
 }
+

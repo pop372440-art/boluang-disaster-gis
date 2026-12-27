@@ -9,7 +9,7 @@ export async function GET(request: Request) {
     return Response.json({
       ok: true,
       staff: {
-        id: staff.user.id,
+        id: staff.user.id, actor:staff.actor,
         email: staff.user.email ?? null,
         role: staff.role,
         currentAal: staff.aal,
@@ -21,4 +21,5 @@ export async function GET(request: Request) {
     return staffErrorResponse(error);
   }
 }
+
 

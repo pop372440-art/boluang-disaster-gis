@@ -1,4 +1,4 @@
-import {departments} from './gis-dispatch'
+import {departments,suggest} from './gis-dispatch'
 import type {SupabaseClient,User} from '@supabase/supabase-js'
 export async function permitted(db:SupabaseClient,user:User,ids:string[]){
  const unit=user.app_metadata?.gis_department
@@ -17,6 +17,26 @@ export async function permitted(db:SupabaseClient,user:User,ids:string[]){
  }
  if(data.length<300)break
  }
+ const unassigned=ids.slice(i,i+50).filter(id=>!seen.has(id))
+ if(unassigned.length){
+ const res=await db.from('gis_live_reports').select('id,risk_type').eq('workflow_state','received').in('id',unassigned)
+ if(res.error)throw res.error
+ for(const r of res.data)if(suggest(r.risk_type)===unit)ok.add(r.id)
+ }
  }
  return ok
+}
+
+import {rights,type Actor} from './case-policy'
+export async function mayWork(db:SupabaseClient,a:Actor,id:string,uid:string){
+ const {data,error}=await db.from('gis_dispatch_orders').select('department,routing_only').eq('report_id',id).order('revision',{ascending:false}).limit(1)
+ if(error)throw error
+ if(a.role==='operator'&&!await assignedTo(db,id,a.unit,uid))return false
+ return !!data[0]&&!data[0].routing_only&&rights(a,data[0].department).work
+}
+
+export async function assignedTo(db:SupabaseClient,id:string,unit:string,uid:string){
+ const {data,error}=await db.from('gis_case_instructions').select('assignee').eq('report_id',id).eq('department',unit).not('assignee','is',null).order('created_at',{ascending:false}).limit(1)
+ if(error)throw error
+ return !data.length||data[0].assignee===uid
 }

@@ -1,4 +1,4 @@
-import {permitted} from '@/lib/case-access'
+import {permitted,mayWork} from '@/lib/case-access'
 import { randomUUID } from 'node:crypto';
 import { authenticateStaff, staffErrorResponse, staffServerClient } from '@/lib/staff/security';
 import { safeImageExtension } from '@/lib/staff/report-data';
@@ -14,6 +14,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
   try {
     const staff = await authenticateStaff(request, { minimumRole: 'operator' });
     if(!(await permitted(staff.client,staff.user,[params.id])).has(params.id))return Response.json({error:'ไม่มีสิทธิ์ในงานนี้'},{status:403})
+    if(!await mayWork(staff.client,staff.actor,params.id,staff.user.id))return Response.json({error:'เฉพาะกองเจ้าภาพ'},{status:403})
     const form = await request.formData();
     const details = String(form.get('details') || '').trim();
     if (details.length < 3 || details.length > 4000) {
@@ -89,3 +90,4 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     return staffErrorResponse(error);
   }
 }
+

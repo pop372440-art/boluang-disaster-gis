@@ -1,4 +1,4 @@
-import {permitted} from '@/lib/case-access'
+import {permitted,mayWork} from '@/lib/case-access'
 import {authenticateStaff,staffErrorResponse} from '@/lib/staff/security'
 import {history} from '@/lib/gis-history'
 
@@ -6,10 +6,12 @@ export async function POST(req:Request){
  try{
  const form=await req.formData(),read=(key:string)=>String(form.get(key)||'').trim()
  const list=read('action')==='list',trial=read('trial')==='true',id=read('id')
- const {client,user}=await authenticateStaff(req,{minimumRole:trial?'admin':list?'viewer':'operator'})
+ const {client,user,actor}=await authenticateStaff(req,{minimumRole:trial?'admin':list?'viewer':'operator'})
  const bad=()=>Response.json({error:'ตรวจสอบข้อมูลและขนาดภาพอีกครั้ง'},{status:400})
+ if(actor.role==='viewer')return Response.json({error:'ข้อมูลจำกัดสิทธิ์'},{status:403})
  if(!/^[a-f0-9-]{36}$/i.test(id))return bad()
  if(!trial&&!(await permitted(client,user,[id])).has(id))return bad()
+ if(!trial&&!list&&!await mayWork(client,actor,id,user.id))return bad()
  const parent=await client.from(trial?'gis_report_trials':'boluang_disaster_reports').select('created_at').eq('id',id).single()
  if(!parent.data)return bad()
  if(list)return Response.json({events:[{title:'รับเรื่องแล้ว',time:parent.data.created_at},...await history(client,id,trial,true)]},{headers:{'Cache-Control':'no-store'}})
