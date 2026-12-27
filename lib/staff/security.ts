@@ -116,7 +116,11 @@ export async function authenticateStaff(
 
   const unit=String(userData.user.app_metadata?.gis_department||'')
   const actor={role:profile.role,unit,coordinator:profile.role==='approver'&&profile.coordinator===true,deputy:profile.role==='operator'&&inTerm(profile.deputy_from,profile.deputy_until)}
-  if(actor.role==='executive'||actor.coordinator)userData.user.app_metadata={...userData.user.app_metadata,gis_department:''}
+  const unrestricted=actor.role==='executive'||(actor.coordinator&&!!unit)
+  const requiresUnit=actor.role==='approver'||actor.role==='operator'
+  userData.user.app_metadata={...userData.user.app_metadata,
+    gis_department:unrestricted?'':unit||(requiresUnit?'__unassigned__':''),
+    gis_case_head:actor.role==='approver'}
   const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0]?.trim() || request.headers.get('x-real-ip');
   return {
     client,

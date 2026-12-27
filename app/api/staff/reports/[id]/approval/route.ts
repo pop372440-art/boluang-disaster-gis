@@ -7,7 +7,9 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const staff = await authenticateStaff(request, { minimumRole: 'operator' });
+    const staff = await authenticateStaff(request);
+    if(!(staff.role==='executive'||(staff.role==='approver'&&staff.actor.unit)||(staff.role==='operator'&&staff.actor.deputy&&staff.actor.unit)))
+      return Response.json({error:'ไม่มีสิทธิ์อนุมัติปิดงาน'},{status:403})
     if(!(await permitted(staff.client,staff.user,[params.id])).has(params.id))return Response.json({error:'ไม่มีสิทธิ์ในงานนี้'},{status:403})
     const payload = await request.json().catch(() => ({})) as { submitted?:string; decision?: string; note?: string };
     const decision = payload.decision;

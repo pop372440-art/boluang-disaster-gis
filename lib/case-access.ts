@@ -5,6 +5,7 @@ export async function permitted(db:SupabaseClient,user:User,ids:string[]){
  if(!unit)return new Set(ids)
  const ok=new Set<string>()
  if(!departments.includes(unit))return ok
+ const scope={unit,role:user.app_metadata.gis_case_head?'approver':'',coordinator:false,deputy:false}
  for(let i=0;i<ids.length;i+=50){
  const seen=new Set<string>()
  for(let j=0;;j+=300){
@@ -13,7 +14,7 @@ export async function permitted(db:SupabaseClient,user:User,ids:string[]){
  for(const r of data){
  if(seen.has(r.report_id))continue
  seen.add(r.report_id)
- if(r.department===unit||r.partners?.includes(unit))ok.add(r.report_id)
+ if(covers(scope,r.department)||r.partners?.some((d:string)=>covers(scope,d)))ok.add(r.report_id)
  }
  if(data.length<300)break
  }
@@ -21,13 +22,13 @@ export async function permitted(db:SupabaseClient,user:User,ids:string[]){
  if(unassigned.length){
  const res=await db.from('gis_live_reports').select('id,risk_type').eq('workflow_state','received').in('id',unassigned)
  if(res.error)throw res.error
- for(const r of res.data)if(suggest(r.risk_type)===unit)ok.add(r.id)
+ for(const r of res.data)if(covers(scope,suggest(r.risk_type)))ok.add(r.id)
  }
  }
  return ok
 }
 
-import {rights,type Actor} from './case-policy'
+import {rights,covers,type Actor} from './case-policy'
 export async function mayWork(db:SupabaseClient,a:Actor,id:string,uid:string){
  const {data,error}=await db.from('gis_dispatch_orders').select('department,routing_only').eq('report_id',id).order('revision',{ascending:false}).limit(1)
  if(error)throw error
